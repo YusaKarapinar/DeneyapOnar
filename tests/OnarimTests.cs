@@ -219,6 +219,68 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HedefIdeKuruluysaYalnizOnaylaTekrarKapatirVeKurar(bool etkilesimli)
+    {
+        using var o = new OnarimOrtami();
+        var surum = o.Liste.Bul("arduino-ide").version;
+        o.Kurulumlar = [new IdeKurulum(o.GenelIdeDizini, surum)];
+        int soru = 0;
+        var motor = new OnarimMotoru(o.Hedef, o.Liste, o, o, o, _ => { soru++; return true; }, o.Log, etkilesimli);
+        motor.Calistir(new IdeKontrol(o, surum), default, o.Gunluk.Add);
+        Assert.Equal((Path.Combine(o.Hedef.Kok, ".arduinoIDE"), o.Hedef.Sid), Assert.Single(o.HazirlananDizinler));
+        Assert.Equal(etkilesimli ? 1 : 0, soru);
+        Assert.Equal(etkilesimli ? 2 : 1, o.KapatmaSayisi);
+        if (etkilesimli) Assert.Equal(KomutAraci.MsiKur, Assert.Single(o.Komutlar).Arac);
+        else Assert.Empty(o.Komutlar);
+    }
+
+    [Theory]
+    [InlineData(3010)]
+    [InlineData(1641)]
+    public void MsiYenidenBaslatmaIsterseKurulumSonrasiKayitOkunmaz(int kod)
+    {
+        using var o = new OnarimOrtami();
+        o.CikisKodlari[KomutAraci.MsiKur] = kod;
+        o.Komutta = k => o.IdeHata = k.Arac == KomutAraci.MsiKur;
+        var motor = o.Motor();
+        motor.Calistir(new IdeKontrol(o, o.Liste.Bul("arduino-ide").version), default, o.Gunluk.Add);
+        Assert.True(o.IdeHata);
+        Assert.True(motor.YenidenBaslat);
+    }
+
+    [Theory]
+    [InlineData(KomutAraci.MsiKaldir, 1618, KomutPolitikasi.MsiMesgul)]
+    [InlineData(KomutAraci.MsiKaldir, 1603, "msiexec başarısız. Çıkış kodu 1603")]
+    [InlineData(KomutAraci.Nsis, 2, "NSIS başarısız. Çıkış kodu 2")]
+    public void IdeKaldirmaHatasiYenidenKurmayiEngeller(KomutAraci arac, int kod, string mesaj)
+    {
+        using var o = new OnarimOrtami();
+        if (arac == KomutAraci.MsiKaldir) o.Kurulumlar = [new IdeKurulum(null, "1.0", Guid.NewGuid())];
+        Directory.CreateDirectory(o.GenelIdeDizini);
+        File.WriteAllText(Path.Combine(o.GenelIdeDizini, "Uninstall Arduino IDE.exe"), "NSIS");
+        o.CikisKodlari[arac] = kod;
+        Assert.Equal(mesaj, Assert.Throws<InvalidOperationException>(() => Ide(o)).Message);
+        Assert.Equal(arac, Assert.Single(o.Komutlar).Arac);
+    }
+
+    [Fact]
+    public void PortSorguHatalariniBirlestirirVeSaglamPortuBosaltir()
+    {
+        using var o = new OnarimOrtami();
+        o.Aygitlar = [
+            new Port { Kod = 0, Ad = "COM1", SorguHatasi = "COM1 okunamadı" },
+            new Port { Kod = 0, Ad = "COM2", Sahip = "terminal" },
+            new Port { Kod = 0, Ad = "COM3", Sahip = "IDE" }
+        ];
+        o.PortHatalari["COM2"] = "COM2 sahibi bulunamadı";
+        var hata = Assert.Throws<IOException>(() => o.Motor().Calistir(new PortKontrol(o, o.Liste), default, o.Gunluk.Add));
+        Assert.Equal("COM1 okunamadı, COM2 sahibi bulunamadı", hata.Message);
+        Assert.Equal("COM3", Assert.Single(o.PortAdlari));
+    }
+
+    [Theory]
     [InlineData(259)]
     [InlineData(3010)]
     public void SurucuDeposuVeYenidenBaslatmaDogrulanir(int kod)
@@ -232,7 +294,11 @@ public sealed class OnarimTests : IDisposable
         Assert.Equal(new[] { KomutAraci.Expand, KomutAraci.Pnputil }, o.Komutlar.Select(k => k.Arac));
         Assert.All(o.Komutlar, k => Assert.Null(k.LogMetni));
         Assert.Contains(o.Gunluk, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
-        Assert.Empty(Directory.GetDirectories(Path.Combine(o.KorumaliKok, "surucu")));
+        var ust = Path.Combine(o.KorumaliKok, "surucu");
+        var gecici = o.Komutlar[0].Arguman.Split('"')[3];
+        Assert.Equal(ust, Path.GetDirectoryName(gecici));
+        Assert.Equal(new[] { ust, gecici, Path.Combine(gecici, o.Liste.Bul("CH340").inf) }, o.KorumaliYollar);
+        Assert.Empty(Directory.GetDirectories(ust));
     }
 
     [Fact]
@@ -320,6 +386,7 @@ public sealed class OnarimTests : IDisposable
             Assert.Equal(cevrimdisi, metin.Contains("proxy: 'http://127.0.0.1:1'"));
         };
         Kart(o);
+        Assert.Equal(new[] { (veri, o.Hedef.Sid), (staging, o.Hedef.Sid) }, o.HazirlananDizinler);
         if (cevrimdisi)
         {
             Assert.Single(o.Komutlar);
@@ -381,6 +448,79 @@ public sealed class OnarimTests : IDisposable
         };
         Assert.Equal("CLI hatası", Assert.Throws<IOException>(() => Kart(o)).Message);
         Assert.Equal("eski sürüm", File.ReadAllText(platform));
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+    }
+
+    [Fact]
+    public void KartYazmaIzniHatasindaEskiSurumGeriGelir()
+    {
+        using var o = new OnarimOrtami();
+        var veri = o.Hedef.Arduino15;
+        var donanim = Path.Combine(veri, "packages", "deneyap", "hardware", "esp32");
+        var eski = Directory.CreateDirectory(Path.Combine(donanim, "1.0")).FullName;
+        var platform = Path.Combine(eski, "platform.txt");
+        File.WriteAllText(platform, "eski");
+        var hedef = Path.Combine(donanim, o.Liste.Bul("deneyap:esp32").version);
+        o.IzinKontrolu = yol =>
+        {
+            if (yol != Path.Combine(hedef, "boards.txt")) return;
+            Assert.False(Directory.Exists(eski));
+            throw new UnauthorizedAccessException(yol);
+        };
+        Assert.Equal(Path.Combine(hedef, "boards.txt"), Assert.Throws<UnauthorizedAccessException>(() => Kart(o)).Message);
+        Assert.Equal("eski", File.ReadAllText(platform));
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+    }
+
+    [Fact]
+    public void CevrimdisiIptaldeDizinGeriGelirVeAracKopyalanmaz()
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        PayloadYaz(o);
+        var veri = Directory.CreateDirectory(o.Hedef.Arduino15).FullName;
+        var paket = o.Liste.Bul("deneyap:esp32");
+        var index = Path.Combine(veri, DosyaAdi(paket.index));
+        File.WriteAllText(index, "eski");
+        o.Log = s => { if (s.StartsWith("Yedek " + index)) iptal.Cancel(); };
+        Assert.Throws<OperationCanceledException>(() =>
+            o.Motor().Calistir(new PaketKontrol(o, paket), iptal.Token, o.Gunluk.Add));
+        Assert.Equal("eski", File.ReadAllText(index));
+        Assert.Empty(Directory.GetFiles(Path.Combine(veri, "staging", "packages")));
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+        Assert.Empty(o.Komutlar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KartIptalindeDonanimaDokunulmazVeYamlSilinir(bool guncellemede)
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        var veri = o.Hedef.Arduino15;
+        var eski = Directory.CreateDirectory(Path.Combine(veri, "packages", "deneyap", "hardware", "esp32", "1.0"));
+        var platform = Path.Combine(eski.FullName, "platform.txt");
+        File.WriteAllText(platform, "eski");
+        o.Komutta = k =>
+        {
+            Assert.EndsWith("core update-index", k.Arguman);
+            Assert.Single(Directory.GetFiles(veri, "*.yaml"));
+            if (guncellemede) iptal.Cancel();
+        };
+        bool dizinAcildi = false;
+        Stream DizinAc(string yol)
+        {
+            dizinAcildi = true;
+            iptal.Cancel();
+            return File.OpenRead(yol);
+        }
+        var kart = new PaketKontrol(o, o.Liste.Bul("deneyap:esp32"));
+        Assert.Throws<OperationCanceledException>(() => o.Motor().KartKur(kart, iptal.Token, (_, yap) => yap(), DizinAc));
+        Assert.Equal(!guncellemede, dizinAcildi);
+        Assert.Single(o.Komutlar);
+        Assert.False(Directory.Exists(Path.Combine(o.KorumaliKok, "yedek")));
+        Assert.Equal("eski", File.ReadAllText(platform));
         Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
     }
 

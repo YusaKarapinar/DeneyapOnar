@@ -49,7 +49,7 @@ namespace DeneyapOnar
         {
             if (surec.HasExited) return;
             var ad = $"{surec.ProcessName} (PID {surec.Id})";
-            // Onay beklerken PID yeniden kullanılsa da aynı süreç nesnesini tut.
+            // PID yeniden kullanılsa bile onaydan sonra aynı sürece işlem yapmak için tutamacı şimdi aç.
             var tutamac = surec.Handle;
             log(neden + " • " + ad);
             if (!sor(neden + "\n" + ad + " kapatılsın mı? Önce çalışmalarınızı kaydedin."))

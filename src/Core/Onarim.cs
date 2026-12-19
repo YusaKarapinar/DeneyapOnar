@@ -164,7 +164,7 @@ namespace DeneyapOnar
 
             if (kontrol is PortKontrol) Yap("Seri portlar kontrol ediliyor", PortlariBosalt);
             else if (kontrol is IdeKontrol) IdeOnar(iptal, Yap);
-            else if (kontrol is PaketKontrol kart) KartKur(kart, iptal, Yap);
+            else if (kontrol is PaketKontrol kart) KartKur(kart, iptal, Yap, File.OpenRead);
             else if (kontrol is SurucuKontrol surucu) SurucuKur(surucu.Paket, iptal, Yap);
             else throw new NotSupportedException("Bu kontrol onarılamaz: " + kontrol.Ad);
         }
@@ -256,7 +256,8 @@ namespace DeneyapOnar
         {
             var msi = ortam.SistemAraci("msiexec.exe");
             var kaldirilan = new HashSet<Guid>();
-            // Kullanıcı MSI kayıtları makine kayıtlarından önce kaldırılır.
+            // OrderByDescending tüm kayıtları kullanıcı MSI'larını kaldırmadan önce okur.
+            // Bu işlem makine kaydını da silerse fazladan /x için 1605 (zaten kaldırılmış) kabul edilir.
             foreach (var kayit in sistem.IdeKurulumlari().Where(k => k.MsiKodu.HasValue)
                 .OrderByDescending(k => k.KullaniciKapsami))
             {
@@ -384,17 +385,19 @@ namespace DeneyapOnar
             log(paket.id + " sürücüsü " + paket.version + " kuruldu.");
         }
 
-        internal void KartKur(PaketKontrol kart, CancellationToken iptal, Action<string, Action> yap)
+        internal void KartKur(PaketKontrol kart, CancellationToken iptal, Action<string, Action> yap,
+            Func<string, Stream> dizinAc)
         {
             yap("IDE kapatılıyor", IdeKapat);
             yap(kart.Ad + " kuruluyor", () =>
             {
                 var islem = new YedekIslemi(profil, log);
-                islem.Calistir(() => KartKur(kart.Paket, islem, iptal));
+                islem.Calistir(() => KartKur(kart.Paket, islem, iptal, dizinAc));
             });
         }
 
-        private void KartKur(Paket paket, YedekIslemi islem, CancellationToken iptal)
+        private void KartKur(Paket paket, YedekIslemi islem, CancellationToken iptal,
+            Func<string, Stream> dizinAc)
         {
             Yollar.BaglantiEngelle(profil.Arduino15);
             var depo = Depo(iptal);
@@ -422,7 +425,7 @@ namespace DeneyapOnar
                 iptal.ThrowIfCancellationRequested();
                 var dizin = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15,
                     Path.GetFileName(new Uri(paket.index).AbsolutePath)));
-                using (var akim = File.OpenRead(dizin)) KartDizini.Dogrula(akim, paket);
+                using (var akim = dizinAc(dizin)) KartDizini.Dogrula(akim, paket);
                 PaketDeposu.Dogrula(Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256);
                 var parca = paket.id.Split(':');
                 var hedef = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "packages", parca[0], "hardware", parca[1], paket.version));

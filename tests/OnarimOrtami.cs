@@ -28,6 +28,11 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public Port[] Aygitlar = [];
     public bool IdeHata;
     public int PnpKodu;
+    public int KapatmaSayisi;
+    public readonly List<string> KorumaliYollar = new();
+    public readonly List<(string Yol, string Sid)> HazirlananDizinler = new();
+    public readonly Dictionary<string, string> PortHatalari = new();
+    public readonly Dictionary<KomutAraci, int> CikisKodlari = new();
     public Action<string> OnarimSonrasi;
     public Func<string, bool> HataAt;
     public Action<KomutIstegi> Komutta;
@@ -72,22 +77,32 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
         Indirmede?.Invoke(iptal);
     }
 
-    public void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log) { }
+    public void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log) => KapatmaSayisi++;
     public string PortSahipleriniKapat(string port, Func<string, bool> sor, Action<string> log)
     {
+        if (PortHatalari.TryGetValue(port, out var hata)) return hata;
         PortAdlari.Add(port);
         Islet("port");
         return null;
     }
 
-    public void OgrenciDiziniHazirla(string yol, string sid) => Directory.CreateDirectory(yol);
+    public void OgrenciDiziniHazirla(string yol, string sid)
+    {
+        HazirlananDizinler.Add((yol, sid));
+        Directory.CreateDirectory(yol);
+    }
+
     public void OgrenciYazmaIzniDogrula(string yol, string sid)
     {
         if (Path.GetFileName(yol) == "arduino-cli.yaml") Islet("arduino-ide");
         IzinKontrolu?.Invoke(yol);
     }
     public string SistemAraci(string ad) => Path.Combine(KorumaliKok, ad);
-    public void KorumaliYolDogrula(string yol) => Yollar.BaglantiEngelle(yol);
+    public void KorumaliYolDogrula(string yol)
+    {
+        KorumaliYollar.Add(yol);
+        Yollar.BaglantiEngelle(yol);
+    }
 
     private void Islet(string ad)
     {
@@ -114,6 +129,7 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     {
         Komutlar.Add(istek);
         Komutta?.Invoke(istek);
+        if (CikisKodlari.TryGetValue(istek.Arac, out int kod)) return new KomutSonucu(kod, "", "");
         var arg = istek.Arguman.Split('"');
         switch (istek.Arac)
         {
