@@ -131,6 +131,8 @@ namespace DeneyapOnar
                     return (args.Length == 2 || s.Zorla) &&
                         new[] { "arduino-ide", "deneyap:esp32", "arduino:avr", "port", "hepsi", "CP210x", "CH340" }
                         .Contains(s.Hedef) ? s : null;
+                case "--bildir":
+                    return args.Length == 1 ? s : null;
                 case "--uzak-destek":
                     return args.Length == 2 && new[] { "ac", "kapat", "durum" }.Contains(s.Hedef) ? s : null;
                 default: return null;

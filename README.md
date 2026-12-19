@@ -28,6 +28,37 @@ Exe yanındaki payload klasörü çevrimdışı kipi seçer. Güvenilir bir haz�
 - payload\Arduino15 altında package_index.json, package_deneyapkart_index.json bulunur. İki kartın core download çıktısındaki araç bağımlılıkları payload\Arduino15\staging\packages altına konur.
 - İki paket dizininin SHA256 değerleri manifestteki indexSha256 ile eşleşmelidir. Araç arşivleri doğrulanmış dizin kayıtlarıyla karşılaştırılır. Yan .sha256 dosyaları kullanılmaz. Çevrimdışı CLI yapılandırması yerel kapalı proxy kullanır.
 
+## Sorun bildirme
+
+“Sorun bildir” düğmesi doldurulmuş bir GitHub issue linki üretir ve varsayılan tarayıcıda açar. Aynı pencerede bir QR kod ve “Linki kopyala” düğmesi vardır. Eğitmen QR kodu kendi telefonuyla okutup issue’yu gönderir. Exe’de token yoktur.
+
+Gövdede bilgisayar adı, exe sürümü, Windows build, teşhis satırları ve log kesiti bulunur. Log kesiti önceki log dosyasıyla bu oturumun logundan oluşur. Kullanıcı adları ve profil yolları maskelenir; örneğin `C:\Users\ali` yolu `C:\Users\<kullanici>` olur. Sığmayan eski log satırları atılır ve gövdede belirtilir. “Linki kopyala” en çok 7000 karakterlik tam linki verir; tam log için bunu tarayıcıya yapıştırın. Tarayıcıda otomatik açılan link en çok 2000 karakterdir, çünkü Windows uzun adresleri kesebilir. QR kod en çok 1732 baytlık bir link taşır; sürüm 30 QR kodun sınırı budur.
+
+Komut satırında linki yazdırmak için aşağıdaki komutu kullanın. Bu komut tarayıcı açmaz.
+
+~~~powershell
+.\DeneyapOnar.exe --bildir | Out-Host
+~~~
+
+## Flaş paketi hazırlama
+
+DeneyapOnar-Tam.zip exe ile payload klasörünü birlikte taşır ve internetsiz çalışır. Hazırlama betiği manifest.json’daki her paketi indirir ve SHA256 değerini doğrular. Sürücü CAB dosyaları da URL’deki adıyla payload köküne konur. Özeti tutmayan dosya silinir, betik hata verir ve zip üretilmez. sha256 değeri null olan paketler atlanır ve listelenir. Kart araçları paket dizinlerinden Windows için seçilir. arduino-cli her başlangıçta builtin keşif araçlarının en yeni sürümünü kurar. Bu araçlar manifestteki builtinTools listesine pinlidir ve staging\packages altına konur. Pin dizindeki en yeni sürümle uyuşmazsa betik hata verir.
+
+~~~sh
+dotnet build -c Release
+python3 scripts/payload-hazirla.py --dry-run   # yalnız plan
+python3 scripts/payload-hazirla.py             # dist/DeneyapOnar-Tam.zip
+python3 -m unittest discover -s scripts         # ağsız betik testleri
+~~~
+
+Doğrulanmış dosyalar dist/payload altında kalır. İkinci çalıştırma bunları yeniden indirmez. OpenSSH MSI derleme için hazırlanmışsa yerel kopya kullanılır. Araçlar yaklaşık 1.5 GiB, zip yaklaşık 1.8 GiB tutar. Zip Zip64 ile yazılır.
+
+Büyük zip birincil olarak yerelde, flaş bellek için hazırlanır. GitHub Release varlık sınırı 2 GiB’dır. Betik 1.95 GiB üstündeki zip’i yine üretir ve uyarır.
+
+GitHub Actions’ta etiket akışı yalnız exe yükler. Büyük zip için “Windows sürümü” iş akışını elle çalıştırın, etiketi girin ve tam_paket seçeneğini işaretleyin. İş akışı zip’i yalnız 1.95 GiB altındaysa yükler. Aşarsa açık hatayla durur ve zip’i kesmez.
+
+Arduino’nun package_index.json dosyası sık değişir ve eski sürümleri sunulmaz. Paketlemeden önce dizin özeti manifestteki indexSha256 değeriyle tutmalıdır. Tutmazsa indexSha256 ve builtinTools pinlerini yeni dizinden güncelleyin ve avr platform kaydını yeniden doğrulayın.
+
 ## Windows 11 doğrulama planı
 
 1. Sanal makinede farklı hesapla UAC onayı verin. Hedef profil, altı teşhis, sürücü ipucu, yüksek DPI, iptal ve log kopyalama davranışını kontrol edin.

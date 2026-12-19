@@ -27,6 +27,7 @@ namespace DeneyapOnar
             CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
         };
         private readonly Button kopyala = new Button { Text = "Logu kopyala", AutoSize = true, Enabled = false };
+        private readonly Button bildir = new Button { Text = "Sorun bildir", AutoSize = true };
         private readonly Label bilgi = new Label { Text = "Teşhis çalışıyor…", AutoSize = true, Padding = new Padding(6) };
         private readonly Button hepsi = new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true };
         private readonly Button iptal = new Button { Text = "İptal", Enabled = false, AutoSize = true };
@@ -79,6 +80,7 @@ namespace DeneyapOnar
                 bilgi.Text = "İşlem durduktan sonra kapatabilirsiniz.";
             };
             alt.Controls.Add(kopyala);
+            alt.Controls.Add(bildir);
             alt.Controls.Add(bilgi);
             Controls.Add(liste);
             Controls.Add(alt);
@@ -105,6 +107,16 @@ namespace DeneyapOnar
             {
                 try { Clipboard.SetText(log.ToString()); bilgi.Text = "Log kopyalandı."; }
                 catch (System.Runtime.InteropServices.ExternalException) { bilgi.Text = "Pano meşgul. Tekrar deneyin."; }
+            };
+            bildir.Click += (s, e) =>
+            {
+                if (dur != null || destekIslem) return;
+                try
+                {
+                    using (var pencere = new BildirPenceresi(Bildir.Topla(satirlar, profil, log.ToString(), logYolu, logYolu != null)))
+                        pencere.ShowDialog(this);
+                }
+                catch (Exception hata) { MessageBox.Show(this, "Bildirim hazırlanamadı: " + hata.Message, Text); }
             };
             // Kaydırma çubuğu değişince sütunlar yerleşim sonrasında güncellenir.
             liste.ClientSizeChanged += (s, e) =>
@@ -152,7 +164,7 @@ namespace DeneyapOnar
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir.")) return;
             destekIslem = true;
             var toplu = hepsi.Enabled;
-            liste.Enabled = hepsi.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = false;
+            liste.Enabled = hepsi.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = bildir.Enabled = false;
             ilerleme.Visible = true;
             bilgi.Text = baslat ? "Uzak destek açılıyor…" : "Uzak destek kapatılıyor…";
             try
@@ -176,7 +188,7 @@ namespace DeneyapOnar
             {
                 await DurumOku();
                 destekIslem = false;
-                liste.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = true;
+                liste.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = bildir.Enabled = true;
                 hepsi.Enabled = toplu;
                 ilerleme.Visible = false;
             }
@@ -208,7 +220,7 @@ namespace DeneyapOnar
                 string.Join(", ", secim.Select(k => k.Ad)) + " onarılsın mı?\n" +
                 "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
             dur = new CancellationTokenSource();
-            ac.Enabled = kapat.Enabled = liste.Enabled = hepsi.Enabled = kopyala.Enabled = false;
+            ac.Enabled = kapat.Enabled = liste.Enabled = hepsi.Enabled = kopyala.Enabled = bildir.Enabled = false;
             ilerleme.Visible = true;
             iptal.Enabled = secim.Length > 0;
             var bildirim = new List<string>();
@@ -289,7 +301,7 @@ namespace DeneyapOnar
             catch (Exception hata) { bilgi.Text = "İşlem tamamlanamadı."; MessageBox.Show(this, hata.Message, Text); }
             finally
             {
-                ac.Enabled = kapat.Enabled = liste.Enabled = true;
+                ac.Enabled = kapat.Enabled = liste.Enabled = bildir.Enabled = true;
                 kopyala.Enabled = log.Length > 0;
                 ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();

@@ -9,3 +9,5 @@ downloads/
 *.tar.*
 *.dll
 .vs/
+dist/
+__pycache__/
