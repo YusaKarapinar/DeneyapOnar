@@ -48,6 +48,27 @@ namespace DeneyapOnar
             }
         }
 
+        internal static Satir[] TeshisSatirlari(TeshisSonucu teshis)
+        {
+            var sonuc = teshis.Satirlar.Select(s => new Satir
+            {
+                id = s.Kimlik,
+                durum = s.Sonuc.Durum.ToString(),
+                mesaj = s.Sonuc.Mesaj
+            }).ToArray();
+            var bilgi = teshis.Sistem;
+            var sistem = sonuc.FirstOrDefault(s => s.id == "sistem");
+            if (sistem != null && bilgi != null)
+            {
+                sistem.windows = bilgi.WindowsAd;
+                sistem.build = bilgi.WindowsBuild;
+                sistem.sac = (int)bilgi.Sac;
+                sistem.ramToplamMb = bilgi.RamToplamMb;
+                sistem.ramBosMb = bilgi.RamBosMb;
+            }
+            return sonuc;
+        }
+
         internal static int TeshisSonucunuYaz(Secenekler secim, Oturum oturum, Action<string> cikti)
         {
             void Yaz(string satir) { cikti(satir); oturum.Kaydet(satir); }
@@ -111,22 +132,7 @@ namespace DeneyapOnar
                     teshis = onarim.SonTeshis;
                     hataVar = onarim.HataVar || onarim.YenidenBaslat || onarim.Durduruldu;
                 }
-                var sonuc = teshis.Satirlar.Select(s => new Satir
-                {
-                    id = s.Kimlik,
-                    durum = s.Sonuc.Durum.ToString(),
-                    mesaj = s.Sonuc.Mesaj
-                }).ToArray();
-                var bilgi = teshis.Sistem;
-                var sistem = sonuc.FirstOrDefault(s => s.id == "sistem");
-                if (sistem != null)
-                {
-                    sistem.windows = bilgi.WindowsAd;
-                    sistem.build = bilgi.WindowsBuild;
-                    sistem.sac = (int)bilgi.Sac;
-                    sistem.ramToplamMb = bilgi.RamToplamMb;
-                    sistem.ramBosMb = bilgi.RamBosMb;
-                }
+                var sonuc = TeshisSatirlari(teshis);
                 if (secim.Json) Yaz(SonucJson(secim, sonuc));
                 else foreach (var s in sonuc) Yaz($"{s.id} | {s.durum} | {s.mesaj}");
                 return hataVar ? 1 : Secenekler.Cikis(secim, teshis.Satirlar.Select(s => s.Sonuc.Durum));
