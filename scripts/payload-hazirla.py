@@ -23,9 +23,12 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GITHUB_SINIRI = 2 * 1024 ** 3  # GitHub Release dosya sınırı
-X64 = re.compile(r"^x86_64-(.*-)?mingw32$")
-X86 = re.compile(r"^i[3456]86-.*(mingw32|cygwin)$")
+GITHUB_SINIRI = 2 * 1024 ** 3  # GitHub Release varlık sınırı
+YUKLEME_SINIRI = int(1.95 * 1024 ** 3)  # release.yml bu boyutun altındaki zip'i yükler
+# arduino-cli v1.6.1 internal/arduino/cores/tools.go: Go regexp, çapasız arama.
+# windows,amd64 önce tam eşleşmeyi (64 bit), yoksa uyumlu 32 bit sürümü seçer.
+X64 = re.compile(r"(amd64|x86_64)-.*(mingw32|cygwin)")
+X86 = re.compile(r"i[3456]86-.*(mingw32|cygwin)")
 SHA = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -42,7 +45,8 @@ def ozet(yol):
 
 
 def dosya_adi(url):
-    ad = Path(urllib.parse.unquote(urllib.parse.urlparse(url).path)).name
+    # Exe Path.GetFileName(Uri.AbsolutePath) kullanır; yüzde kodlaması çözülmez.
+    ad = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
     if not ad or ad in (".", ".."):
         raise HazirlamaHatasi(f"URL'den dosya adı çıkmıyor: {url}")
     return ad
@@ -92,9 +96,48 @@ def denetle(plan):
 def windows_sistemi(sistemler):
     for desen in (X64, X86):
         for s in sistemler:
-            if desen.match(s.get("host", "")):
+            if desen.search(s.get("host", "")):
                 return s
     return None
+
+
+def surum_anahtari(surum):
+    """go.bug.st/relaxed-semver sırası: sayısal çekirdek, ön sürüm < sürüm, kimlikler semver kuralıyla."""
+    cekirdek, _, on = surum.partition("+")[0].partition("-")
+    parcalar = [int(x) if x.isdigit() else 0 for x in cekirdek.split(".")][:3]
+    parcalar += [0] * (3 - len(parcalar))
+    kimlikler = [(0, int(k), "") if k.isdigit() else (1, 0, k) for k in on.split(".")] if on else []
+    return parcalar, (1,) if not on else (0,), kimlikler
+
+
+def builtin_plani(manifest, dizinler):
+    """arduino-cli Init, yüklü dizinlerdeki "builtin" paketinin her aracının en yeni sürümünü kurar
+    (commands/instances.go). Arşivi downloads/packages altında özetiyle bulursa indirmez."""
+    surumler = {}
+    for d in dizinler:
+        for u in d.get("packages", []):
+            if u["name"] == "builtin":
+                for t in u.get("tools", []):
+                    surumler.setdefault(t["name"], []).append(t)
+    pinler = {b["name"]: b for b in manifest.get("builtinTools", [])}
+    if set(surumler) != set(pinler):
+        raise HazirlamaHatasi(f"builtin araçları manifestle uyuşmuyor: dizin {sorted(surumler)}, manifest {sorted(pinler)}")
+    plan = []
+    for ad, adaylar in sorted(surumler.items()):
+        en_yeni = max(adaylar, key=lambda t: surum_anahtari(t["version"]))
+        sistem = windows_sistemi(en_yeni.get("systems", []))
+        pin = pinler[ad]
+        if sistem is None or en_yeni["version"] != pin["version"] or sistem["archiveFileName"] != pin["archiveFileName"] \
+                or sistem.get("checksum", "").lower() != "sha-256:" + pin["sha256"].lower() or sistem["url"] != pin["url"]:
+            raise HazirlamaHatasi(f"builtin:{ad} pini dizindeki en yeni Windows sürümüyle uyuşmuyor "
+                                  f"(dizin {en_yeni['version']}, manifest {pin['version']})")
+        plan.append(builtin_girdisi(pin, int(sistem.get("size") or 0)))
+    return plan
+
+
+def builtin_girdisi(pin, boyut=None):
+    return Girdi(f"builtin:{pin['name']}@{pin['version']}", pin["url"],
+                 Path("Arduino15", "staging", "packages", pin["archiveFileName"]), pin["sha256"], boyut)
 
 
 def arac_plani(manifest, dizinler):
@@ -121,7 +164,7 @@ def arac_plani(manifest, dizinler):
             if dep.get("version"):
                 adaylar = [t for t in adaylar if t["version"] == dep["version"]]
             elif adaylar:  # Sürümsüz keşif/monitör bağımlılığı: dizindeki en yeni sürüm.
-                adaylar = [max(adaylar, key=lambda t: [int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", t["version"])])]
+                adaylar = [max(adaylar, key=lambda t: surum_anahtari(t["version"]))]
             if not adaylar:
                 raise HazirlamaHatasi(f"Araç dizinde yok: {dep['packager']}:{dep['name']}@{dep.get('version')}")
             sistem = windows_sistemi(adaylar[0].get("systems", []))
@@ -135,6 +178,7 @@ def arac_plani(manifest, dizinler):
                 raise HazirlamaHatasi(f"Geçersiz arşiv adı: {ad}")
             plan.append(Girdi(f"{dep['packager']}:{dep['name']}@{adaylar[0]['version']}", sistem["url"],
                               Path("Arduino15", "staging", "packages", ad), checksum[8:], int(sistem.get("size") or 0)))
+    plan += builtin_plani(manifest, dizinler)
     tekil = {}
     for g in plan:
         tekil.setdefault(g.goreli.as_posix().lower(), g)
@@ -214,10 +258,14 @@ def calistir(argv=None, yaz=print):
             yaz(f"Araçlar ({len(araclar)}, dizine göre {boyut_yaz(toplam)}):")
             for g in araclar:
                 yaz(f"  payload/{g.goreli.as_posix():52} {g.kimlik}")
-            if toplam > GITHUB_SINIRI:
-                yaz("Uyarı: araçlar GitHub Release dosya sınırını (2 GiB) aşıyor.")
+            if toplam > YUKLEME_SINIRI:
+                yaz("Uyarı: araçlar tek başına 1.95 GiB yükleme sınırını aşıyor; zip yalnız yerelde kullanılabilir.")
         else:
-            yaz("Araçlar: paket dizinleri indirilince belirlenir (staging\\packages).")
+            yaz("Kart araçları: paket dizinleri indirilince belirlenir (staging\\packages).")
+            yaz(f"builtin araçları (manifest pini, {len(manifest.get('builtinTools', []))}):")
+            for b in manifest.get("builtinTools", []):
+                g = builtin_girdisi(b)
+                yaz(f"  payload/{g.goreli.as_posix():52} {g.kimlik}")
         yaz(f"Zip: {zip_yolu} (DeneyapOnar.exe + payload\\). --dry-run: hiçbir dosya yazılmadı.")
         return 0
 
@@ -238,11 +286,17 @@ def calistir(argv=None, yaz=print):
                 yaz(f"  HATA {hata}")
 
     hepsini_al(plan)
+    araclar = None
     dizin_girdileri = [g for g in plan if g.goreli.parts[0] == "Arduino15"]
     if any(not (payload / g.goreli).is_file() for g in dizin_girdileri):
         hatalar.append("Paket dizinleri eksik; araçlar belirlenemedi.")
     else:
-        araclar = arac_plani(manifest, [json.loads((payload / g.goreli).read_text(encoding="utf-8")) for g in dizin_girdileri])
+        try:
+            araclar = arac_plani(manifest, [json.loads((payload / g.goreli).read_text(encoding="utf-8")) for g in dizin_girdileri])
+        except HazirlamaHatasi as hata:
+            hatalar.append(str(hata))
+            araclar = None
+    if araclar is not None:
         yaz(f"Araçlar ({len(araclar)}):")
         hepsini_al(araclar)
         staging = payload / "Arduino15" / "staging" / "packages"
@@ -271,10 +325,10 @@ def calistir(argv=None, yaz=print):
                 z.writestr(ad + "/", "")
     gecici_zip.replace(zip_yolu)
     boyut = zip_yolu.stat().st_size
-    yaz(f"Hazır: {zip_yolu} ({boyut_yaz(boyut)})")
-    if boyut > GITHUB_SINIRI:
-        yaz("Uyarı: zip GitHub Release dosya sınırını (2 GiB) aşıyor.")
-        return 1
+    yaz(f"Hazır: {zip_yolu} ({boyut_yaz(boyut)}, Zip64 etkin)")
+    if boyut >= YUKLEME_SINIRI:
+        # Zip flaş bellek için yerelde geçerlidir; yalnız GitHub Release'e yüklenemez.
+        yaz(f"Uyarı: zip {boyut_yaz(YUKLEME_SINIRI)} yükleme sınırını aşıyor; Release'e yüklenemez, flaşa elle kopyalayın.")
     return 0
 
 

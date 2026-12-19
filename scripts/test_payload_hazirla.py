@@ -68,6 +68,16 @@ class PayloadTests(unittest.TestCase):
                 {"name": "kesif", "version": "1.10.0", "systems": [
                     {"host": "i686-mingw32", "url": "https://ornek.test/kesif-1.10.0.zip",
                      "archiveFileName": "kesif-1.10.0.zip", "checksum": "SHA-256:" + ag.ekle("https://ornek.test/kesif-1.10.0.zip", b"k110"), "size": "4"}]},
+            ]}, {
+            "name": "builtin", "platforms": [], "tools": [
+                {"name": "serial-discovery", "version": "1.4.3", "systems": [
+                    {"host": "x86_64-mingw32", "url": "https://ornek.test/sd-1.4.3.zip", "archiveFileName": "sd-1.4.3.zip",
+                     "checksum": "SHA-256:" + "1" * 64, "size": "1"}]},
+                {"name": "serial-discovery", "version": "1.10.0", "systems": [
+                    {"host": "i686-mingw32", "url": "https://ornek.test/sd-1.10.0-32.zip", "archiveFileName": "sd-1.10.0-32.zip",
+                     "checksum": "SHA-256:" + "2" * 64, "size": "1"},
+                    {"host": "amd64-pc-cygwin", "url": "https://ornek.test/sd-1.10.0-64.zip", "archiveFileName": "sd-1.10.0-64.zip",
+                     "checksum": "SHA-256:" + ag.ekle("https://ornek.test/sd-1.10.0-64.zip", b"sd"), "size": "2"}]},
             ]}]}
         dizin_baytlari = json.dumps(dizin).encode()
         self.manifest = {"packages": [
@@ -75,7 +85,9 @@ class PayloadTests(unittest.TestCase):
             {"id": "kart:esp", "version": "1.0.0", "url": "https://ornek.test/kart-1.0.0.zip", "sha256": ag.ekle("https://ornek.test/kart-1.0.0.zip", b"platform"),
              "index": "https://ornek.test/package_kart_index.json", "indexSha256": ag.ekle("https://ornek.test/package_kart_index.json", dizin_baytlari)},
             {"id": "CH340", "version": "4", "url": "https://ornek.test/CH341SER.ZIP", "sha256": None, "dogrulanmadi": "özet yok"},
-        ], "boards": []}
+        ], "boards": [], "builtinTools": [
+            {"name": "serial-discovery", "version": "1.10.0", "url": "https://ornek.test/sd-1.10.0-64.zip",
+             "archiveFileName": "sd-1.10.0-64.zip", "sha256": sha(b"sd")}]}
         self.manifest_yolu = self.kok / "manifest.json"
         self.manifest_yolu.write_text(json.dumps(self.manifest), encoding="utf-8")
         self.exe = self.kok / "DeneyapOnar.exe"
@@ -105,6 +117,7 @@ class PayloadTests(unittest.TestCase):
             "payload/Arduino15/staging/packages/gcc-win64.zip",
             "payload/Arduino15/staging/packages/uploader-win32.zip",
             "payload/Arduino15/staging/packages/kesif-1.10.0.zip",
+            "payload/Arduino15/staging/packages/sd-1.10.0-64.zip",
         })
         self.assertIn("CH340: özet yok", cikti)
         self.assertNotIn("https://ornek.test/CH341SER.ZIP", self.ag.istekler)
@@ -147,6 +160,7 @@ class PayloadTests(unittest.TestCase):
         self.assertIn("Arduino15/package_kart_index.json", cikti)
         self.assertIn("dizinleri indirilince belirlenir", cikti)
         self.assertIn("CH340", cikti)
+        self.assertIn("payload/Arduino15/staging/packages/sd-1.10.0-64.zip", cikti)
 
     def test_dry_run_yerel_dizinden_araclari_listeler(self):
         hedef = self.cikti / "payload" / "Arduino15"
@@ -168,6 +182,24 @@ class PayloadTests(unittest.TestCase):
         with self.assertRaises(ph.HazirlamaHatasi):
             self.calistir("--dry-run")
 
+    def test_builtin_pini_dizinle_uyusmazsa_hata(self):
+        self.manifest["builtinTools"][0]["version"] = "1.4.3"
+        self.manifest_yolu.write_text(json.dumps(self.manifest), encoding="utf-8")
+        kod, cikti = self.calistir()
+        self.assertEqual(kod, 1)
+        self.assertIn("builtin:serial-discovery pini", cikti)
+        self.assertFalse((self.cikti / "DeneyapOnar-Tam.zip").exists())
+
+    def test_surum_sirasi_ve_host(self):
+        surumler = ["1.4.3", "1.10.0", "5.8-arduino11", "5.8-arduino12", "5.8", "0.12.0-esp32-20260424"]
+        self.assertEqual(sorted(surumler, key=ph.surum_anahtari),
+                         ["0.12.0-esp32-20260424", "1.4.3", "1.10.0", "5.8-arduino11", "5.8-arduino12", "5.8"])
+        sistemler = [{"host": "i686-mingw32"}, {"host": "x86_64-w64-mingw32"}]
+        self.assertEqual(ph.windows_sistemi(sistemler)["host"], "x86_64-w64-mingw32")
+        self.assertEqual(ph.windows_sistemi([{"host": "i686-w64-mingw32"}])["host"], "i686-w64-mingw32")
+        self.assertIsNone(ph.windows_sistemi([{"host": "x86_64-linux-gnu"}]))
+        self.assertEqual(ph.dosya_adi("https://a.test/x/b%20c.cab?q=1"), "b%20c.cab")
+
     def test_gercek_manifest_plani(self):
         plan, atlanan = ph.ana_plan(json.loads((ph.ROOT / "manifest.json").read_text(encoding="utf-8")))
         yollar = {g.goreli.as_posix() for g in plan}
@@ -175,7 +207,12 @@ class PayloadTests(unittest.TestCase):
         self.assertIn("arduino-cli_1.6.1_Windows_64bit.zip", yollar)
         self.assertIn("Arduino15/package_index.json", yollar)
         self.assertIn("Arduino15/package_deneyapkart_index.json", yollar)
-        self.assertTrue({"CP210x", "CH340"} <= {k for k, _ in atlanan})
+        self.assertEqual(atlanan, [])
+        kimlikler = {g.kimlik: g.goreli.as_posix() for g in plan}
+        for surucu in ("CP210x", "CH340"):
+            self.assertRegex(kimlikler[surucu], r"^[0-9a-f-]+_[0-9a-f]+\.cab$")
+        self.assertEqual({b["name"] for b in json.loads((ph.ROOT / "manifest.json").read_text(encoding="utf-8"))["builtinTools"]},
+                         {"ctags", "dfu-discovery", "mdns-discovery", "serial-discovery", "serial-monitor"})
 
 
 if __name__ == "__main__":

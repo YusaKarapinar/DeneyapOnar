@@ -59,7 +59,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - Sürücü girdisi manifest'te `url`, `sha256`, `version`, `size`, `inf` ve kapsanan `usb` kimliklerini taşır. Onarım CAB'ı doğrular, `expand.exe -F:*` ile geçici dizine açar ve manifest'teki INF'i `pnputil /add-driver <INF> /install` ile kurar. INF yolu aranmaz, manifest'ten verilir. pnputil 259 (uygun aygıt yok veya daha yeni sürücü var) başarı sayılır, 3010 yeniden başlatma ister. Geçici dizin her durumda silinir.
 - Büyük sürümü hazırlayan betik aynı manifest'i kullanır.
 - Win32-OpenSSH MSI her iki dağıtımda da exe'ye gömülüdür, çünkü uzak destek internetsiz çalışmalıdır.
-- Repo public'tir. `v*` tag'i atılınca GitHub Actions yalnız küçük exe'yi Releases'a yükler. Büyük zip, iş akışı elle çalıştırılıp `tam_paket` seçilince aynı sürüme eklenir. Böylece her etiket yaklaşık 2 GiB indirme yapmaz.
+- Repo public'tir. `v*` tag'i atılınca GitHub Actions yalnız küçük exe'yi Releases'a yükler. Büyük zip birincil olarak yerelde, flaş için üretilir. İş akışı elle çalıştırılıp `tam_paket` seçilirse ve zip 1.95 GiB altındaysa aynı sürüme eklenir. Aşarsa iş akışı açık hatayla durur. Böylece her etiket yaklaşık 2 GiB indirme yapmaz.
 - Büyük paketi `scripts/payload-hazirla.py` hazırlar. Kart platformlarının Windows araç bağımlılıkları paket dizinlerinden çözülür ve `payload\Arduino15\staging\packages` altına konur.
 - Exe kendini güncellemez. Açılışta GitHub Releases'ta yeni sürüm görürse yalnız uyarı gösterir.
 
