@@ -1,0 +1,2 @@
+Çıkış: 0
+[{"durum":"Tamam","id":"CP210x","mesaj":"Kurulu: 11.3.0.176 • Hedef: 11.3.0.176"},{"durum":"Tamam","id":"CH340","mesaj":"Kurulu: 3.9.2024.09 • Hedef: 3.9.2024.09"},{"durum":"Tamam","id":"port","mesaj":"Olası eşleşmeler: COM4 • Arduino Uno R3"},{"durum":"Tamam","id":"arduino-ide","mesaj":"Kurulu: 2.3.11 • Hedef: 2.3.11"},{"durum":"Tamam","id":"deneyap:esp32","mesaj":"Kurulu: 2.1.1 • Hedef: 2.1.1"},{"durum":"Tamam","id":"arduino:avr","mesaj":"Kurulu: 1.8.8 • Hedef: 1.8.8"}]

@@ -10,6 +10,12 @@ namespace DeneyapOnar
 {
     internal static partial class Konsol
     {
+        internal static int KullanimYaz(Action<string> yaz)
+        {
+            yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] | --uzak-destek ac|kapat|durum | --bildir");
+            return 2;
+        }
+
         [DataContract]
         public sealed class Satir
         {
