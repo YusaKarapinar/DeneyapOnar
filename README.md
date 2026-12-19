@@ -32,7 +32,7 @@ Exe yanındaki payload klasörü çevrimdışı kipi seçer. Güvenilir bir haz�
 
 “Sorun bildir” düğmesi doldurulmuş bir GitHub issue linki üretir ve varsayılan tarayıcıda açar. Aynı pencerede bir QR kod ve “Linki kopyala” düğmesi vardır. Eğitmen QR kodu kendi telefonuyla okutup issue’yu gönderir. Exe’de token yoktur.
 
-Gövdede bilgisayar adı, exe sürümü, Windows build, teşhis satırları ve log kesiti bulunur. Log kesiti önceki log dosyasıyla bu oturumun logundan oluşur. Kullanıcı adları ve profil yolları maskelenir; örneğin `C:\Users\ali` yolu `C:\Users\<kullanici>` olur. Tarayıcı linki 7000 karakteri aşmaz. Sığmayan eski log satırları atılır ve gövdede belirtilir. QR kod daha kısa bir link taşır, çünkü sürüm 30 QR kod en çok 1732 bayt alır.
+Gövdede bilgisayar adı, exe sürümü, Windows build, teşhis satırları ve log kesiti bulunur. Log kesiti önceki log dosyasıyla bu oturumun logundan oluşur. Kullanıcı adları ve profil yolları maskelenir; örneğin `C:\Users\ali` yolu `C:\Users\<kullanici>` olur. Sığmayan eski log satırları atılır ve gövdede belirtilir. “Linki kopyala” en çok 7000 karakterlik tam linki verir; tam log için bunu tarayıcıya yapıştırın. Tarayıcıda otomatik açılan link en çok 2000 karakterdir, çünkü Windows uzun adresleri kesebilir. QR kod en çok 1732 baytlık bir link taşır; sürüm 30 QR kodun sınırı budur.
 
 Komut satırında linki yazdırmak için aşağıdaki komutu kullanın. Bu komut tarayıcı açmaz.
 

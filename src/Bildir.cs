@@ -84,6 +84,7 @@ namespace DeneyapOnar
         internal BildirPenceresi(BildirimBilgisi bilgi)
         {
             url = SorunBildirimi.Url(bilgi);
+            var kisaUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.TarayiciSiniri);
             var qrUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.QrSiniri);
             Text = "Sorun bildir";
             Font = SystemFonts.MessageBoxFont;
@@ -101,7 +102,7 @@ namespace DeneyapOnar
             {
                 AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false,
                 Text = "Eğitmen bu kodu kendi telefonuyla okutup GitHub'da gönderir. " +
-                       "Kod kısa bir log kesiti içerir; tam kesit tarayıcıdaki linktedir. " +
+                       "QR kod ve tarayıcı kısa bir log kesiti içerir. Tam log için linki kopyalayıp tarayıcıya yapıştırın. " +
                        "Kullanıcı adı ve profil yolu gizlenmiştir."
             };
             var resim = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu)) };
@@ -120,7 +121,8 @@ namespace DeneyapOnar
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                    // Uzun URL ShellExecute'ta kırılabilir; tam link yalnız panoya kopyalanır.
+                    Process.Start(new ProcessStartInfo(kisaUrl) { UseShellExecute = true });
                     durum.Text = "Link tarayıcıda açıldı.";
                 }
                 catch (Exception hata) { durum.Text = "Tarayıcı açılamadı: " + hata.Message + " Linki kopyalayın veya QR kodu okutun."; }
@@ -128,7 +130,7 @@ namespace DeneyapOnar
             tarayici.Click += (s, e) => Ac();
             kopyala.Click += (s, e) =>
             {
-                try { Clipboard.SetText(url); durum.Text = "Link kopyalandı."; }
+                try { Clipboard.SetText(url); durum.Text = "Tam link kopyalandı. Tarayıcının adres çubuğuna yapıştırın."; }
                 catch (System.Runtime.InteropServices.ExternalException) { durum.Text = "Pano meşgul. Tekrar deneyin."; }
             };
             Shown += (s, e) => Ac();

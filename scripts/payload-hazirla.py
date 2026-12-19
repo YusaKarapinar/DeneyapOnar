@@ -44,12 +44,16 @@ def ozet(yol):
     return h.hexdigest()
 
 
+def ciplak_ad(ad, baglam):
+    """Yalnız tek bir dosya adı: boş, '.', '..' veya ayraç içeren ad payload dışına yazabilir."""
+    if not isinstance(ad, str) or not ad or ad in (".", "..") or "/" in ad or "\\" in ad or "\0" in ad:
+        raise HazirlamaHatasi(f"Geçersiz dosya adı ({baglam}): {ad!r}")
+    return ad
+
+
 def dosya_adi(url):
     # Exe Path.GetFileName(Uri.AbsolutePath) kullanır; yüzde kodlaması çözülmez.
-    ad = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
-    if not ad or ad in (".", ".."):
-        raise HazirlamaHatasi(f"URL'den dosya adı çıkmıyor: {url}")
-    return ad
+    return ciplak_ad(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1], url)
 
 
 def indir(url, hedef):
@@ -136,8 +140,9 @@ def builtin_plani(manifest, dizinler):
 
 
 def builtin_girdisi(pin, boyut=None):
+    ad = ciplak_ad(pin.get("archiveFileName"), "builtin:" + str(pin.get("name")))
     return Girdi(f"builtin:{pin['name']}@{pin['version']}", pin["url"],
-                 Path("Arduino15", "staging", "packages", pin["archiveFileName"]), pin["sha256"], boyut)
+                 Path("Arduino15", "staging", "packages", ad), pin["sha256"], boyut)
 
 
 def arac_plani(manifest, dizinler):
@@ -173,9 +178,7 @@ def arac_plani(manifest, dizinler):
             checksum = sistem.get("checksum", "")
             if not checksum.upper().startswith("SHA-256:"):
                 raise HazirlamaHatasi(f"SHA-256 özeti yok: {sistem.get('archiveFileName')}")
-            ad = sistem["archiveFileName"]
-            if Path(ad).name != ad:
-                raise HazirlamaHatasi(f"Geçersiz arşiv adı: {ad}")
+            ad = ciplak_ad(sistem.get("archiveFileName"), dep["name"])
             plan.append(Girdi(f"{dep['packager']}:{dep['name']}@{adaylar[0]['version']}", sistem["url"],
                               Path("Arduino15", "staging", "packages", ad), checksum[8:], int(sistem.get("size") or 0)))
     plan += builtin_plani(manifest, dizinler)
@@ -315,6 +318,10 @@ def calistir(argv=None, yaz=print):
         return 1
 
     gecici_zip = zip_yolu.with_suffix(".zip.part")
+    # Bağlantılar zip'e hedefinin içeriğini taşır; payload dışından dosya sızabilir.
+    for yol in [args.exe, payload, *payload.rglob("*")]:
+        if yol.is_symlink():
+            raise HazirlamaHatasi(f"Sembolik bağlantı reddedildi: {yol}")
     with zipfile.ZipFile(gecici_zip, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
         z.write(args.exe, "DeneyapOnar.exe")
         for yol in sorted(payload.rglob("*")):

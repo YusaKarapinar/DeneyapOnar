@@ -18,7 +18,10 @@ namespace DeneyapOnar
     public static class SorunBildirimi
     {
         public const string Adres = "https://github.com/YusaKarapinar/DeneyapOnar/issues/new";
+        /// <summary>"Linki kopyala" ile verilen tam link.</summary>
         public const int UrlSiniri = 7000;
+        /// <summary>ShellExecute URL yolu ~2048 karakterde kırılabilir; tarayıcıya verilen link.</summary>
+        public const int TarayiciSiniri = 2000;
         public const int QrSurumu = 30;
         public const string GizliAd = "<kullanici>";
         private const int MesajSiniri = 300, LogSatirSiniri = 400, BaslikSiniri = 120;
@@ -40,11 +43,19 @@ namespace DeneyapOnar
             // Önce ALAN\ad biçiminin tamamı; PC adı bu biçim dışında görünür kalır.
             foreach (var hesap in adlar.Where(h => h.Contains('\\')).OrderByDescending(h => h.Length))
                 metin = Regex.Replace(metin, Regex.Escape(hesap), GizliAd, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            var bilinen = adlar.Select(h => h.Substring(h.LastIndexOf('\\') + 1))
+                .Concat((yollar ?? Enumerable.Empty<string>()).Where(y => !string.IsNullOrWhiteSpace(y))
+                    .Select(y => y.Trim().TrimEnd('\\', '/')).Select(y => y.Substring(Math.Max(y.LastIndexOf('\\'), y.LastIndexOf('/')) + 1)))
+                .Where(a => a.Length >= 2).OrderByDescending(a => a.Length).ToArray();
             metin = KullaniciYolu.Replace(metin, m =>
             {
                 var ad = m.Groups["ad"].Value;
-                var kirpik = ad.TrimEnd();
-                return m.Groups["kok"].Value + GizliAd + ad.Substring(kirpik.Length);
+                // Bilinen ad baştaysa yalnız o gizlenir. Bilinmeyen boşluklu adın nerede bittiği
+                // anlaşılamaz; ayraca veya satır sonuna kadar fazla gizlenir (sızıntı yerine kayıp).
+                var eslesen = bilinen.FirstOrDefault(a => ad.StartsWith(a, StringComparison.OrdinalIgnoreCase) &&
+                    (ad.Length == a.Length || !char.IsLetterOrDigit(ad[a.Length])));
+                var kalan = eslesen != null ? ad.Substring(eslesen.Length) : ad.Substring(ad.TrimEnd().Length);
+                return m.Groups["kok"].Value + GizliAd + kalan;
             });
             foreach (var yol in (yollar ?? Enumerable.Empty<string>()).Where(y => !string.IsNullOrWhiteSpace(y) && y.Trim().Length >= 4)
                 .Select(y => y.Trim().TrimEnd('\\', '/')).OrderByDescending(y => y.Length))
@@ -76,8 +87,13 @@ namespace DeneyapOnar
 
         private static int Uzunluk(string metin) => Kodla(metin).Length;
 
-        private static string Kisalt(string metin, int sinir) =>
-            metin.Length <= sinir ? metin : metin.Substring(0, sinir) + "…";
+        private static string Kisalt(string metin, int sinir)
+        {
+            if (metin.Length <= sinir) return metin;
+            // Vekil çiftin ortasında kesilmez.
+            if (sinir > 0 && char.IsHighSurrogate(metin[sinir - 1])) sinir--;
+            return metin.Substring(0, sinir) + "…";
+        }
 
         private static string Duz(string metin) => (metin ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
 

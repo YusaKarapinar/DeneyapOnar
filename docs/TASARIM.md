@@ -119,7 +119,7 @@ Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `p
 - Link tarayıcıda açılır ve ekranda QR kod olarak gösterilir. Eğitmen kendi telefonundan okutup gönderir.
 - Exe'de token yoktur. Çocuk GitHub hesabı açmaz.
 - Gövdedeki kullanıcı adı ve profil yolları `<kullanici>` veya `<profil>` ile maskelenir. PC adı görünür kalır.
-- Tarayıcı linki en çok 7000 karakterdir. QR kod ayrı ve daha kısa bir link taşır: sürüm 30, L düzeyi, en çok 1732 bayt. Tam log kesiti yalnız tarayıcı linkindedir.
+- Üç link aynı üreticiden çıkar. Kopyalanan tam link en çok 7000 karakterdir. Tarayıcıda açılan link en çok 2000 karakterdir, çünkü ShellExecute uzun URL'yi kesebilir. QR link sürüm 30, L düzeyinde en çok 1732 bayttır. Tam log kesiti yalnız kopyalanan linktedir.
 - Komut satırında `--bildir` linki yalnız yazdırır, tarayıcı açmaz.
 
 ## 8. Test ve yayın

@@ -118,6 +118,39 @@ namespace DeneyapOnar.Tests
         }
 
         [Fact]
+        public void TarayiciLinkiKisaTamLinkUzun()
+        {
+            var bilgi = Bilgi(string.Join("\n", Enumerable.Range(0, 5000).Select(i => "günlük satırı " + i)));
+            var tam = SorunBildirimi.Url(bilgi);
+            var kisa = SorunBildirimi.Url(bilgi, SorunBildirimi.TarayiciSiniri);
+            Assert.Equal(2000, SorunBildirimi.TarayiciSiniri);
+            Assert.InRange(kisa.Length, 1500, SorunBildirimi.TarayiciSiniri);
+            Assert.InRange(tam.Length, SorunBildirimi.TarayiciSiniri + 1, SorunBildirimi.UrlSiniri);
+            Assert.True(SorunBildirimi.QrSiniri <= SorunBildirimi.TarayiciSiniri);
+            Assert.Contains("günlük satırı 4999", Coz(kisa, "body"));
+        }
+
+        [Fact]
+        public void KisaltmaVekilCiftiBolmez()
+        {
+            var bilgi = Bilgi("");
+            bilgi.Satirlar.Add(("Uzun", "Hata", new string('a', 299) + "😀" + new string('b', 50)));
+            var govde = Coz(SorunBildirimi.Url(bilgi), "body");
+            Assert.DoesNotContain("\uFFFD", govde);
+            Assert.Contains(new string('a', 299) + "…", govde);
+        }
+
+        [Theory]
+        [InlineData(@"C:\Users\Ali Veli dosyası bulunamadı", @"C:\Users\<kullanici> dosyası bulunamadı")]
+        [InlineData(@"C:\Users\Ali Veli\AppData", @"C:\Users\<kullanici>\AppData")]
+        // Bilinmeyen boşluklu ad: sonu anlaşılamaz, satır sonuna kadar gizlenir (sızıntı yok).
+        [InlineData(@"C:\Users\Ayşe Nur dosyası", @"C:\Users\<kullanici>")]
+        public void BoslukluAdBilinenleSinirlanir(string girdi, string beklenen)
+        {
+            Assert.Equal(beklenen, SorunBildirimi.Gizle(girdi, new[] { @"PC\Ali Veli" }, Array.Empty<string>()));
+        }
+
+        [Fact]
         public void BosLogVeTeshisIleCalisir()
         {
             var bilgi = Bilgi("");

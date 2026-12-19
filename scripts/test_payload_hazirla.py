@@ -200,6 +200,41 @@ class PayloadTests(unittest.TestCase):
         self.assertIsNone(ph.windows_sistemi([{"host": "x86_64-linux-gnu"}]))
         self.assertEqual(ph.dosya_adi("https://a.test/x/b%20c.cab?q=1"), "b%20c.cab")
 
+    def test_ciplak_olmayan_adlar_reddedilir(self):
+        for ad in ["", ".", "..", "a/b.zip", "..\\x.zip", "x\\y"]:
+            with self.assertRaises(ph.HazirlamaHatasi, msg=ad):
+                ph.ciplak_ad(ad, "test")
+        self.assertEqual(ph.ciplak_ad("ok-1.0.zip", "test"), "ok-1.0.zip")
+        with self.assertRaises(ph.HazirlamaHatasi):
+            ph.dosya_adi("https://a.test/dizin/")
+        with self.assertRaises(ph.HazirlamaHatasi):
+            ph.builtin_girdisi({"name": "x", "version": "1", "url": "https://a.test/x", "archiveFileName": "../x.zip", "sha256": "0" * 64})
+        # Dizindeki arşiv adı payload dışına çıkamaz.
+        dizin = json.loads(self.ag.dosyalar["https://ornek.test/package_kart_index.json"])
+        dizin["packages"][0]["tools"][0]["systems"][2]["archiveFileName"] = "..\\..\\kotu.zip"
+        with self.assertRaises(ph.HazirlamaHatasi):
+            ph.arac_plani(self.manifest, [dizin])
+
+    def test_sembolik_baglanti_zipe_girmez(self):
+        dis = self.kok / "gizli.txt"
+        dis.write_text("sır")
+        staging = self.cikti / "payload" / "Arduino15"
+        staging.mkdir(parents=True)
+        (self.cikti / "payload" / "baglanti.txt").symlink_to(dis)
+        kod_hata = None
+        try:
+            kod_hata = self.calistir()
+        except ph.HazirlamaHatasi as hata:
+            kod_hata = str(hata)
+        self.assertIn("Sembolik bağlantı", str(kod_hata))
+        self.assertFalse((self.cikti / "DeneyapOnar-Tam.zip").exists())
+        (self.cikti / "payload" / "baglanti.txt").unlink()
+        exe_baglanti = self.kok / "baglanti.exe"
+        exe_baglanti.symlink_to(self.exe)
+        self.exe = exe_baglanti
+        with self.assertRaises(ph.HazirlamaHatasi):
+            self.calistir()
+
     def test_gercek_manifest_plani(self):
         plan, atlanan = ph.ana_plan(json.loads((ph.ROOT / "manifest.json").read_text(encoding="utf-8")))
         yollar = {g.goreli.as_posix() for g in plan}
