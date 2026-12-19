@@ -1,4 +1,4 @@
-﻿# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
+# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
 # Calistirma (yonetici PowerShell):
 #   irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex
 # Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
