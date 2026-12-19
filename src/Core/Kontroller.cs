@@ -6,15 +6,17 @@ namespace DeneyapOnar
 {
     public interface ISistem
     {
+        Profil Hedef { get; }
         bool SurucuVar(string ad);
         IEnumerable<Port> Portlar();
         IEnumerable<string> IdeSurumleri();
-        bool PaketVar(Paket paket);
+        IEnumerable<string> PaketSurumleri(Paket paket);
     }
 
     public sealed class Port
     {
-        public string Ad, Kimlik;
+        public string Ad, Kimlik, Kapsayici;
+        public uint Kod;
     }
 
     public enum Durum { Tamam, Hata, Uyari }
@@ -56,15 +58,29 @@ namespace DeneyapOnar
         public Sonuc Calistir()
         {
             var liste = new List<string>();
-            foreach (var port in sistem.Portlar())
+            bool hata = false;
+            var aygitlar = sistem.Portlar().ToArray();
+            foreach (var port in aygitlar)
             {
                 var kartlar = manifest.Eslesmeler(port.Kimlik);
-                if (kartlar.Length > 0)
-                    liste.Add(port.Ad + " • " + string.Join(" / ", kartlar.Select(k => k.name)));
+                if (kartlar.Length == 0) continue;
+                var adaylar = string.Join(" / ", kartlar.Select(k => k.name));
+                if (port.Kod == 0 && !string.IsNullOrEmpty(port.Ad))
+                    liste.Add(port.Ad + " • " + adaylar);
+                else
+                {
+                    // Bileşik USB aygıtının üst düğümü ve JTAG arayüzü COM açmaz.
+                    if (port.Kod == 0 && port.Kapsayici != null && aygitlar.Any(a => a.Kod == 0 && a.Ad != null &&
+                        a.Kapsayici == port.Kapsayici)) continue;
+                    hata = true;
+                    liste.Add(port.Kod == 0
+                        ? $"Takılı, COM portu bulunamadı (kod 0) • {adaylar}"
+                        : $"Takılı, sürücü eksik veya aygıt hatalı (kod {port.Kod}) • {adaylar}");
+                }
             }
             return liste.Count == 0
-                ? new Sonuc(Durum.Hata, "Desteklenen bir kartın COM portu görünmüyor.")
-                : new Sonuc(Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
+                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.")
+                : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
         }
     }
 
@@ -82,9 +98,11 @@ namespace DeneyapOnar
                 && Math.Max(0, a.Revision) == Math.Max(0, b.Revision);
         }
 
-        public Sonuc Calistir()
+        public Sonuc Calistir() => Degerlendir(sistem.IdeSurumleri(), hedef);
+
+        internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
         {
-            var bulunan = sistem.IdeSurumleri().ToArray();
+            var bulunan = surumler.Distinct().OrderBy(v => v, StringComparer.Ordinal).ToArray();
             if (bulunan.Length == 0) return new Sonuc(Durum.Hata, "Kurulum bulunamadı.");
             return new Sonuc(bulunan.Any(v => Uyumlu(v, hedef)) ? Durum.Tamam : Durum.Uyari,
                 "Kurulu: " + string.Join(", ", bulunan) + " • Hedef: " + hedef);
@@ -97,8 +115,6 @@ namespace DeneyapOnar
         private readonly Paket paket;
         public string Ad => paket.id;
         public PaketKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; this.paket = paket; }
-        public Sonuc Calistir() => sistem.PaketVar(paket)
-            ? new Sonuc(Durum.Tamam, paket.version + " kurulu.")
-            : new Sonuc(Durum.Hata, paket.version + " eksik veya tamamlanmamış.");
+        public Sonuc Calistir() => IdeKontrol.Degerlendir(sistem.PaketSurumleri(paket), paket.version);
     }
 }

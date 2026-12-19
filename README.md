@@ -17,7 +17,7 @@ dotnet test
 
 1. Önce sanal makinede exe'yi açıp UAC istemini ve altı teşhis satırını kontrol edin. Kart bağlı değilken COM hatası beklenir. Onarım düğmeleri kapalı kalmalıdır.
 2. Kartları sırayla takıp uygulamayı tekrar açın. COM numaralarını Aygıt Yöneticisi ile karşılaştırın. OEM INF eşleşmesi sürücü paketinin varlığını gösterir. Portun meşgul olup olmadığı sınanmaz.
-3. IDE'nin standart Program Files veya kullanıcı Programs kurulumunu ve sürümünü karşılaştırın. Kart paketlerinde kilitli sürüm dizininde boards.txt ve platform.txt aranır. Farklı yönetici hesabıyla UAC onayı verilirse %LOCALAPPDATA% o yöneticinin profilini gösterir. Log başındaki bilgisayar adını ve sonuçları doğrulayın.
+3. IDE'nin standart Program Files veya kullanıcı Programs kurulumunu ve sürümünü karşılaştırın. Tüm sürüm dizinlerinde boards.txt ve platform.txt aranır. UAC için farklı yönetici kullanıldığında logda konsol kullanıcısını, profil yolunu ve exe sürümünü doğrulayın. Konsol profili bulunamazsa yöneticiye geçiş uyarısını kontrol edin.
 4. “Logu kopyala” sonucunu `C:\ProgramData\DeneyapOnar\logs\` altındaki yeni kayıtla karşılaştırın. Ardından iki pilot bilgisayarda yineleyin.
 
 GitHub Actions, v ile başlayan etiketlerde Windows üzerinde derleyip testlerden sonra exe'yi yayımlar.

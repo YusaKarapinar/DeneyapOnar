@@ -12,9 +12,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build -c Release
+      - shell: bash
+        run: dotnet build -c Release "-p:Version=${GITHUB_REF_NAME#v}"
       - run: dotnet test -c Release --no-build
       - name: Exe dosyasını yayımla
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" src/bin/Release/net48/DeneyapOnar.exe --verify-tag --generate-notes
+        shell: bash
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" src/bin/Release/net48/DeneyapOnar.exe --clobber

@@ -48,19 +48,21 @@ namespace DeneyapOnar
                 try { Clipboard.SetText(log); bilgi.Text = "Log kopyalandı."; }
                 catch (System.Runtime.InteropServices.ExternalException) { bilgi.Text = "Pano meşgul. Tekrar deneyin."; }
             };
+            liste.SizeChanged += (s, e) => GenislikleriAyarla();
             Shown += async (s, e) =>
             {
-                var satirlar = await Task.Run(Teshis);
+                var metin = new StringBuilder();
+                var satirlar = await Task.Run(() => Teshis(metin));
                 if (IsDisposed) return;
-                var metin = new StringBuilder().AppendLine(DateTime.Now.ToString("s") + " " + Environment.MachineName);
                 foreach (var satir in satirlar)
                 {
-                    var sonuc = satir.Value;
+                    var sonuc = satir.Sonuc;
                     var durum = sonuc.Durum == Durum.Uyari ? "Uyarı" : sonuc.Durum.ToString();
-                    SatirEkle(satir.Key, durum, sonuc.Mesaj, sonuc.Durum == Durum.Tamam ? Color.Honeydew
-                        : sonuc.Durum == Durum.Hata ? Color.MistyRose : Color.LemonChiffon);
-                    metin.AppendLine($"{satir.Key} | {durum} | {sonuc.Mesaj}");
+                    SatirEkle(satir.Ad, durum, sonuc.Mesaj, sonuc.Durum == Durum.Tamam ? Color.LightGreen
+                        : sonuc.Durum == Durum.Hata ? Color.Salmon : Color.Gold);
+                    metin.AppendLine($"{satir.Ad} | {durum} | {sonuc.Mesaj}");
                 }
+                GenislikleriAyarla();
                 log = metin.ToString();
                 kopyala.Enabled = true;
                 try
@@ -84,6 +86,7 @@ namespace DeneyapOnar
             {
                 liste.Controls.Add(new Label
                 {
+                    ForeColor = baslik ? SystemColors.ControlText : Color.Black,
                     Text = metinler[i], AutoSize = true, Dock = DockStyle.Fill,
                     MinimumSize = new Size(0, 38), Margin = Padding.Empty,
                     Padding = new Padding(6), BackColor = renk, UseMnemonic = false,
@@ -94,20 +97,45 @@ namespace DeneyapOnar
                 liste.Controls.Add(new Button { Text = "Onar", Dock = DockStyle.Fill, Enabled = false }, 3, satir);
         }
 
-        private static Dictionary<string, Sonuc> Teshis()
+        private void GenislikleriAyarla()
         {
-            var m = Manifest.Oku();
-            var sistem = new WindowsSistem();
-            var kontroller = new IKontrol[] {
-                new SurucuKontrol(sistem, "CP210x"), new SurucuKontrol(sistem, "CH340"),
-                new PortKontrol(sistem, m), new IdeKontrol(sistem, m.Bul("arduino-ide").version),
-                new PaketKontrol(sistem, m.Bul("deneyap:esp32")), new PaketKontrol(sistem, m.Bul("arduino:avr"))
-            };
-            var sonuc = new Dictionary<string, Sonuc>();
-            foreach (var kontrol in kontroller)
+            var genislikler = liste.GetColumnWidths();
+            foreach (Control kontrol in liste.Controls)
+                if (kontrol is Label)
+                {
+                    var sutun = liste.GetColumn(kontrol);
+                    if (sutun >= 0 && sutun < genislikler.Length)
+                        kontrol.MaximumSize = new Size(Math.Max(1, genislikler[sutun] - 2), 0);
+                }
+        }
+
+        private static List<(string Ad, Sonuc Sonuc)> Teshis(StringBuilder log)
+        {
+            var sonuc = new List<(string, Sonuc)>();
+            try
             {
-                try { sonuc.Add(kontrol.Ad, kontrol.Calistir()); }
-                catch (Exception hata) { sonuc.Add(kontrol.Ad, new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message)); }
+                log.AppendLine($"{DateTime.Now:s} {Environment.MachineName} DeneyapOnar {Application.ProductVersion}");
+                var profil = WindowsProfil.Bul();
+                log.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
+                if (profil.YoneticiyeDonuldu)
+                    sonuc.Add(("Profil", new Sonuc(Durum.Uyari,
+                        $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
+                var m = Manifest.Oku();
+                var sistem = new WindowsSistem(m, profil);
+                var kontroller = new IKontrol[] {
+                    new SurucuKontrol(sistem, "CP210x"), new SurucuKontrol(sistem, "CH340"),
+                    new PortKontrol(sistem, m), new IdeKontrol(sistem, m.Bul("arduino-ide").version),
+                    new PaketKontrol(sistem, m.Bul("deneyap:esp32")), new PaketKontrol(sistem, m.Bul("arduino:avr"))
+                };
+                foreach (var kontrol in kontroller)
+                {
+                    try { sonuc.Add((kontrol.Ad, kontrol.Calistir())); }
+                    catch (Exception hata) { sonuc.Add((kontrol.Ad, new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message))); }
+                }
+            }
+            catch (Exception hata)
+            {
+                sonuc.Add(("Teşhis", new Sonuc(Durum.Hata, "Teşhis tamamlanamadı: " + hata.Message)));
             }
             return sonuc;
         }

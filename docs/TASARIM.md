@@ -82,6 +82,12 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - Ekranda "Logu kopyala" butonu vardır.
 - SSH ile bağlanan eğitmen ilk olarak bu loga bakar.
 
+### 5.4 Hedef kullanıcı profili
+
+UAC sırasında eğitmenin hesabı kullanıldığında işlem ortamı yöneticiye aittir. Hedef, etkin fiziksel konsol oturumundaki kullanıcıdır. Uygulama oturumu WTSGetActiveConsoleSessionId ile, kullanıcı ve etki alanını WTSQuerySessionInformation ile bulur. Hesabı SID'ye çevirip HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<SID> altındaki ProfileImagePath değerini okur.
+
+Profil köküne göre AppData\Local\Arduino15, AppData\Roaming\arduino-ide ve AppData\Local\Programs\Arduino IDE yolları kullanılır. Konsol kullanıcısı veya profili bulunamazsa yükseltilmiş hesabın profiline geçilir. Bu durum ekranda ve logda uyarı olarak gösterilir. Log başlığında exe sürümü, hedef hesap ve profil yolu bulunur.
+
 ## 6. Uzak destek (SSH)
 
 - "Uzak destek aç" butonu gömülü Win32-OpenSSH MSI'ı internetsiz kurar veya mevcut kurulumu açar.
@@ -94,7 +100,13 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - "Desteği kapat" butonu servisi hemen durdurur ve kuralı siler.
 - Private key asla repoya girmez. Public key'in public repoda durması güvenlidir.
 
-### 6.1 Ön koşul
+#### 5.4 Hedef kullanıcı profili
+
+UAC sırasında eğitmenin hesabı kullanıldığında işlem ortamı yöneticiye aittir. Hedef, etkin fiziksel konsol oturumundaki kullanıcıdır. Uygulama oturumu WTSGetActiveConsoleSessionId ile, kullanıcı ve etki alanını WTSQuerySessionInformation ile bulur. Hesabı SID'ye çevirip HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\<SID> altındaki ProfileImagePath değerini okur.
+
+Profil köküne göre AppData\Local\Arduino15, AppData\Roaming\arduino-ide ve AppData\Local\Programs\Arduino IDE yolları kullanılır. Konsol kullanıcısı veya profili bulunamazsa yükseltilmiş hesabın profiline geçilir. Bu durum ekranda ve logda uyarı olarak gösterilir. Log başlığında exe sürümü, hedef hesap ve profil yolu bulunur.
+
+## 6.1 Ön koşul
 
 Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `ping` atılmalıdır. Ping gitmiyorsa modemde AP isolation veya misafir ağı açıktır ve SSH planı değişir.
 

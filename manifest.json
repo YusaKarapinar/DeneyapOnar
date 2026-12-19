@@ -47,6 +47,9 @@
       "dogrulanmadi": "Resmi indirme sayfasında özet yok. İndirme uç noktası ZIP yerine sayfayı yenileme uyarısı döndürdü."
     }
   ],
+  "otherCandidates": [
+    { "name": "Diğer ESP32 kartları", "chip": "ESP32-S3 USB CDC", "usb": ["303A:1001"] }
+  ],
   "boards": [
     {
       "name": "Deneyap Kart",
@@ -75,7 +78,10 @@
       "chip": "ATmega16U2",
       "usb": [
         "2341:0043",
-        "2A03:0043"
+        "2A03:0043",
+        "2341:0001",
+        "2341:0243",
+        "2341:006A"
       ]
     },
     {
