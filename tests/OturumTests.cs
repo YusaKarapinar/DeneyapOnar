@@ -259,6 +259,48 @@ public class OturumTests
         Assert.Contains("Konsol kullanıcısı değişti.", mesajlar);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void KonsolIptaldeYalnizHataDondurur(bool json, bool sid)
+    {
+        var ortam = new SahteOrtam();
+        var oturum = new Oturum(ortam);
+        oturum.Tara();
+        if (sid) ortam.Profil = new Profil("yeni", "S-2", "/yeni");
+        else ortam.Onarim.OnarimSonrasi = _ => throw new OperationCanceledException("İptal edildi.");
+        var secim = Secenekler.Oku(new[] { "--onar", "CP210x" });
+        // Ayrıştırıcı --onar --json kabul etmez. Ortak JSON hata yolunu ayrıca sına.
+        secim.Json = json;
+        var cikti = new List<string>();
+        Assert.Equal(1, Konsol.TeshisSonucunuYaz(secim, oturum, cikti.Add));
+        var mesaj = sid ? "Hedef profil değişti." : "İptal edildi.";
+        Assert.DoesNotContain(cikti, s => s.Contains(" | "));
+        if (sid) Assert.Empty(ortam.Onarim.Calisan);
+        if (json)
+        {
+            using var belge = System.Text.Json.JsonDocument.Parse(cikti.Last());
+            var hata = Assert.Single(belge.RootElement.EnumerateArray());
+            Assert.Equal("hata", hata.GetProperty("id").GetString());
+            Assert.Equal(mesaj, hata.GetProperty("mesaj").GetString());
+        }
+        else Assert.Equal("Hata: " + mesaj, cikti.Last());
+    }
+
+    [Fact]
+    public void KonsolYenidenBaslatmaUyarisiVerir()
+    {
+        var ortam = new SahteOrtam();
+        ortam.Onarim.YenidenBaslat = true;
+        var oturum = new Oturum(ortam);
+        oturum.Tara();
+        var cikti = new List<string>();
+        Assert.Equal(1, Konsol.TeshisSonucunuYaz(Secenekler.Oku(new[] { "--onar", "hepsi" }), oturum, cikti.Add));
+        Assert.Contains("Yeniden başlatma gerekli.", cikti);
+    }
+
     [Fact]
     public void IptalDurumundaOnarimDurdurulur()
     {
@@ -279,6 +321,8 @@ public class OturumTests
     [InlineData("--teshis", true, false)]
     [InlineData("--teshis --json", true, false)]
     [InlineData("--onar arduino:avr --zorla", true, true)]
+    [InlineData("--onar CH340", true, true)]
+    [InlineData("--onar hepsi --zorla", true, true)]
     [InlineData("--onar hepsi", true, true)]
     [InlineData("--onar port", true, true)]
     [InlineData("--uzak-destek ac", true, true)]

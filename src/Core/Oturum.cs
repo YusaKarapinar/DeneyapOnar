@@ -240,7 +240,8 @@ namespace DeneyapOnar
             Action<string> baslayanKontrol = null,
             Action<string> adim = null,
             Action<string> mesaj = null,
-            Action<TeshisSonucu> teshisGuncellendi = null)
+            Action<TeshisSonucu> teshisGuncellendi = null,
+            bool iptaliYay = false)
         {
             if (hedef == null) throw new ArgumentNullException(nameof(hedef));
             if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi);
@@ -296,11 +297,16 @@ namespace DeneyapOnar
                 }
                 var kontrol = guncel?.Kontrol ?? aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
+                bool sidUyusmadi = false;
                 baslayanKontrol?.Invoke(kontrol.Ad);
                 try
                 {
                     if (ortam.ProfilBul(s => Kaydet(s)).Sid != sid)
+                    {
+                        sidUyusmadi = true;
+                        if (iptaliYay) throw new OperationCanceledException("Hedef profil değişti.");
                         throw new InvalidOperationException("Konsol kullanıcısı değişti.");
+                    }
                     Onarim.Calistir(kontrol, kurulum.Islem, iptal, ad =>
                     {
                         Kaydet(ad);
@@ -308,7 +314,11 @@ namespace DeneyapOnar
                         mesaj?.Invoke(ad);
                     });
                 }
-                catch (OperationCanceledException) { durduruldu = true; }
+                catch (OperationCanceledException)
+                {
+                    if (iptaliYay) throw;
+                    durduruldu = true;
+                }
                 catch (Exception hata)
                 {
                     hataVar = true;
@@ -321,12 +331,12 @@ namespace DeneyapOnar
                 var sonraki = TaraIc(adim);
                 SonTeshis = sonraki.Teshis;
                 yenidenBaslat = kurulum.YenidenBaslat();
-                bool profilDegisti = sonraki.Teshis.Profil?.Sid != sid || sonraki.Teshis.Manifest == null;
+                bool profilDegisti = sidUyusmadi || sonraki.Teshis.Profil?.Sid != sid || sonraki.Teshis.Manifest == null;
                 if (profilDegisti)
                 {
                     hataVar = true;
                     const string uyari = "Konsol kullanıcısı değişti.";
-                    if (!bildirimler.Any(b => b.EndsWith(uyari, StringComparison.Ordinal)))
+                    if (!sidUyusmadi)
                     {
                         Kaydet(uyari, onarimHatasi: true);
                         mesaj?.Invoke(uyari);
@@ -349,7 +359,7 @@ namespace DeneyapOnar
                 {
                     const string uyari = "Bilgisayarı yeniden başlatın.";
                     Kaydet(uyari);
-                    mesaj?.Invoke(uyari);
+                    mesaj?.Invoke("Yeniden başlatma gerekli.");
                     bildirimler.Add(uyari);
                     break;
                 }
@@ -361,6 +371,7 @@ namespace DeneyapOnar
                 durduruldu = true;
                 const string uyari = "Onarım durduruldu.";
                 Kaydet(uyari);
+                mesaj?.Invoke(uyari);
                 bildirimler.Add(uyari);
             }
 
