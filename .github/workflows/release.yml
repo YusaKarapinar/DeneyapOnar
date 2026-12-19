@@ -12,6 +12,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: OpenSSH MSI paketini hazırla ve doğrula
+        run: python scripts/msi-hazirla.py
       - shell: bash
         run: dotnet build -c Release "-p:Version=${GITHUB_REF_NAME#v}"
       - run: dotnet test -c Release --no-build

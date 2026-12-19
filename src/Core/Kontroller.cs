@@ -25,7 +25,13 @@ namespace DeneyapOnar
     {
         public Durum Durum { get; }
         public string Mesaj { get; }
-        public Sonuc(Durum durum, string mesaj) { Durum = durum; Mesaj = mesaj; }
+        public bool KartTakiliDegil { get; }
+        public Sonuc(Durum durum, string mesaj, bool kartTakiliDegil = false)
+        {
+            Durum = durum;
+            Mesaj = mesaj;
+            KartTakiliDegil = kartTakiliDegil;
+        }
     }
 
     public interface IKontrol
@@ -95,7 +101,7 @@ namespace DeneyapOnar
                 }
             }
             return liste.Count == 0
-                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.")
+                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", kartTakiliDegil: true)
                 : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
         }
     }

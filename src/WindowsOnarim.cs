@@ -20,6 +20,7 @@ namespace DeneyapOnar
         private readonly Manifest manifest;
         private readonly WindowsSistem sistem;
         private readonly Func<string, bool> sor;
+        private readonly bool etkilesimli;
         private readonly Action<string> log;
         private readonly CancellationToken iptal;
         private readonly PaketDeposu depo;
@@ -30,11 +31,12 @@ namespace DeneyapOnar
         public bool YenidenBaslat => komut.YenidenBaslat;
 
         public WindowsOnarim(Profil profil, Manifest manifest, Func<string, bool> sor,
-            Action<string> log, CancellationToken iptal)
+            Action<string> log, CancellationToken iptal, bool etkilesimli = true)
         {
             this.profil = profil;
             this.manifest = manifest;
             this.sor = sor;
+            this.etkilesimli = etkilesimli;
             this.log = log;
             this.iptal = iptal;
             sistem = new WindowsSistem(manifest, profil);
@@ -164,6 +166,7 @@ namespace DeneyapOnar
         public bool IdeSaglam()
         {
             if (!HedefIdeVar()) return false;
+            if (!etkilesimli) return true;
             if (!sor("Ayarlar sıfırlandı. Hedef sürüm kurulu. IDE’yi deneyin. Sorun sürüyorsa yeniden kurulsun mu?"))
                 return true;
             IdeKapat();

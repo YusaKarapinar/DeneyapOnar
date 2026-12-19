@@ -33,7 +33,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 
 ## 3. Teknoloji
 
-- Dil ve arayüz: C# WinForms, hedef .NET Framework 4.8. Bu çatı Windows 11'de hazır gelir; exe yaklaşık 1 MB olur.
+- Dil ve arayüz: C# WinForms, hedef .NET Framework 4.8. Bu çatı Windows 11'de hazır gelir. Gömülü Win32-OpenSSH MSI ile exe yaklaşık 7 MB olur.
 - Arayüz dili: Türkçe.
 - Kart paketi kurulumu için önce IDE içindeki resources\app\lib\backend\resources\arduino-cli.exe aranır. Yoksa exe yanındaki payload klasörünün pinli CLI ZIP arşivi kullanılır. Çevrimiçi kipte manifestteki arşiv C:\ProgramData\DeneyapOnar\cache altına indirilir ve SHA256 doğrulanır. CLI exe içine gömülmez. [Arduino ekibinin yol açıklaması](https://forum.arduino.cc/t/arudino-cli-exe-missing-from-2-3-2/1282627) IDE 2.3.2 içindir.
 - CLI hedef oturumun sınırlı yetkileriyle çalışır. Geçici YAML, --config-file ile verilir. directories.data hedef profilin AppData\Local\Arduino15 yoludur. directories.user hedef profilin Documents\Arduino yoludur. Yalnız core update-index ve core install kullanılır. [Kurulum betiklerini atlayan seçenekler](https://arduino.github.io/arduino-cli/1.6/commands/arduino-cli_core_install/) etkinleştirilir.
@@ -98,9 +98,11 @@ Profil köküne göre AppData\Local\Arduino15, AppData\Roaming\arduino-ide ve Ap
 - `sshd_config` ayarları: `PasswordAuthentication no`, yalnız anahtarla giriş.
 - Windows Firewall kuralı yalnız yerel subnet'ten gelen 22 numaralı porta izin verir.
 - Ekranda büyük harflerle PC adı, IP adresi ve Wi-Fi adı gösterilir. Çocuk bunu eğitmene söyler.
-- SSH 2 saat sonra veya bilgisayar yeniden başlayınca otomatik kapanır (servis durur, firewall kuralı silinir).
-- "Desteği kapat" butonu servisi hemen durdurur ve kuralı siler.
+- SSH 2 saat sonra veya bilgisayar yeniden başlayınca otomatik kapanır (servis durur, firewall kuralı devre dışı bırakılır).
+- "Desteği kapat" butonu servisi hemen durdurur ve kuralı devre dışı bırakır.
 - Private key asla repoya girmez. Public key'in public repoda durması güvenlidir.
+
+İlk kurulumda TCP 22 geçici olarak engellenir. Var olan sshd hizmeti yeniden kullanılır. Hizmet yoksa gömülü MSI doğrulanır ve sessiz kurulur. Windows Capability kullanılmaz. Kapatma eylemi C:\ProgramData\DeneyapOnar\kapat.ps1 yolundadır. Betiğe yalnız Administrators ve SYSTEM yazabilir. İki SYSTEM görevi aynı betiği çalıştırır. Biri bilgisayar başladığında, diğeri desteğin son açılışından iki saat sonra tetiklenir. Her açılışta süre yenilenir. Kapatma, görevleri de siler.
 
 ### 6.1 Ön koşul
 
@@ -118,6 +120,12 @@ Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `p
 1. Bir Windows 11 sanal makinesi.
 2. Atölyede 2 pilot bilgisayar.
 3. Pilot başarılıysa 42 bilgisayara geçilir.
+
+### 8.1 Pilot bulguları
+
+19 Aralık 2026 tarihli Windows 11 build 26200 pilotunda Deneyap hesabı yerel yönetici grubundaydı. ConsentPromptBehaviorAdmin=5 olduğundan UAC yalnız onay istedi. §3’teki eğitmen parolası varsayımı bu bilgisayarda geçerli değildir. Diğer bilgisayarların hesap türleri ayrıca doğrulanmalıdır.
+
+Yavaş ağdaki OpenSSH.Server Capability kurulumu arka planda sürerek MSI kurulumunu da engelledi. Pilotta yeniden başlatma kilidi çözdü. 1618 çıkış kodunda kullanıcıya yeniden başlatma önerilir.
 
 ## 9. Sonraki sürümler
 
