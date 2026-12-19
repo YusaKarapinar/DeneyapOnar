@@ -93,23 +93,12 @@ namespace DeneyapOnar
             }
         }
 
-        public IEnumerable<string> IdeSurumleri()
+        public IEnumerable<IdeKurulum> IdeKurulumlari()
         {
-            foreach (var dizin in new[] { Path.Combine(GetFolderPath(SpecialFolder.ProgramFiles), "Arduino IDE"),
-                Hedef.IdeKurulum })
-            {
-                var surum = IdeSurumu(dizin);
-                if (surum != null) yield return surum;
-            }
-            foreach (var kayit in IdeKayitlari())
-                if (!string.IsNullOrWhiteSpace(kayit.Surum)) yield return kayit.Surum;
-        }
+            var genel = Path.Combine(GetFolderPath(SpecialFolder.ProgramFiles), "Arduino IDE");
+            yield return new IdeKurulum(genel, IdeSurumu(genel));
+            yield return new IdeKurulum(Hedef.IdeKurulum, IdeSurumu(Hedef.IdeKurulum), kullaniciKapsami: true);
 
-        public IEnumerable<string> IdeDizinleri() => IdeKayitlari()
-            .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
-
-        private IEnumerable<(string Dizin, string Surum)> IdeKayitlari()
-        {
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
                 foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
                 {
@@ -128,7 +117,9 @@ namespace DeneyapOnar
                                 var surum = kayit.GetValue("DisplayVersion") as string;
                                 if (!string.IsNullOrWhiteSpace(dizin))
                                     surum = IdeSurumu(dizin, surum);
-                                yield return (dizin, surum);
+                                Guid? msi = Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1)
+                                    ? guid : (Guid?)null;
+                                yield return new IdeKurulum(dizin, surum, msi, hive == RegistryHive.Users);
                             }
                     }
                 }

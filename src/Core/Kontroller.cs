@@ -4,13 +4,29 @@ using System.Linq;
 
 namespace DeneyapOnar
 {
+    public sealed class IdeKurulum
+    {
+        public string Dizin { get; }
+        public string Surum { get; }
+        public Guid? MsiKodu { get; }
+        public bool KullaniciKapsami { get; }
+
+        public IdeKurulum(string dizin, string surum, Guid? msiKodu = null, bool kullaniciKapsami = false)
+        {
+            Dizin = dizin;
+            Surum = surum;
+            MsiKodu = msiKodu;
+            KullaniciKapsami = kullaniciKapsami;
+        }
+    }
+
     public interface ISistem
     {
         Profil Hedef { get; }
         /// <summary>Kimliği kapsayan oem*.inf dosyalarının DriverVer sürümleri; boşsa sürücü yok.</summary>
         IEnumerable<string> SurucuSurumleri(string ad);
         IEnumerable<Port> Portlar();
-        IEnumerable<string> IdeSurumleri();
+        IEnumerable<IdeKurulum> IdeKurulumlari();
         IEnumerable<string> PaketSurumleri(Paket paket);
     }
 
@@ -132,7 +148,8 @@ namespace DeneyapOnar
                 && Math.Max(0, a.Revision) == Math.Max(0, b.Revision);
         }
 
-        public Sonuc Calistir() => Degerlendir(sistem.IdeSurumleri(), hedef);
+        public Sonuc Calistir() => Degerlendir(sistem.IdeKurulumlari()
+            .Select(k => k.Surum).Where(s => !string.IsNullOrWhiteSpace(s)), hedef);
 
         internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
         {

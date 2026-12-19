@@ -76,7 +76,7 @@ public class TeshisTests
             Kurulu && ad == "CP210x" ? new[] { "11.3.0.176" } : new string[0];
         public IEnumerable<string> PaketSurumleri(Paket paket) => Surumler ??
             (Kurulu && paket.id == "arduino:avr" ? new[] { "1.8.8" } : new string[0]);
-        public IEnumerable<string> IdeSurumleri() => Kurulu ? new[] { "2.1.0" } : new string[0];
+        public IEnumerable<IdeKurulum> IdeKurulumlari() => Kurulu ? new[] { new IdeKurulum(null, "2.1.0") } : new IdeKurulum[0];
         public IEnumerable<Port> Portlar()
         {
             if (Aygitlar != null) foreach (var aygit in Aygitlar) yield return aygit;
@@ -313,7 +313,7 @@ public class TeshisTests
         public Profil Hedef => null;
         public IEnumerable<string> SurucuSurumleri(string ad) => new[] { surum };
         public IEnumerable<Port> Portlar() => new Port[0];
-        public IEnumerable<string> IdeSurumleri() => new string[0];
+        public IEnumerable<IdeKurulum> IdeKurulumlari() => new IdeKurulum[0];
         public IEnumerable<string> PaketSurumleri(Paket paket) => new string[0];
     }
 

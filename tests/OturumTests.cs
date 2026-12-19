@@ -26,7 +26,7 @@ public class OturumTests
         }
 
         public IEnumerable<Port> Portlar() => Aygitlar;
-        public IEnumerable<string> IdeSurumleri() => IdeHata ? throw new IOException("kayıt defteri okunamadı") : IdeSurum;
+        public IEnumerable<IdeKurulum> IdeKurulumlari() => IdeHata ? throw new IOException("kayıt defteri okunamadı") : IdeSurum.Select(s => new IdeKurulum(null, s));
         public IEnumerable<string> PaketSurumleri(Paket paket) =>
             KuruluPaketler.Contains(paket.id) ? new[] { paket.version } : Array.Empty<string>();
     }

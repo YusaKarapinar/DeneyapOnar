@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -10,7 +9,6 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
-using Microsoft.Win32;
 
 namespace DeneyapOnar
 {
@@ -179,29 +177,23 @@ namespace DeneyapOnar
         private const string TumKullanicilar = " ALLUSERS=1";
         private const string Nsis = "/S";
 
+        private IEnumerable<string> IdeDizinleri() => sistem.IdeKurulumlari()
+            .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
+
         public void Kaldir()
         {
             var msi = Komut.SistemAraci("msiexec.exe");
             var kaldirilan = new HashSet<Guid>();
-            foreach (var hive in new[] { RegistryHive.Users, RegistryHive.LocalMachine })
-                foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-                    using (var temel = RegistryKey.OpenBaseKey(hive, gorunum))
-                    using (var liste = temel.OpenSubKey((hive == RegistryHive.Users ? profil.Sid + @"\" : "") +
-                        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
-                    {
-                        if (liste == null) continue;
-                        foreach (var id in liste.GetSubKeyNames())
-                            using (var kayit = liste.OpenSubKey(id))
-                            {
-                                var ad = kayit?.GetValue("DisplayName") as string;
-                                if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                                var kullanici = hive == RegistryHive.Users;
-                                if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1) && kaldirilan.Add(guid))
-                                    YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKaldir, msi, "/x " + guid.ToString("B") + Sessiz)
-                                    { KullaniciOturumu = kullanici }).YenidenBaslat;
-                            }
-                    }
-            foreach (var dizin in new[] { profil.IdeKurulum, genel }.Concat(sistem.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
+            // Kullanıcı MSI kayıtları makine kayıtlarından önce kaldırılır.
+            foreach (var kayit in sistem.IdeKurulumlari().Where(k => k.MsiKodu.HasValue)
+                .OrderByDescending(k => k.KullaniciKapsami))
+            {
+                var guid = kayit.MsiKodu.Value;
+                if (kaldirilan.Add(guid))
+                    YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKaldir, msi, "/x " + guid.ToString("B") + Sessiz)
+                    { KullaniciOturumu = kayit.KullaniciKapsami }).YenidenBaslat;
+            }
+            foreach (var dizin in new[] { profil.IdeKurulum, genel }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var exe = Path.Combine(dizin, "Uninstall Arduino IDE.exe");
                 if (!File.Exists(exe)) continue;
@@ -225,7 +217,7 @@ namespace DeneyapOnar
 
         private string Cli()
         {
-            foreach (var dizin in new[] { genel, profil.IdeKurulum }.Concat(sistem.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var dizin in new[] { genel, profil.IdeKurulum }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var cli = Path.Combine(dizin, @"resources\app\lib\backend\resources\arduino-cli.exe");
                 Yollar.BaglantiEngelle(cli);
