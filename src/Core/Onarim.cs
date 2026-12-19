@@ -52,22 +52,17 @@ namespace DeneyapOnar
         }
 
         public void Calistir(IKontrol kontrol, CancellationToken iptal, Action<string> adim)
-        {
-            void Yap(string ad, Action eylem)
+            => kontrol.Onar(this, iptal, adim);
+
+        private static Action<string, Action> AdimYurutucu(CancellationToken iptal, Action<string> adim) =>
+            (ad, eylem) =>
             {
                 iptal.ThrowIfCancellationRequested();
                 adim(ad);
                 var sure = System.Diagnostics.Stopwatch.StartNew();
                 try { eylem(); }
                 finally { adim(ad + " • " + sure.ElapsedMilliseconds + " ms"); }
-            }
-
-            if (kontrol is PortKontrol) Yap("Seri portlar kontrol ediliyor", PortlariBosalt);
-            else if (kontrol is IdeKontrol) IdeOnar(iptal, Yap);
-            else if (kontrol is PaketKontrol kart) KartKur(kart, iptal, Yap, File.OpenRead);
-            else if (kontrol is SurucuKontrol surucu) SurucuKur(surucu.Paket, iptal, Yap);
-            else throw new NotSupportedException("Bu kontrol onarılamaz: " + kontrol.Ad);
-        }
+            };
 
         private PaketDeposu Depo(CancellationToken iptal) =>
             new PaketDeposu(ortam.PayloadDizini, Path.Combine(ortam.KorumaliKok, "cache"), (url, hedef) =>
@@ -79,8 +74,9 @@ namespace DeneyapOnar
         private void IdeKapat() => ortam.SurecleriKapat(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" },
             "IDE dosyaları değiştirilecek.", sor, log);
 
-        internal void IdeOnar(CancellationToken iptal, Action<string, Action> yap)
+        internal void IdeOnar(CancellationToken iptal, Action<string> adim)
         {
+            var yap = AdimYurutucu(iptal, adim);
             yap("IDE kapatılıyor", IdeKapat);
             yap("Ayarlar ve önbellek yedekleniyor", AyarlariYedekle);
             if (IdeSaglam()) return;
@@ -90,7 +86,10 @@ namespace DeneyapOnar
             yap("IDE yeniden kuruluyor", () => { Kaldir(); Kur(msi); });
         }
 
-        internal void PortlariBosalt()
+        internal void PortlariBosalt(CancellationToken iptal, Action<string> adim) =>
+            AdimYurutucu(iptal, adim)("Seri portlar kontrol ediliyor", PortlariBosalt);
+
+        private void PortlariBosalt()
         {
             var portlar = sistem.Portlar().Where(p => p.Kod == 0 && p.Ad != null).ToArray();
             if (portlar.Length == 0) throw new IOException("COM portu bulunamadı. Kabloyu ve sürücüyü kontrol edin.");
@@ -253,8 +252,9 @@ namespace DeneyapOnar
             }
         }
 
-        internal void SurucuKur(Paket paket, CancellationToken iptal, Action<string, Action> yap)
+        internal void SurucuKur(Paket paket, CancellationToken iptal, Action<string> adim)
         {
+            var yap = AdimYurutucu(iptal, adim);
             string cab = null;
             yap(paket.id + " sürücü paketi doğrulanıyor", () =>
             {
@@ -284,14 +284,15 @@ namespace DeneyapOnar
             log(GunlukSatiri.Kuruldu(paket.id, paket.version));
         }
 
-        internal void KartKur(PaketKontrol kart, CancellationToken iptal, Action<string, Action> yap,
-            Func<string, Stream> dizinAc)
+        internal void KartKur(Paket paket, CancellationToken iptal, Action<string> adim,
+            Func<string, Stream> dizinAc = null)
         {
+            var yap = AdimYurutucu(iptal, adim);
             yap("IDE kapatılıyor", IdeKapat);
-            yap(kart.Ad + " kuruluyor", () =>
+            yap(paket.id + " kuruluyor", () =>
             {
                 var islem = new YedekIslemi(profil, log);
-                islem.Calistir(() => KartKur(kart.Paket, islem, iptal, dizinAc));
+                islem.Calistir(() => KartKur(paket, islem, iptal, dizinAc ?? File.OpenRead));
             });
         }
 

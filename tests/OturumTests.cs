@@ -152,7 +152,7 @@ public class OturumTests
         };
         var oturum = new Oturum(ortam);
         var sonuc = oturum.Tara();
-        Assert.Contains(sonuc.Satirlar, s => s.Ad == "Profil" && s.Sonuc.Durum == Durum.Uyari && !s.Onarilabilir);
+        Assert.Contains(sonuc.Satirlar, s => s.Ad == "Profil" && s.Sonuc.Durum == Durum.Uyari && s.Kontrol == null);
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Arduino IDE" && s.Sonuc.Durum == Durum.Uyari && s.Sonuc.Mesaj.Contains("Okunamadı"));
         Assert.Equal(7, sonuc.Satirlar.Count);
     }

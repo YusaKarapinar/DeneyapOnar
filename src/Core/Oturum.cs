@@ -13,15 +13,14 @@ namespace DeneyapOnar
         public string Ad { get; }
         public Sonuc Sonuc { get; }
         public IKontrol Kontrol { get; }
-        public bool Onarilabilir => TopluOnarim.Onarilabilir(Kontrol);
-        public bool TopluUygun => TopluOnarim.Uygun(Kontrol, Sonuc);
+        public bool TopluUygun => Kontrol != null && Sonuc?.TopluOnarimIcinUygun == true;
 
         public TeshisSatiri(string ad, Sonuc sonuc, IKontrol kontrol = null)
         {
             Ad = ad;
             Sonuc = sonuc;
             Kontrol = kontrol;
-            Kimlik = Secenekler.Kimlik(kontrol, ad);
+            Kimlik = kontrol?.Kimlik ?? ad;
         }
     }
 
@@ -227,15 +226,7 @@ namespace DeneyapOnar
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
                 manifest = ortam.ManifestOku();
                 var sistem = ortam.SistemOlustur(manifest, profil);
-                var kontroller = new IKontrol[]
-                {
-                    new SurucuKontrol(sistem, manifest.Bul("CP210x")),
-                    new SurucuKontrol(sistem, manifest.Bul("CH340")),
-                    new PortKontrol(sistem, manifest),
-                    new IdeKontrol(sistem, manifest.Bul("arduino-ide").version),
-                    new PaketKontrol(sistem, manifest.Bul("deneyap:esp32")),
-                    new PaketKontrol(sistem, manifest.Bul("arduino:avr"))
-                };
+                var kontroller = Kontroller.Olustur(sistem, manifest);
                 foreach (var kontrol in kontroller)
                 {
                     try { satirlar.Add(new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol)); }
@@ -272,16 +263,7 @@ namespace DeneyapOnar
 
             Kaydet($"DeneyapOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
 
-            bool portAtlandi = false;
-            void PortAtlandiYaz()
-            {
-                if (portAtlandi) return;
-                portAtlandi = true;
-                const string bilgi = GunlukSatiri.PortAtlandi;
-                Kaydet(bilgi);
-                mesaj?.Invoke(bilgi);
-            }
-
+            var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
             TeshisSatiri Siradaki()
             {
@@ -291,7 +273,8 @@ namespace DeneyapOnar
                 {
                     if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
                     if (satir.TopluUygun) return satir;
-                    if (satir.Sonuc.Durum == Durum.Hata && satir.Sonuc.KartTakiliDegil) PortAtlandiYaz();
+                    if (satir.Sonuc.TopluAtlamaNedeni is string neden && atlamaBildirilenler.Add(satir.Kimlik))
+                        Log(GunlukSatiri.Bilgi(neden));
                 }
                 return null;
             }

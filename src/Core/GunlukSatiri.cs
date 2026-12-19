@@ -4,7 +4,7 @@ namespace DeneyapOnar
 {
     internal static class GunlukSatiri
     {
-        public const string PortAtlandi = "Bilgi: Kart takılı değil. Port onarımı atlandı.";
+        public static string Bilgi(string neden) => "Bilgi: " + neden;
         public const string Durduruldu = "Onarım durduruldu.";
         public const string YenidenBaslat = "Bilgisayarı yeniden başlatın.";
         public const string WindowsBaslat = "Windows yeniden başlatılmalı.";

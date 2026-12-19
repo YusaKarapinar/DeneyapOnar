@@ -288,7 +288,7 @@ namespace DeneyapOnar
                     rozetler[x.Ad] = rozet;
                     liste.Controls.Add(rozet, 1, i);
                     liste.SetRowSpan(rozet, 2);
-                    if (!x.Onarilabilir) continue;
+                    if (x.Kontrol == null) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
                     onar.Enabled = dur == null && !destekIslem;

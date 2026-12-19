@@ -216,8 +216,8 @@ public sealed class KartOnarimTests
             iptal.Cancel();
             return File.OpenRead(yol);
         }
-        var kart = new PaketKontrol(o, o.Liste.Bul("deneyap:esp32"));
-        Assert.Throws<OperationCanceledException>(() => o.Motor().KartKur(kart, iptal.Token, (_, yap) => yap(), DizinAc));
+        var kart = o.Liste.Bul("deneyap:esp32");
+        Assert.Throws<OperationCanceledException>(() => o.Motor().KartKur(kart, iptal.Token, o.Gunluk.Add, DizinAc));
         Assert.Equal(!guncellemede, dizinAcildi);
         Assert.Single(o.Komutlar);
         Assert.False(Directory.Exists(Path.Combine(o.KorumaliKok, "yedek")));
