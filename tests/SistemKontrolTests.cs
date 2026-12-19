@@ -7,6 +7,24 @@ using Xunit;
 
 public class SistemKontrolTests
 {
+    [Fact]
+    public void OkunamayanKayitSonrakiEslesmeyiGizlemez()
+    {
+        Func<string>[] kayitlar = [() => throw new System.Security.SecurityException(),
+            () => throw new UnauthorizedAccessException(), () => throw new IOException(), () => "Arduino"];
+        Assert.Equal(new string[] { null, null, null, "Arduino" }, kayitlar.Select(TeshisOkuma.Dene));
+        Assert.Throws<ArgumentException>(() => TeshisOkuma.Dene<bool>(() => throw new ArgumentException()));
+    }
+
+    [Fact]
+    public void SurecSorgusuBasarisizsaAjanUyarisiVerilmez()
+    {
+        Assert.False(TeshisOkuma.Surec(() => throw new InvalidOperationException()));
+        Assert.False(TeshisOkuma.Surec(() => throw new System.ComponentModel.Win32Exception()));
+        Assert.False(TeshisOkuma.Surec(() => throw new UnauthorizedAccessException()));
+        Assert.True(TeshisOkuma.Surec(() => true));
+    }
+
     [Theory]
     [InlineData(255, false, Durum.Hata)]
     [InlineData(256, false, Durum.Uyari)]

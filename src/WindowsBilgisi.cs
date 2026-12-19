@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using static System.Environment;
+using static DeneyapOnar.TeshisOkuma;
 
 namespace DeneyapOnar
 {
@@ -39,9 +40,6 @@ namespace DeneyapOnar
             catch (Exception hata) when (OkumaHatasi(hata)) { bilgi.WindowsAd = OSVersion.VersionString; }
             return bilgi;
         }
-
-        private static bool OkumaHatasi(Exception hata) => hata is IOException ||
-            hata is UnauthorizedAccessException || hata is System.Security.SecurityException;
 
         public SistemBilgisi SistemBilgisiOku()
         {
@@ -77,47 +75,42 @@ namespace DeneyapOnar
             return bilgi;
         }
 
-        private static bool Calisiyor(string ad)
+        private static bool Calisiyor(string ad) => TeshisOkuma.Surec(() =>
         {
             var surecler = Process.GetProcessesByName(ad);
             foreach (var surec in surecler) surec.Dispose();
             return surecler.Length > 0;
-        }
+        });
 
         public CakisimBilgisi CakisimlariOku()
         {
             var bilgi = new CakisimBilgisi { Ajanlar = new[] { "Arduino_Create_Agent", "mLink" }.Where(Calisiyor).ToArray() };
-            var exe = Path.Combine(GetFolderPath(SpecialFolder.ProgramFilesX86), "Arduino", "arduino.exe");
-            bilgi.Ide1x = File.Exists(exe) && FileVersionInfo.GetVersionInfo(exe).FileMajorPart == 1;
+            bilgi.Ide1x = Dene(() =>
+            {
+                var exe = Path.Combine(GetFolderPath(SpecialFolder.ProgramFilesX86), "Arduino", "arduino.exe");
+                return File.Exists(exe) && FileVersionInfo.GetVersionInfo(exe).FileMajorPart == 1;
+            });
             foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
             {
                 var makine = hive == RegistryHive.LocalMachine;
-                var onEk = makine ? "" : Hedef.Sid + @"\";
+                var yol = makine ? @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications"
+                    : Hedef.Sid + @"\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
                 foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                    bilgi.StoreIde |= Dene(() =>
+                {
                     using (var kok = RegistryKey.OpenBaseKey(hive, gorunum))
-                    {
-                        var yol = makine ? @"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications"
-                            : onEk + @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
-                        using (var depo = kok.OpenSubKey(yol))
-                            bilgi.StoreIde |= depo?.GetSubKeyNames().Any(ad => ad.StartsWith("ArduinoLLC.ArduinoIDE_", StringComparison.OrdinalIgnoreCase)) == true;
-                        using (var liste = kok.OpenSubKey(onEk + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
-                        {
-                            if (liste == null || bilgi.Ide1x) continue;
-                            foreach (var id in liste.GetSubKeyNames())
-                                using (var k = liste.OpenSubKey(id))
-                                {
-                                    var ad = k?.GetValue("DisplayName") as string;
-                                    if (ad == null || !Regex.IsMatch(ad, @"^Arduino(?:$|\s+1\.)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                                    var surum = k.GetValue("DisplayVersion") as string;
-                                    if (System.Version.TryParse(surum, out var v) ? v.Major == 1 : ad.Contains("1."))
-                                    {
-                                        bilgi.Ide1x = true;
-                                        break;
-                                    }
-                                }
-                        }
-                    }
+                    using (var depo = kok.OpenSubKey(yol))
+                        return depo?.GetSubKeyNames().Any(ad => ad.StartsWith("ArduinoLLC.ArduinoIDE_", StringComparison.OrdinalIgnoreCase)) == true;
+                });
             }
+            if (!bilgi.Ide1x)
+                bilgi.Ide1x = KurulumKayitlari((k, id, kullanici) =>
+                {
+                    var ad = k.GetValue("DisplayName") as string;
+                    if (ad == null || !Regex.IsMatch(ad, @"^Arduino(?:$|\s+1\.)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return false;
+                    var surum = k.GetValue("DisplayVersion") as string;
+                    return System.Version.TryParse(surum, out var v) ? v.Major == 1 : ad.Contains("1.");
+                }).Any(eslesti => eslesti);
             return bilgi;
         }
     }
