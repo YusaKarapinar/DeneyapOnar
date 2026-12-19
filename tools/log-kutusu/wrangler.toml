@@ -1,4 +1,4 @@
-name = "deneyap-log"
+name = "kartonar-log"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 

@@ -2,7 +2,7 @@
 <html lang="tr">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>DeneyapOnar • Log kutusu</title>
+  <title>KartOnar • Log kutusu</title>
   <style>
     body {
       font: 17px/1.5 system-ui;
@@ -42,7 +42,7 @@
       color: #942f19;
     }
   </style>
-  <h1>DeneyapOnar • Log kutusu</h1>
+  <h1>KartOnar • Log kutusu</h1>
   <p id="durum" role="status"></p>
   <main hidden id="ana">
     <section>
@@ -197,7 +197,7 @@
       a.href = URL.createObjectURL(
         new Blob([...dosyalar, merkez, son], { type: "application/zip" }),
       );
-      a.download = "DeneyapLoglar.zip";
+      a.download = "KartOnarLoglar.zip";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       eleman("durum").textContent = "Arşiv hazır.";

@@ -58,5 +58,5 @@ if __name__ == "__main__":
     indir(
         sys.argv[1],
         os.getenv("EGITMEN_ANAHTARI") or getpass.getpass("Eğitmen anahtarı: "),
-        Path.home() / "DeneyapLoglar",
+        Path.home() / "KartOnarLoglar",
     )
