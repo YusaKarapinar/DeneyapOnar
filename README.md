@@ -4,9 +4,10 @@ Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarların
 
 ## Linux üzerinde derleme
 
-.NET 10 SDK ve ilk geri yüklemede NuGet erişimi gerekir. .NET Framework 4.8 başvuru derlemeleri NuGet üzerinden gelir.
+.NET 10 SDK, Python 3 ve ilk kurulumda NuGet ile GitHub erişimi gerekir. İlk derlemeden önce hazırlama betiğini çalıştırın. Betik manifestteki OpenSSH MSI paketini indirir ve SHA256 değerini doğrular. Windows üzerinde python3 yerine python kullanın. Yerel kopya Git tarafından yok sayılır. Her derleme dosyayı indirmeden denetler. Eksik veya bozuk MSI derlemeyi durdurur. .NET Framework 4.8 başvuru derlemeleri NuGet üzerinden gelir.
 
 ```sh
+python3 scripts/msi-hazirla.py
 dotnet build -c Release
 dotnet test
 ```
@@ -34,3 +35,24 @@ Exe yanındaki payload klasörü çevrimdışı kipi seçer. Güvenilir bir haz�
 3. IDE’yi açık ve kapalı deneyin. Yedekleri, MSI ve NSIS kaldırmayı, ALLUSERS kurulumunu ve yeniden başlatma uyarısını sınayın.
 4. İki kartı hem ağ açıkken hem ağ tamamen kesikken kurun. IDE içindeki CLI yolunu, geçici kullanıcı görevinin temizlendiğini, öğrenci hesabında kart güncellemeyi ve ek URL’yi doğrulayın.
 5. Documents\Arduino ağacını önce ve sonra karşılaştırın. Bozuk SHA256, eksik payload ve yazma izni reddiyle tekrar deneyin. Ardından iki pilot bilgisayarda doğrulayın.
+
+## Uzak destek ve komut satırı
+
+“Uzak destek aç” yerel ağdaki eğitmene SSH üzerinden yönetici erişimi verir. Bilgisayar adı, IPv4 adresleri, Wi-Fi adı ve kalan süre ekranda görünür. SSID okunamadığında “bilinmiyor” gösterilir. Yeniden açma iki saatlik süreyi yeniler. Yeniden başlatma, sürenin dolması veya “Desteği kapat” hizmeti durdurur. SSH oturumları kesilebilir.
+
+Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramData\ssh içinde .bak uzantısıyla yedekler. Kapatma önceki SSH ayarlarını veya diğer TCP 22 izin kurallarını geri yüklemez. Yalnız bu yönetim biçimi için ayrılmış atölye bilgisayarlarında kullanın. Anahtar izinleri [Microsoft Windows OpenSSH kılavuzuna](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration) göre SID ile ayarlanır. Özel Include veya sertifika ayarları varsa otomatik değişiklik durur.
+
+Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki gibi bir boru hattı kullanın.
+
+~~~powershell
+.\DeneyapOnar.exe --teshis | Out-Host
+.\DeneyapOnar.exe --teshis --json | ConvertFrom-Json
+.\DeneyapOnar.exe --onar arduino:avr | Out-Host
+.\DeneyapOnar.exe --uzak-destek durum | Out-Host
+~~~
+
+Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr ve hepsi değerleridir. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+
+Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı id, durum ve mesaj alanlarını içerir. Loglar ProgramData\DeneyapOnar\logs altındadır.
+
+Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Flaş belleği çıkardıktan sonra da iki görevin çalıştığını doğrulayın.

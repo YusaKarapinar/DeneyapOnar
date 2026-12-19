@@ -1,0 +1,95 @@
+using System;
+using System.IO;
+using System.Net;
+using DeneyapOnar;
+using Xunit;
+
+public class DestekTests
+{
+    [Theory]
+    [InlineData("Match Group administrators\r\n AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys")]
+    [InlineData("#PasswordAuthentication yes\nPasswordAuthentication yes\nMatch all\n passwordauthentication=yes\n")]
+    [InlineData("  MATCH Group administrators\n PubkeyAuthentication no\n")]
+    [InlineData("")]
+    public void AnahtarZorunluVeTekrarEdilebilir(string girdi)
+    {
+        var ayar = DestekPlani.Ayarla(girdi, "yöneticiler");
+        Assert.StartsWith("PasswordAuthentication no\r\n", ayar);
+        Assert.Contains("AuthenticationMethods publickey", ayar);
+        Assert.Contains("AllowGroups administrators \"yöneticiler\"", ayar);
+        Assert.DoesNotContain("\nPasswordAuthentication yes", ayar);
+        Assert.DoesNotContain("passwordauthentication=yes", ayar);
+        Assert.Equal(ayar, DestekPlani.Ayarla(ayar, "yöneticiler"));
+    }
+
+    [Theory]
+    [InlineData("ListenAddress 0.0.0.0:2222")]
+    [InlineData("Include *.conf")]
+    [InlineData("Port 2222")]
+    [InlineData("TrustedUserCAKeys custom")]
+    [InlineData("AllowGroups staff")]
+    public void OzelSshAyari(string satir) => Assert.Throws<InvalidDataException>(() => DestekPlani.Ayarla(satir));
+
+    [Fact]
+    public void AclYalnizIkiSid()
+    {
+        Assert.False(DestekPlani.Acl.Miras);
+        Assert.Equal(new[] { "S-1-5-32-544", "S-1-5-18" }, DestekPlani.Acl.TamYetkili);
+    }
+
+    [Fact]
+    public void GeceYarisiVeYenileme()
+    {
+        var ilk = new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.FromHours(3));
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 1, 30, 0, ilk.Offset), DestekPlani.Bitis(ilk));
+        Assert.Equal(ilk.AddHours(3), DestekPlani.Bitis(ilk.AddHours(1)));
+    }
+
+    [Theory]
+    [InlineData("127.1.2.3", false)]
+    [InlineData("169.254.0.1", false)]
+    [InlineData("169.253.0.1", true)]
+    [InlineData("0.0.0.0", false)]
+    [InlineData("fe80::1", false)]
+    [InlineData("192.168.1.10", true)]
+    [InlineData("10.1.2.3", true)]
+    public void Ip(string adres, bool beklenen) => Assert.Equal(beklenen, DestekPlani.Yerel(IPAddress.Parse(adres)));
+
+    [Theory]
+    [InlineData("--teshis", true)]
+    [InlineData("--teshis --json", true)]
+    [InlineData("--onar arduino:avr --zorla", true)]
+    [InlineData("--onar hepsi", true)]
+    [InlineData("--onar port", true)]
+    [InlineData("--uzak-destek ac", true)]
+    [InlineData("--uzak-destek kapat", true)]
+    [InlineData("--uzak-destek durum", true)]
+    [InlineData("--uzak-destek", false)]
+    [InlineData("--uzak-destek ac --zorla", false)]
+    [InlineData("--teshis --zorla", false)]
+    [InlineData("--onar foo", false)]
+    [InlineData("--onar", false)]
+    [InlineData("--onar hepsi --json", false)]
+    public void Komut(string arg, bool gecerli)
+    {
+        var secim = Secenekler.Oku(arg.Split(' '));
+        Assert.Equal(gecerli, secim != null);
+        Assert.Equal(gecerli ? 0 : 2, Secenekler.Cikis(secim, new[] { Durum.Tamam }));
+        if (gecerli)
+        {
+            Assert.Equal(arg.Contains("--zorla"), secim.Zorla);
+            Assert.Equal(arg.Contains("--json"), secim.Json);
+            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Tamam, Durum.Uyari }));
+            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Hata }));
+        }
+    }
+
+    [Fact]
+    public void MsiSonucu()
+    {
+        DestekPlani.MsiKontrol(0);
+        DestekPlani.MsiKontrol(3010);
+        Assert.Contains("başka bir kurulum", Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1618)).Message);
+        Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1603));
+    }
+}

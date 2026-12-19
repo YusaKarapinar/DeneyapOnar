@@ -10,10 +10,20 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
+    <Reference Include="System.ServiceProcess" />
+    <EmbeddedResource Include="Destek/OpenSSH.msi" LogicalName="OpenSSH.msi" />
+    <EmbeddedResource Include="Destek/kapat.ps1" LogicalName="kapat.ps1" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Runtime.Serialization" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
   </ItemGroup>
+  <Target Name="OpenSshDogrula" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <PythonKomutu Condition="'$(OS)' == 'Windows_NT'">python</PythonKomutu>
+      <PythonKomutu Condition="'$(OS)' != 'Windows_NT'">python3</PythonKomutu>
+    </PropertyGroup>
+    <Exec Command="$(PythonKomutu) &quot;$(MSBuildProjectDirectory)/../scripts/msi-hazirla.py&quot; --check" />
+  </Target>
 </Project>

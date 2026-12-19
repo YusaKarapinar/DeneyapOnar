@@ -13,10 +13,12 @@ namespace DeneyapOnar
     internal sealed class AnaPencere : Form
     {
         [STAThread]
-        private static void Main()
+        private static int Main(string[] args)
         {
+            if (args.Length != 0) return Konsol.Calistir(args);
             Application.EnableVisualStyles();
             Application.Run(new AnaPencere());
+            return 0;
         }
 
         private readonly TableLayoutPanel liste = new TableLayoutPanel
@@ -36,14 +38,21 @@ namespace DeneyapOnar
         private Manifest manifest;
         private List<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> satirlar;
         private string logYolu;
+        private readonly Label adres = new Label { AutoSize = true, Text = "Ağ bilgileri okunuyor…", UseMnemonic = false };
+        private readonly Button ac = new Button { Text = "Uzak destek aç", AutoSize = true };
+        private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
+        private readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 1000 };
+        private DestekDurumu destek;
+        private bool destekIslem, okunuyor;
+
 
 
         private AnaPencere()
         {
             Text = "DeneyapOnar • Kurulum teşhisi";
             Font = SystemFonts.MessageBoxFont;
-            MinimumSize = new Size(720, 340);
-            Size = new Size(900, 420);
+            MinimumSize = new Size(760, 490);
+            Size = new Size(980, 590);
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -64,6 +73,7 @@ namespace DeneyapOnar
             };
             FormClosing += (s, e) =>
             {
+                if (destekIslem) { e.Cancel = true; return; }
                 if (dur == null) return;
                 e.Cancel = true;
                 dur.Cancel();
@@ -73,6 +83,25 @@ namespace DeneyapOnar
             alt.Controls.Add(bilgi);
             Controls.Add(liste);
             Controls.Add(alt);
+            var ust = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true, Padding = new Padding(8) };
+            ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            ust.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            adres.Font = new Font(Font.FontFamily, 16, FontStyle.Bold);
+            var dugmeler = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            dugmeler.Controls.Add(ac);
+            dugmeler.Controls.Add(kapat);
+            ust.Controls.Add(adres, 0, 0);
+            ust.Controls.Add(dugmeler, 1, 0);
+            ust.SizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(320, ust.ClientSize.Width - dugmeler.Width - 40), 0);
+            Controls.Add(ust);
+            ac.Click += async (s, e) => await DestegiDegistir(true);
+            kapat.Click += async (s, e) => await DestegiDegistir(false);
+            saat.Tick += async (s, e) =>
+            {
+                if (destek != null) adres.Text = destek.Metin;
+                if (DateTime.Now.Second % 15 == 0 && !destekIslem) await DurumOku();
+            };
+            FormClosed += (s, e) => saat.Dispose();
             kopyala.Click += (s, e) =>
             {
                 try { Clipboard.SetText(log.ToString()); bilgi.Text = "Log kopyalandı."; }
@@ -89,7 +118,64 @@ namespace DeneyapOnar
                     if (!liste.IsDisposed) GenislikleriAyarla();
                 }));
             };
-            Shown += async (s, e) => await Calistir(Array.Empty<IKontrol>());
+            Shown += async (s, e) =>
+            {
+                saat.Start();
+                await Task.WhenAll(DurumOku(), Calistir(Array.Empty<IKontrol>()));
+            };
+        }
+
+        private async Task DurumOku()
+        {
+            if (okunuyor) return;
+            okunuyor = true;
+            try
+            {
+                destek = await Task.Run(DestekDurumu.Oku);
+                if (!IsDisposed)
+                {
+                    adres.Text = destek.Metin;
+                    ac.Text = destek.Acik ? "Süreyi yenile" : "Uzak destek aç";
+                }
+            }
+            catch (Exception hata)
+            {
+                destek = null;
+                if (!IsDisposed) adres.Text = Environment.MachineName + " • SSH durumu okunamadı. " + hata.Message;
+            }
+            finally { okunuyor = false; }
+        }
+
+        private async Task DestegiDegistir(bool baslat)
+        {
+            if (dur != null || destekIslem) return;
+            if (baslat && !Sor("Eğitmenin anahtarıyla yerel ağdan iki saat yönetici erişimi açılsın mı? " +
+                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir.")) return;
+            destekIslem = true;
+            var toplu = hepsi.Enabled;
+            liste.Enabled = hepsi.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = false;
+            ilerleme.Visible = true;
+            bilgi.Text = baslat ? "Uzak destek açılıyor…" : "Uzak destek kapatılıyor…";
+            try
+            {
+                var islem = new UzakDestek(Kaydet);
+                await Task.Run(() => { if (baslat) islem.Ac(); else islem.Kapat(); });
+                bilgi.Text = baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
+                if (islem.YenidenBaslat) MessageBox.Show(this, "Windows yeniden başlatılmalı.", Text);
+            }
+            catch (Exception hata)
+            {
+                bilgi.Text = "Uzak destek işlemi başarısız.";
+                MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                await DurumOku();
+                destekIslem = false;
+                liste.Enabled = ac.Enabled = kapat.Enabled = kopyala.Enabled = true;
+                hepsi.Enabled = toplu;
+                ilerleme.Visible = false;
+            }
         }
 
         private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol;
@@ -118,7 +204,7 @@ namespace DeneyapOnar
                 string.Join(", ", secim.Select(k => k.Ad)) + " onarılsın mı?\n" +
                 "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
             dur = new CancellationTokenSource();
-            liste.Enabled = hepsi.Enabled = kopyala.Enabled = false;
+            ac.Enabled = kapat.Enabled = liste.Enabled = hepsi.Enabled = kopyala.Enabled = false;
             ilerleme.Visible = true;
             iptal.Enabled = secim.Length > 0;
             var bildirim = new List<string>();
@@ -192,7 +278,7 @@ namespace DeneyapOnar
             catch (Exception hata) { bilgi.Text = "İşlem tamamlanamadı."; MessageBox.Show(this, hata.Message, Text); }
             finally
             {
-                liste.Enabled = true;
+                ac.Enabled = kapat.Enabled = liste.Enabled = true;
                 kopyala.Enabled = log.Length > 0;
                 ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();
@@ -203,7 +289,7 @@ namespace DeneyapOnar
         private void Yenile()
         {
             var metin = new StringBuilder();
-            satirlar = Teshis(metin);
+            satirlar = Teshis.Tara(metin, out profil, out manifest);
             foreach (var satir in satirlar)
                 metin.AppendLine($"{satir.Ad} | {satir.Sonuc.Durum} | {satir.Sonuc.Mesaj}");
             Kaydet(metin.ToString());
@@ -260,36 +346,5 @@ namespace DeneyapOnar
             finally { liste.ResumeLayout(true); }
         }
 
-        private List<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> Teshis(StringBuilder log)
-        {
-            var sonuc = new List<(string, Sonuc, IKontrol)>();
-            manifest = null;
-            try
-            {
-                log.AppendLine($"{DateTime.Now:s} {Environment.MachineName} DeneyapOnar {Application.ProductVersion}");
-                profil = WindowsProfil.Bul(mesaj => log.AppendLine(mesaj));
-                log.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
-                if (profil.YoneticiyeDonuldu)
-                    sonuc.Add(("Profil", new Sonuc(Durum.Uyari,
-                        $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}"), null));
-                var m = manifest = Manifest.Oku();
-                var sistem = new WindowsSistem(m, profil);
-                var kontroller = new IKontrol[] {
-                    new SurucuKontrol(sistem, "CP210x"), new SurucuKontrol(sistem, "CH340"),
-                    new PortKontrol(sistem, m), new IdeKontrol(sistem, m.Bul("arduino-ide").version),
-                    new PaketKontrol(sistem, m.Bul("deneyap:esp32")), new PaketKontrol(sistem, m.Bul("arduino:avr"))
-                };
-                foreach (var kontrol in kontroller)
-                {
-                    try { sonuc.Add((kontrol.Ad, kontrol.Calistir(), kontrol)); }
-                    catch (Exception hata) { sonuc.Add((kontrol.Ad, new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message), kontrol)); }
-                }
-            }
-            catch (Exception hata)
-            {
-                sonuc.Add(("Teşhis", new Sonuc(Durum.Hata, "Teşhis tamamlanamadı: " + hata.Message), null));
-            }
-            return sonuc;
-        }
     }
 }

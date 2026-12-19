@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
+
+namespace DeneyapOnar
+{
+    public static class DestekPlani
+    {
+        public const string Anahtar = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ deneyap-egitmen";
+        public const string Yoneticiler = "S-1-5-32-544";
+        public const string Sistem = "S-1-5-18";
+        public sealed class DosyaIzni
+        {
+            public bool Miras => false;
+            public string[] TamYetkili => new[] { Yoneticiler, Sistem };
+        }
+        public static readonly DosyaIzni Acl = new DosyaIzni();
+        public static DateTimeOffset Bitis(DateTimeOffset simdi) => simdi.AddHours(2);
+
+        public static bool Yerel(IPAddress ip)
+        {
+            if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip)) return false;
+            var b = ip.GetAddressBytes();
+            return b[0] > 0 && b[0] < 224 && !(b[0] == 169 && b[1] == 254);
+        }
+
+        public static string Ayarla(string metin, string grup = "administrators")
+        {
+            if (!Regex.IsMatch(grup, @"\A[\p{L}\p{M}\p{N} _-]+\z"))
+                throw new InvalidDataException("Yerel yönetici grubu adı geçersiz.");
+            string izin = "AllowGroups administrators";
+            if (grup != "administrators") izin += " \"" + grup + "\"";
+            var satirlar = new List<string> {
+                "PasswordAuthentication no", "PubkeyAuthentication yes", "AuthenticationMethods publickey",
+                "AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys",
+                izin
+            };
+            foreach (var satir in metin.Replace("\r\n", "\n").Split('\n'))
+            {
+                var komut = Regex.Split(satir.TrimStart(), @"[\s=]+")[0].ToLowerInvariant();
+                switch (komut)
+                {
+                    case "listenaddress":
+                    case "include":
+                    case "authorizedkeyscommand":
+                    case "trustedusercakeys":
+                        throw new InvalidDataException("Özel SSH yapılandırması otomatik değiştirilemiyor: " + komut);
+                    case "allowgroups":
+                        if (!satir.Equals(izin, StringComparison.Ordinal))
+                            throw new InvalidDataException("Özel SSH grup kısıtlaması bulundu.");
+                        continue;
+                    case "port":
+                        if (!Regex.IsMatch(satir, @"^\s*Port\s+22\s*(#.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                            throw new InvalidDataException("SSH portu 22 olmalıdır.");
+                        break;
+                    case "passwordauthentication":
+                    case "pubkeyauthentication":
+                    case "authenticationmethods":
+                    case "authorizedkeysfile":
+                        continue;
+                }
+                satirlar.Add(satir);
+            }
+            return string.Join("\r\n", satirlar).TrimEnd() + "\r\n";
+        }
+
+        public static void MsiKontrol(int kod)
+        {
+            if (kod == 1618) throw new InvalidOperationException("Windows başka bir kurulum yapıyor; bilgisayarı yeniden başlatıp tekrar deneyin");
+            if (kod != 0 && kod != 3010) throw new InvalidOperationException("OpenSSH kurulumu başarısız. Çıkış kodu " + kod);
+        }
+    }
+
+    public sealed class Secenekler
+    {
+        public string Islem, Hedef;
+        public bool Json, Zorla;
+        public static Secenekler Oku(string[] args)
+        {
+            if (args.Length == 0) return null;
+            var s = new Secenekler { Islem = args[0], Hedef = args.ElementAtOrDefault(1) };
+            switch (s.Islem)
+            {
+                case "--teshis":
+                    s.Json = s.Hedef == "--json";
+                    return args.Length == 1 || (args.Length == 2 && s.Json) ? s : null;
+                case "--onar":
+                    s.Zorla = args.Length == 3 && args[2] == "--zorla";
+                    return (args.Length == 2 || s.Zorla) &&
+                        new[] { "arduino-ide", "deneyap:esp32", "arduino:avr", "port", "hepsi", "CP210x", "CH340" }
+                        .Contains(s.Hedef) ? s : null;
+                case "--uzak-destek":
+                    return args.Length == 2 && new[] { "ac", "kapat", "durum" }.Contains(s.Hedef) ? s : null;
+                default: return null;
+            }
+        }
+
+        public static int Cikis(Secenekler s, IEnumerable<Durum> durumlar) =>
+            s == null ? 2 : durumlar.Any(d => d != Durum.Tamam) ? 1 : 0;
+    }
+}
