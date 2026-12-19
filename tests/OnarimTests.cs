@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Security.Cryptography;
 using System.Threading;
@@ -97,57 +98,6 @@ public sealed class OnarimTests : IDisposable
         Assert.Contains("proxy:", Yollar.Yaml(Profil, "file:///index.json", true));
     }
 
-    private sealed class Sahte : IOnarim
-    {
-        public readonly List<string> Adimlar = new List<string>();
-        public Func<string> Hazirla = () => "ide.msi";
-        public bool Saglam;
-        public void IdeKapat() => Adimlar.Add("kapat");
-        public void AyarlariYedekle() => Adimlar.Add("yedek");
-        public bool IdeSaglam() { Adimlar.Add("kontrol"); return Saglam; }
-        public string KurucuHazirla() { Adimlar.Add("doğrula"); return Hazirla(); }
-        public void Kaldir() => Adimlar.Add("kaldır");
-        public void Kur(string dosya) => Adimlar.Add(dosya);
-        public void PortlariBosalt() => Adimlar.Add("port");
-        public void KartKur(Paket paket) => Adimlar.Add(paket.id);
-        public Func<Paket, string> Cab = p => p.id + ".cab";
-        public string SurucuHazirla(Paket paket) { Adimlar.Add("cab"); return Cab(paket); }
-        public void SurucuKur(Paket paket, string cab) => Adimlar.Add("pnputil " + cab);
-    }
-
-    private static void Ide(Sahte s, CancellationToken token = default) =>
-        Onarim.Calistir(new IdeKontrol(null, "2"), s, token, _ => { });
-
-    [Fact]
-    public void HashTutmazsaKaldirmaVeKurulumYok()
-    {
-        var depo = new PaketDeposu(Payload, Cache, (_, akim) => akim.WriteByte(4));
-        var s = new Sahte { Hazirla = () => depo.Al(Dosya) };
-        Assert.Throws<InvalidDataException>(() => Ide(s));
-        Assert.Equal(new[] { "kapat", "yedek", "kontrol", "doğrula" }, s.Adimlar);
-    }
-
-    [Fact]
-    public void IdeSirasi()
-    {
-        var s = new Sahte();
-        Ide(s);
-        Assert.Equal(new[] { "kapat", "yedek", "kontrol", "doğrula", "kaldır", "ide.msi" }, s.Adimlar);
-        s.Adimlar.Clear();
-        s.Saglam = true;
-        Ide(s);
-        Assert.Equal(new[] { "kapat", "yedek", "kontrol" }, s.Adimlar);
-    }
-
-    [Fact]
-    public void IptalKaldirmadanOnceDurur()
-    {
-        using var iptal = new CancellationTokenSource();
-        var s = new Sahte { Hazirla = () => { iptal.Cancel(); return "ide.msi"; } };
-        Assert.Throws<OperationCanceledException>(() => Ide(s, iptal.Token));
-        Assert.DoesNotContain("kaldır", s.Adimlar);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -161,26 +111,149 @@ public sealed class OnarimTests : IDisposable
         else Assert.Throws<InvalidDataException>(() => KartDizini.Dogrula(akim, paket));
     }
 
-    [Fact]
-    public void SurucuSirasi()
+    private static void Ide(OnarimOrtami o, Func<string, bool> sor = null, CancellationToken token = default) =>
+        o.Motor(sor).Calistir(new IdeKontrol(o, o.Liste.Bul("arduino-ide").version), token, o.Gunluk.Add);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void IdeDortAyarDizininiYedeklerVeIzinHatasindaGeriAlir(bool izin)
     {
-        var s = new Sahte();
-        var adimlar = new List<string>();
-        Onarim.Calistir(new SurucuKontrol(null, Manifest.Oku().Bul("CH340")), s, default, adimlar.Add);
-        Assert.Equal(new[] { "cab", "pnputil CH340.cab" }, s.Adimlar);
-        Assert.Contains(adimlar, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
+        using var o = new OnarimOrtami();
+        var p = o.Hedef;
+        var ayar = Path.Combine(p.Kok, ".arduinoIDE");
+        var yollar = new[] { p.IdeAyar, ayar, Path.Combine(p.Arduino15, "staging"), Path.Combine(p.Yerel, "arduino") };
+        foreach (var yol in yollar)
+        {
+            Directory.CreateDirectory(yol);
+            File.WriteAllText(Path.Combine(yol, "eski"), yol);
+        }
+        o.Kurulumlar = [new IdeKurulum(null, o.Liste.Bul("arduino-ide").version)];
+        var yaml = Path.Combine(ayar, "arduino-cli.yaml");
+        o.IzinKontrolu = yol =>
+        {
+            Assert.Equal(yaml, yol);
+            Assert.Equal("board_manager:\n  additional_urls:\n    - " + o.Liste.Bul("deneyap:esp32").index +
+                Environment.NewLine, File.ReadAllText(yol));
+            if (!izin) throw new UnauthorizedAccessException();
+        };
+        if (izin)
+        {
+            var soruldu = false;
+            Ide(o, _ => { soruldu = true; return false; });
+            Assert.True(soruldu);
+            var yedek = Assert.Single(Directory.GetDirectories(Path.Combine(o.KorumaliKok, "yedek")));
+            foreach (var yol in yollar)
+            {
+                Assert.Equal(yol, File.ReadAllText(Path.Combine(yedek, Path.GetFileName(yol), "eski")));
+                Assert.False(File.Exists(Path.Combine(yol, "eski")));
+            }
+            Assert.True(File.Exists(yaml));
+        }
+        else
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => Ide(o));
+            foreach (var yol in yollar) Assert.Equal(yol, File.ReadAllText(Path.Combine(yol, "eski")));
+            Assert.False(File.Exists(yaml));
+        }
+        Assert.Empty(o.Komutlar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KurucuBozuksaVeyaIptalEdilirseMsiKaldirilmaz(bool iptal)
+    {
+        using var o = new OnarimOrtami();
+        using var kaynak = new CancellationTokenSource();
+        o.Kurulumlar = [new IdeKurulum(null, null, Guid.NewGuid())];
+        if (iptal)
+        {
+            o.Indirmede = token => { Assert.Equal(kaynak.Token, token); kaynak.Cancel(); };
+            Assert.Throws<OperationCanceledException>(() => Ide(o, token: kaynak.Token));
+        }
+        else
+        {
+            o.Dosyalar[new Uri(o.Liste.Bul("arduino-ide").url)] = [0];
+            Assert.Throws<InvalidDataException>(() => Ide(o));
+        }
+        Assert.Empty(o.Komutlar);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void IdeOnceKullaniciMsiSonraMakineMsiVeNsisKaldirirVeSonucuDogrular(bool kuruldu)
+    {
+        using var o = new OnarimOrtami();
+        var kullanici = Guid.NewGuid();
+        var makine = Guid.NewGuid();
+        var ozel = Path.Combine(o.KorumaliKok, "özel");
+        o.Kurulumlar = [new IdeKurulum(null, null, makine), new IdeKurulum(null, null, kullanici),
+            new IdeKurulum(ozel, "1.0", kullanici, true)];
+        var dizinler = new[] { o.Hedef.IdeKurulum, o.GenelIdeDizini, ozel };
+        foreach (var yol in dizinler)
+        {
+            Directory.CreateDirectory(yol);
+            File.WriteAllText(Path.Combine(yol, "Uninstall Arduino IDE.exe"), "nsis");
+        }
+        var paket = o.Liste.Bul("arduino-ide");
+        o.Komutta = k =>
+        {
+            if (kuruldu && k.Arac == KomutAraci.MsiKur) o.Kurulumlar = [new IdeKurulum(o.GenelIdeDizini, paket.version)];
+        };
+        if (kuruldu) Ide(o);
+        else Assert.Equal("IDE kurulumu doğrulanamadı.", Assert.Throws<IOException>(() => Ide(o)).Message);
+        Assert.Equal(new[] { KomutAraci.MsiKaldir, KomutAraci.MsiKaldir, KomutAraci.Nsis, KomutAraci.Nsis,
+            KomutAraci.Nsis, KomutAraci.MsiKur }, o.Komutlar.Select(k => k.Arac));
+        Assert.Equal(new[] { true, false, true, false, true, false }, o.Komutlar.Select(k => k.KullaniciOturumu));
+        Assert.Equal($"/x {kullanici:B} /qn /norestart", o.Komutlar[0].Arguman);
+        Assert.Equal($"/x {makine:B} /qn /norestart", o.Komutlar[1].Arguman);
+        for (int i = 0; i < dizinler.Length; i++)
+        {
+            Assert.Equal(Path.Combine(dizinler[i], "Uninstall Arduino IDE.exe"), o.Komutlar[i + 2].Exe);
+            Assert.Equal("/S _?=" + dizinler[i], o.Komutlar[i + 2].Arguman);
+        }
+        var msi = Path.Combine(o.KorumaliKok, "cache", paket.sha256, Path.GetFileName(new Uri(paket.url).AbsolutePath));
+        Assert.Equal("/i \"" + msi + "\" ALLUSERS=1 /qn /norestart", o.Komutlar.Last().Arguman);
+    }
+
+    [Theory]
+    [InlineData(259)]
+    [InlineData(3010)]
+    public void SurucuDeposuVeYenidenBaslatmaDogrulanir(int kod)
+    {
+        using var o = new OnarimOrtami { PnpKodu = kod };
+        var motor = o.Motor();
+        void Kur() => motor.Calistir(new SurucuKontrol(o, o.Liste.Bul("CH340")), default, o.Gunluk.Add);
+        if (kod == 259) Assert.Contains("bulunamadı", Assert.Throws<IOException>(Kur).Message);
+        else Kur();
+        Assert.Equal(kod == 3010, motor.YenidenBaslat);
+        Assert.Equal(new[] { KomutAraci.Expand, KomutAraci.Pnputil }, o.Komutlar.Select(k => k.Arac));
+        Assert.All(o.Komutlar, k => Assert.Null(k.LogMetni));
+        Assert.Contains(o.Gunluk, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(o.KorumaliKok, "surucu")));
     }
 
     [Fact]
-    public void CabHashTutmazsaKurulumYok()
+    public void CabHashTutmazsaExpandCalismaz()
     {
-        var depo = new PaketDeposu(Payload, Cache, (_, akim) => akim.WriteByte(4));
-        var p = Dosya;
-        p.url = "https://example.com/surucu.cab";
-        var s = new Sahte { Cab = depo.Al };
-        Assert.Throws<InvalidDataException>(() =>
-            Onarim.Calistir(new SurucuKontrol(null, p), s, default, _ => { }));
-        Assert.Equal(new[] { "cab" }, s.Adimlar);
+        using var o = new OnarimOrtami();
+        var p = o.Liste.Bul("CH340");
+        o.Dosyalar[new Uri(p.url)] = [0];
+        Assert.Throws<InvalidDataException>(() => o.Motor().Calistir(new SurucuKontrol(o, p), default, o.Gunluk.Add));
+        Assert.Empty(o.Komutlar);
+    }
+
+    [Fact]
+    public void PortYoksaHataVerirVeYalnizMesgulPortuBosaltir()
+    {
+        using var o = new OnarimOrtami();
+        void Bosalt() => o.Motor().Calistir(new PortKontrol(o, o.Liste), default, o.Gunluk.Add);
+        Assert.Throws<IOException>(Bosalt);
+        o.Aygitlar = [new Port { Kod = 0, Ad = "COM1" }, new Port { Kod = 0, Ad = "COM2", Sahip = "IDE" }];
+        Bosalt();
+        Assert.Equal("COM2", Assert.Single(o.PortAdlari));
     }
 
     private sealed class SurucuKomutu(Func<string, string, int> calistir) : IKomut

@@ -105,9 +105,7 @@ namespace DeneyapOnar
         Profil ProfilBul(Action<string> log);
         Manifest ManifestOku();
         ISistem SistemOlustur(Manifest manifest, Profil profil);
-        (IOnarim Islem, Func<bool> YenidenBaslat) OnarimOlustur(
-            Profil profil, Manifest manifest, Func<string, bool> sor,
-            Action<string> log, CancellationToken iptal, bool etkilesimli);
+        (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal);
         void DosyayaEkle(string yol, string satir);
     }
 
@@ -285,8 +283,12 @@ namespace DeneyapOnar
             if (aday == null)
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
-            var kurulum = ortam.OnarimOlustur(SonTeshis.Profil, SonTeshis.Manifest, sor,
-                s => { Kaydet(s); mesaj?.Invoke(s); }, iptal, etkilesimli);
+            void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
+            var profil = SonTeshis.Profil;
+            var manifest = SonTeshis.Manifest;
+            var araclar = ortam.OnarimOlustur(profil, Log, iptal);
+            var motor = new OnarimMotoru(profil, manifest, ortam.SistemOlustur(manifest, profil),
+                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli);
             bool hataVar = false;
             bool yenidenBaslat = false;
             bool durduruldu = false;
@@ -308,7 +310,7 @@ namespace DeneyapOnar
                         if (iptaliYay) throw new OperationCanceledException("Hedef profil değişti.");
                         throw new InvalidOperationException(ProfilDegisti);
                     }
-                    Onarim.Calistir(kontrol, kurulum.Islem, iptal, ad =>
+                    motor.Calistir(kontrol, iptal, ad =>
                     {
                         Kaydet(ad);
                         adim?.Invoke(ad);
@@ -331,7 +333,7 @@ namespace DeneyapOnar
 
                 var sonraki = TaraIc(adim);
                 SonTeshis = sonraki.Teshis;
-                yenidenBaslat = kurulum.YenidenBaslat();
+                yenidenBaslat = motor.YenidenBaslat;
                 bool profilDegisti = sidUyusmadi || sonraki.Teshis.Profil?.Sid != sid;
                 bool hedefKayboldu = profilDegisti || sonraki.Teshis.Manifest == null;
                 if (hedefKayboldu)

@@ -26,13 +26,8 @@ namespace DeneyapOnar
         public Manifest ManifestOku() => Manifest.Oku();
         public ISistem SistemOlustur(Manifest manifest, Profil profil) => new WindowsSistem(manifest, profil);
 
-        public (IOnarim Islem, Func<bool> YenidenBaslat) OnarimOlustur(
-            Profil profil, Manifest manifest, Func<string, bool> sor,
-            Action<string> log, CancellationToken iptal, bool etkilesimli)
-        {
-            var onarim = new WindowsOnarim(profil, manifest, sor, log, iptal, etkilesimli);
-            return (onarim, () => onarim.YenidenBaslat);
-        }
+        public (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal) =>
+            (new Komut(log, iptal, profil), new WindowsOnarimOrtami());
 
         public void DosyayaEkle(string yol, string satir) => File.AppendAllText(yol, satir, Encoding.UTF8);
     }
