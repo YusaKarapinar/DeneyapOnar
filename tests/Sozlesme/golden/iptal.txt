@@ -1,0 +1,11 @@
+Çıkış: 1
+CH340 sürücü paketi doğrulanıyor
+İndiriliyor https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+SHA256 doğrulandı <kök>/cache/594BE1CD6A7327D5456E8A6B64C19F2092AED728ED6F9D33B7008A980B4A0BBC/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+CH340 sürücü paketi doğrulanıyor • <süre> ms
+CH340 sürücüsü kuruluyor
+CAB açılıyor <kök>/cache/594BE1CD6A7327D5456E8A6B64C19F2092AED728ED6F9D33B7008A980B4A0BBC/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+INF <kök>/surucu/<id>/CH341SER.INF
+Geçici dizin silindi <kök>/surucu/<id>
+CH340 sürücüsü kuruluyor • <süre> ms
+Hata: İptal edildi.

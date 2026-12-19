@@ -1,0 +1,7 @@
+Çıkış: 1
+CP210x | Tamam | Kurulu: 11.3.0.176 • Hedef: 11.3.0.176
+CH340 | Tamam | Kurulu: 3.9.2024.09 • Hedef: 3.9.2024.09
+port | Hata | Desteklenen kart takılı değil.
+arduino-ide | Tamam | Kurulu: 2.3.11 • Hedef: 2.3.11
+deneyap:esp32 | Tamam | Kurulu: 2.1.1 • Hedef: 2.1.1
+arduino:avr | Tamam | Kurulu: 1.8.8 • Hedef: 1.8.8

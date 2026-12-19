@@ -1,0 +1,2 @@
+Çıkış: 1
+Hata: Hedef profil değişti.

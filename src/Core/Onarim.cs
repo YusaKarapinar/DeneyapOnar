@@ -172,7 +172,7 @@ namespace DeneyapOnar
         private PaketDeposu Depo(CancellationToken iptal) =>
             new PaketDeposu(ortam.PayloadDizini, Path.Combine(ortam.KorumaliKok, "cache"), (url, hedef) =>
             {
-                log("İndiriliyor " + url);
+                log(GunlukSatiri.Indiriliyor(url));
                 ortam.Indir(url, hedef, iptal);
             });
 
@@ -360,9 +360,9 @@ namespace DeneyapOnar
             yap(paket.id + " sürücü paketi doğrulanıyor", () =>
             {
                 cab = Depo(iptal).Al(paket);
-                log("SHA256 doğrulandı " + cab);
+                log(GunlukSatiri.Dogrulandi(cab));
             });
-            yap(paket.id + " sürücüsü kuruluyor", () => SurucuKur(paket, cab));
+            yap(GunlukSatiri.Kuruluyor(paket.id), () => SurucuKur(paket, cab));
         }
 
         private void SurucuKur(Paket paket, string cab)
@@ -382,7 +382,7 @@ namespace DeneyapOnar
                 else if (!sistem.SurucuSurumleri(paket.id).Any())
                     throw new IOException(paket.id + " sürücüsü kurulduktan sonra bulunamadı.");
             }
-            log(paket.id + " sürücüsü " + paket.version + " kuruldu.");
+            log(GunlukSatiri.Kuruldu(paket.id, paket.version));
         }
 
         internal void KartKur(PaketKontrol kart, CancellationToken iptal, Action<string, Action> yap,
@@ -403,7 +403,7 @@ namespace DeneyapOnar
             var depo = Depo(iptal);
             var cli = Cli(depo);
             var arsiv = depo.Al(paket);
-            log("SHA256 doğrulandı " + arsiv);
+            log(GunlukSatiri.Dogrulandi(arsiv));
             var staging = Path.Combine(profil.Arduino15, "staging", "packages");
             Dizin(profil.Arduino15);
             Dizin(staging);

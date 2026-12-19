@@ -114,6 +114,9 @@ namespace DeneyapOnar
                 ? (int)sure.TotalMinutes + " dakika"
                 : Math.Max(1, (int)Math.Ceiling(sure.TotalSeconds)) + " saniye";
 
+        public static string BaslangicLogu(KomutIstegi istek) =>
+            istek.LogMetni ?? (istek.Exe + " " + istek.Arguman).TrimEnd();
+
         public static string BitisLogu(KomutIstegi istek, int? kod, long ms)
         {
             var ad = GorunenAd(istek);

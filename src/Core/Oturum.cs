@@ -147,7 +147,7 @@ namespace DeneyapOnar
             catch (Exception hata)
             {
                 LogYolu = null;
-                var uyari = "Log yazılamadı: " + hata.Message;
+                var uyari = GunlukSatiri.LogHatasi(hata.Message);
                 lock (bellekLog) bellekLog.AppendLine(uyari);
                 logDinleyici?.Invoke(new OturumLogu(uyari));
                 logHatasi?.Invoke(uyari);
@@ -178,7 +178,7 @@ namespace DeneyapOnar
                 if (yazan)
                     throw new InvalidOperationException(
                         "Güvenli çalışma dizini hazırlanamadı; işlem yapılmadı. " + hata.Message, hata);
-                var mesaj = "Uyarı: Güvenli çalışma dizini hazırlanamadı. Log dosyasına yazılmayacak. " + hata.Message;
+                var mesaj = GunlukSatiri.DizinHatasi(hata.Message);
                 Kaydet(mesaj);
                 uyari?.Invoke(mesaj);
                 return false;
@@ -232,7 +232,7 @@ namespace DeneyapOnar
                 satirlar.Add(new TeshisSatiri("Teşhis", new Sonuc(Durum.Hata, "Teşhis tamamlanamadı: " + hata.Message)));
             }
             foreach (var satir in satirlar)
-                metin.AppendLine($"{satir.Ad} | {satir.Sonuc.Durum} | {satir.Sonuc.Mesaj}");
+                metin.AppendLine(GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
             return (new TeshisSonucu(satirlar, profil, manifest), metin.ToString().TrimEnd('\r', '\n'));
         }
 
@@ -260,7 +260,7 @@ namespace DeneyapOnar
             {
                 if (portAtlandi) return;
                 portAtlandi = true;
-                const string bilgi = "Bilgi: Kart takılı değil. Port onarımı atlandı.";
+                const string bilgi = GunlukSatiri.PortAtlandi;
                 Kaydet(bilgi);
                 mesaj?.Invoke(bilgi);
             }
@@ -325,7 +325,7 @@ namespace DeneyapOnar
                 catch (Exception hata)
                 {
                     hataVar = true;
-                    var hataMetni = kontrol.Ad + " • " + hata.Message;
+                    var hataMetni = GunlukSatiri.OnarimHatasi(kontrol.Ad, hata.Message);
                     Kaydet(hataMetni, onarimHatasi: true);
                     mesaj?.Invoke("Hata: " + hata.Message);
                     bildirimler.Add(hataMetni);
@@ -356,7 +356,7 @@ namespace DeneyapOnar
 
                 if (yenidenBaslat)
                 {
-                    const string uyari = "Bilgisayarı yeniden başlatın.";
+                    const string uyari = GunlukSatiri.YenidenBaslat;
                     Kaydet(uyari);
                     mesaj?.Invoke("Yeniden başlatma gerekli.");
                     bildirimler.Add(uyari);
@@ -369,7 +369,7 @@ namespace DeneyapOnar
                 durduruldu = true;
                 if (bekleyenOzet != null)
                     logDinleyici?.Invoke(new OturumLogu(bekleyenOzet, ozetle: true, yalnizOzet: true));
-                const string uyari = "Onarım durduruldu.";
+                const string uyari = GunlukSatiri.Durduruldu;
                 Kaydet(uyari);
                 mesaj?.Invoke(uyari);
                 bildirimler.Add(uyari);

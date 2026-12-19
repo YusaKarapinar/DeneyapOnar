@@ -34,7 +34,7 @@ namespace DeneyapOnar
             try { yap(); }
             catch (Exception hata)
             {
-                log($"{ad} başarısız • {saat.ElapsedMilliseconds} ms • {hata.Message}");
+                log(GunlukSatiri.DestekHatasi(ad, saat.ElapsedMilliseconds, hata.Message));
                 throw new InvalidOperationException(ad + " başarısız. " + hata.Message, hata);
             }
             log($"{ad} • çıkış 0 • {saat.ElapsedMilliseconds} ms");
@@ -216,7 +216,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                         if (KomutPolitikasi.MsiYenidenBaslat(kod))
                         {
                             YenidenBaslat = true;
-                            log("Windows yeniden başlatılmalı.");
+                            log(GunlukSatiri.WindowsBaslat);
                         }
                         return kod;
                     }))
@@ -323,7 +323,7 @@ Remove-NetFirewallRule -Name " + engel));
             catch
             {
                 try { Kapat(); }
-                catch (Exception hata) { log("Acil kapatma başarısız: " + hata.Message); }
+                catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
                 throw;
             }
         }

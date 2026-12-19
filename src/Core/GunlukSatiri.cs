@@ -1,0 +1,27 @@
+using System;
+
+namespace DeneyapOnar
+{
+    internal static class GunlukSatiri
+    {
+        public const string PortAtlandi = "Bilgi: Kart takılı değil. Port onarımı atlandı.";
+        public const string Durduruldu = "Onarım durduruldu.";
+        public const string YenidenBaslat = "Bilgisayarı yeniden başlatın.";
+        public const string WindowsBaslat = "Windows yeniden başlatılmalı.";
+
+        public static string Teshis(string ad, Sonuc sonuc) => $"{ad} | {sonuc.Durum} | {sonuc.Mesaj}";
+        public static string Indiriliyor(Uri url) => "İndiriliyor " + url;
+        public static string Dogrulandi(string yol) => "SHA256 doğrulandı " + yol;
+        public static string Kuruluyor(string ad) => ad + " sürücüsü kuruluyor";
+        public static string Kuruldu(string ad, string surum) => ad + " sürücüsü " + surum + " kuruldu.";
+        public static string OnarimHatasi(string ad, string hata) => ad + " • " + hata;
+        public static string LogHatasi(string hata) => "Log yazılamadı: " + hata;
+        public static string DizinHatasi(string hata) =>
+            "Uyarı: Güvenli çalışma dizini hazırlanamadı. Log dosyasına yazılmayacak. " + hata;
+
+        public static string DestekBasladi(bool ac) => ac ? "Uzak destek açılıyor…" : "Uzak destek kapatılıyor…";
+        public static string DestekBitti(bool ac) => ac ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
+        public static string DestekHatasi(string ad, long ms, string hata) => $"{ad} başarısız • {ms} ms • {hata}";
+        public static string KapatmaHatasi(string hata) => "Acil kapatma başarısız: " + hata;
+    }
+}

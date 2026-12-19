@@ -1,0 +1,18 @@
+Çıkış: 1
+CH340 sürücü paketi doğrulanıyor
+İndiriliyor https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+SHA256 doğrulandı <kök>/cache/594BE1CD6A7327D5456E8A6B64C19F2092AED728ED6F9D33B7008A980B4A0BBC/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+CH340 sürücü paketi doğrulanıyor • <süre> ms
+CH340 sürücüsü kuruluyor
+CAB açılıyor <kök>/cache/594BE1CD6A7327D5456E8A6B64C19F2092AED728ED6F9D33B7008A980B4A0BBC/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab
+INF <kök>/surucu/<id>/CH341SER.INF
+Geçici dizin silindi <kök>/surucu/<id>
+CH340 sürücüsü 3.9.2024.09 kuruldu.
+CH340 sürücüsü kuruluyor • <süre> ms
+Konsol kullanıcısı değişti.
+CP210x | Tamam | Kurulu: 11.3.0.176 • Hedef: 11.3.0.176
+CH340 | Tamam | Kurulu: 3.9.2024.09 • Hedef: 3.9.2024.09
+port | Tamam | Olası eşleşmeler: COM4 • Arduino Uno R3
+arduino-ide | Tamam | Kurulu: 2.3.11 • Hedef: 2.3.11
+deneyap:esp32 | Tamam | Kurulu: 2.1.1 • Hedef: 2.1.1
+arduino:avr | Tamam | Kurulu: 1.8.8 • Hedef: 1.8.8

@@ -41,6 +41,12 @@ namespace DeneyapOnar
             return Path.Combine(dizin, paket.inf);
         }
 
+        internal static KomutIstegi ExpandIstegi(string expand, string cab, string gecici) =>
+            new KomutIstegi(KomutAraci.Expand, expand, "-F:* \"" + cab + "\" \"" + gecici + "\"");
+
+        internal static KomutIstegi PnpIstegi(string pnputil, string inf) =>
+            new KomutIstegi(KomutAraci.Pnputil, pnputil, "/add-driver \"" + inf + "\" /install");
+
         /// <summary>
         /// Doğrulanmış CAB'ı geçici dizine açar ve INF'i pnputil ile kurar. Geçici dizin her durumda silinir.
         /// </summary>
@@ -56,12 +62,12 @@ namespace DeneyapOnar
             {
                 dogrula?.Invoke(gecici);
                 log("CAB açılıyor " + cab);
-                komut.Calistir(new KomutIstegi(KomutAraci.Expand, expand, "-F:* \"" + cab + "\" \"" + gecici + "\""));
+                komut.Calistir(ExpandIstegi(expand, cab, gecici));
                 var inf = InfYolu(gecici, paket);
                 if (!File.Exists(inf)) throw new FileNotFoundException("CAB içinde INF yok: " + paket.inf);
                 dogrula?.Invoke(inf);
                 log("INF " + inf);
-                var karar = komut.Calistir(new KomutIstegi(KomutAraci.Pnputil, pnputil, "/add-driver \"" + inf + "\" /install"));
+                var karar = komut.Calistir(PnpIstegi(pnputil, inf));
                 return karar.YenidenBaslat;
             }
             finally

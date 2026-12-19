@@ -8,7 +8,7 @@ using Xunit;
 
 public class OturumTests
 {
-    private sealed class SahteOrtam : IOturumOrtami, IDisposable
+    internal sealed class SahteOrtam : IOturumOrtami, IDisposable
     {
         public string MakineAdi => "ATOLYE-01";
         public string UygulamaSurumu => "0.1.0";

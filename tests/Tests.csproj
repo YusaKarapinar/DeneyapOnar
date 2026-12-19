@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="Sozlesme/golden/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../src/Core/*.cs" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
