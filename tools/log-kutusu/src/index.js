@@ -1,0 +1,183 @@
+import sayfa from "./sayfa.html";
+import { kodUret, gecerli, yetkili } from "./kod.js";
+
+const hafta = 604800;
+const sinir = 1048576;
+const hata = (status) => new Response(null, { status });
+
+// Tek nesne, eşzamanlı isteklerde de kod ayırma ve sayaçlar atomik.
+export class Kota {
+  constructor(ctx) {
+    this.storage = ctx.storage;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS kayit(kod TEXT PRIMARY KEY, zaman INTEGER, ip TEXT)",
+    );
+  }
+  temizle(simdi) {
+    const sql = this.sql;
+    sql.exec("DELETE FROM kayit WHERE zaman <= ?", simdi - hafta * 1000);
+    sql.exec(
+      "UPDATE kayit SET ip=NULL WHERE ip IS NOT NULL AND zaman <= ?",
+      simdi - 600000,
+    );
+  }
+  async alarm() {
+    this.temizle(Date.now());
+    const { sonraki } = this.sql
+      .exec(
+        "SELECT min(zaman + CASE WHEN ip IS NULL THEN 604800000 ELSE 600000 END) AS sonraki FROM kayit",
+      )
+      .one();
+    if (sonraki) await this.storage.setAlarm(sonraki);
+  }
+  async fetch(request) {
+    const { ip, kod } = await request.json();
+    const simdi = Date.now();
+    const sql = this.sql;
+    this.temizle(simdi);
+    const { gun, adet } = sql
+      .exec(
+        "SELECT count(*) AS gun, (SELECT count(*) FROM kayit WHERE ip=?) AS adet FROM kayit WHERE zaman>=?",
+        ip,
+        simdi - (simdi % 86400000),
+      )
+      .one();
+    if (gun >= 500 || adet >= 60) return hata(429);
+    const sonuc = sql.exec(
+      "INSERT OR IGNORE INTO kayit VALUES(?,?,?)",
+      kod,
+      simdi,
+      ip,
+    );
+    if (!sonuc.rowsWritten) return hata(409);
+    const alarm = await this.storage.getAlarm();
+    if (!alarm || alarm > simdi + 600000)
+      await this.storage.setAlarm(simdi + 600000);
+    return hata(201);
+  }
+}
+
+async function yukle(request, env, origin) {
+  if (+request.headers.get("Content-Length") > sinir) return hata(413);
+  if (
+    request.headers.get("Content-Type")?.split(";")[0].trim() !==
+      "application/json" ||
+    !request.body
+  )
+    return hata(400);
+  const ip = request.headers.get("CF-Connecting-IP") || "yerel";
+  if (!(await env.HIZ.limit({ key: ip })).success) return hata(429);
+  const veri = new Uint8Array(sinir);
+  let boyut = 0;
+  for await (const parca of request.body) {
+    if (boyut + parca.length > sinir) return hata(413);
+    veri.set(parca, boyut);
+    boyut += parca.length;
+  }
+  let paket, json;
+  try {
+    json = new TextDecoder("utf-8", { fatal: true }).decode(
+      veri.subarray(0, boyut),
+    );
+    paket = JSON.parse(json);
+  } catch {
+    return hata(400);
+  }
+  if (!gecerli(paket)) return hata(400);
+  const kota = env.KOTA.get(env.KOTA.idFromName("atolye"));
+  for (let i = 0; i < 5; i++) {
+    const kod = kodUret();
+    if ((await env.LOGS.get("log:" + kod)) !== null) continue;
+    const izin = await kota.fetch("https://kota/", {
+      method: "POST",
+      body: JSON.stringify({ ip, kod }),
+    });
+    if (izin.status === 409) continue;
+    if (izin.status !== 201) return hata(izin.status);
+    const { bilgisayar, surum, teshis = [] } = paket;
+    const metadata = {
+      kod,
+      bilgisayar,
+      surum,
+      zaman: new Date().toISOString(),
+      boyut,
+      hataSayisi: teshis.filter((s) => s.durum === "Hata").length,
+    };
+    await env.LOGS.put("log:" + kod, json, { expirationTtl: hafta, metadata });
+    return Response.json(
+      {
+        kod,
+        url: origin + "/log/" + kod,
+        silinme: new Date(Date.now() + hafta * 1000).toISOString(),
+      },
+      { status: 201 },
+    );
+  }
+  return hata(503);
+}
+
+async function istek(request, env) {
+  const { origin, pathname, searchParams } = new URL(request.url);
+  if (request.method === "POST" && pathname === "/log")
+    return yukle(request, env, origin);
+  if (request.method !== "GET") return hata(405);
+  const html = () =>
+    new Response(sayfa, {
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  if (pathname === "/") return html();
+  if (pathname === "/liste") {
+    if (!(await yetkili(request, env.EGITMEN_ANAHTARI))) return hata(401);
+    const liste = [];
+    let cursor;
+    do {
+      const sayfa = await env.LOGS.list({ prefix: "log:", cursor });
+      liste.push(...sayfa.keys.map((k) => k.metadata));
+      cursor = sayfa.cursor;
+    } while (cursor);
+    liste.sort((a, b) => b.zaman.localeCompare(a.zaman));
+    return Response.json(searchParams.has("tumu") ? liste : liste.slice(0, 50));
+  }
+  if (!pathname.startsWith("/log/")) return hata(404);
+  let kod;
+  try {
+    kod = decodeURIComponent(pathname.slice(5))
+      .toUpperCase()
+      .replace(/[\s-]/g, "");
+  } catch {
+    return hata(400);
+  }
+  if (!/^[2-9A-HJ-KM-NP-Z]{6}$/.test(kod)) return hata(400);
+  const p = await env.LOGS.get("log:" + kod, "json");
+  if (!p) return hata(404);
+  if (searchParams.get("indir") === "1") {
+    const ad = p.bilgisayar.replace(/[^a-zA-Z0-9_-]/g, "_");
+    return new Response(p.log, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Disposition":
+          'attachment; filename="' + ad + "-" + kod + '.log"',
+      },
+    });
+  }
+  return searchParams.get("format") === "json" ||
+    request.headers.get("Accept")?.includes("application/json")
+    ? Response.json(p)
+    : html();
+}
+
+export default {
+  async fetch(request, env) {
+    const r = await istek(request, env);
+    r.headers.set("Cache-Control", "no-store");
+    r.headers.set("X-Robots-Tag", "noindex, nofollow");
+    r.headers.set("Referrer-Policy", "no-referrer");
+    r.headers.set("X-Content-Type-Options", "nosniff");
+    r.headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    );
+    return r;
+  },
+};

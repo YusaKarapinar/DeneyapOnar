@@ -1,0 +1,28 @@
+# Eğitmen log kutusu
+
+Node.js 24 ile depo kökünden çalıştırın.
+
+```sh
+cd tools/log-kutusu
+npm ci
+npm test
+npx wrangler login
+npx wrangler kv namespace create LOGS
+# Dönen id değerini wrangler.toml içindeki sıfırların yerine yazın.
+npx wrangler secret put EGITMEN_ANAHTARI
+npx wrangler deploy
+cd ../..
+# manifest.json içindeki logUrl alanına dağıtımın HTTPS kök adresini yazın.
+python scripts/msi-hazirla.py
+dotnet build -c Release
+```
+
+Güçlü, rastgele eğitmen anahtarını yalnız Wrangler istemine girin. Worker ana sayfasında kodla tek log açılır. Eğitmen anahtarı sekmenin sessionStorage alanında tutulur. Liste son 50 kaydı gösterir. “Hepsini indir (zip)” tüm kayıtları alır. Büyük arşivler için aşağıdaki komut anahtarı sorar ve mevcut dosyaları atlar.
+
+```sh
+python tools/log-kutusu/indir.py https://deneyap-log.HESAP.workers.dev
+```
+
+Arşiv `~/DeneyapLoglar/<UTC tarihi>/<PC>-<KOD>.log` altındadır. Ham loglar kişisel bilgi içerebilir. Arşive erişimi sınırlayın. Kodu bilen herkes kaydı yedi gün okuyabilir. KV çoğaltması nedeniyle yeni kod başka bir bölgede hemen görünmeyebilir.
+
+[Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) yalnız 10 ve 60 saniyeyi destekler. İlk filtre 60/dakika/IP uygular. [KV aynı anahtara saniyede bir yazımla sınırlıdır](https://developers.cloudflare.com/kv/platform/limits/). Eşzamanlı sınıf yüklemelerinde sayaç kaybını önlemek için tek SQLite Durable Object kodu ayırır, son 10 dakikada IP başına 60 ve UTC gününde toplam 500 kabul sınırı uygular. KV yazımı başarısız olursa ayrılan hak yine sayılır. Log gövdesi ve liste metadatası yalnız KV'de 7 gün saklanır. Wrangler ilk dağıtımda nesneyi otomatik oluşturur.

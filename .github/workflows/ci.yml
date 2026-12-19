@@ -29,9 +29,10 @@ jobs:
           ps=false
           dotnet=false
           python=false
+          worker=false
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
             git diff --check HEAD^ HEAD
-            ps=true dotnet=true python=true
+            ps=true dotnet=true python=true worker=true
           else
             if ! git cat-file -e "$BASE^{commit}"; then
               git fetch origin "$BASE"
@@ -41,6 +42,7 @@ jobs:
             git diff --name-only --no-renames -z "$BASE" HEAD > "$RUNNER_TEMP/degisenler"
             while IFS= read -r -d '' yol; do
               case "$yol" in
+                tools/log-kutusu/*) worker=true ;;
                 README.md|AGENTS.md|CODING_STANDARDS.md|docs/*.md) ;;
                 scripts/*.ps1|scripts/*.cmd) ps=true python=true ;;
                 scripts/test_*.py|scripts/payload-hazirla.py) python=true ;;
@@ -50,6 +52,16 @@ jobs:
             done < "$RUNNER_TEMP/degisenler"
           fi
           printf 'ps=%s\ndotnet=%s\npython=%s\n' "$ps" "$dotnet" "$python" >> "$GITHUB_OUTPUT"
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.kapsam.outputs.worker == 'true'
+        with:
+          node-version: '24'
+      - name: Log kutusu
+        if: steps.kapsam.outputs.worker == 'true'
+        working-directory: tools/log-kutusu
+        shell: bash
+        run: npm ci && npm test
       - name: BOM ve Windows PowerShell 5.1 sözdizimi
         if: steps.kapsam.outputs.ps == 'true'
         shell: powershell

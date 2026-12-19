@@ -81,6 +81,10 @@ Arduino’nun package_index.json dosyası sık değişir ve eski sürümleri sun
 
 ## Uzak destek ve komut satırı
 
+`--logu-gonder` teşhis çalıştırır ve geçerli oturumun **maskesiz** logunu gönderir. Başarıda stdout’a `K7M2QX https://<sunucu>/log/K7M2QX` biçiminde tek satır yazar ve 0 döner. Ağ hatasında korumalı dizin hazırsa logu kuyruğa alır ve 1 döner. Gönderim yapılandırılmamışsa veya güvenli dizin yoksa 1 döner. `manifest.json` içindeki `logUrl` varsayılan olarak `null` değerindedir. [Worker kurulup](tools/log-kutusu/README.md) HTTPS kök adresiyle yeniden derlenince “Logu gönder” düğmesi görünür.
+
+Kodu veya QR bağlantısını bilen herkes logu 7 gün okuyabilir. Aynı oturumda “Sorun bildir” bağlantıyı GitHub gövdesine ekler. **Herkese açık issue yayımlarsanız maskesiz log da bağlantıdan erişilebilir.** Yerel ham log korunur. 1 MiB sınırında yalnız gönderilen kopyanın başı kırpılır. `logs\gonderilenler.json` kodu, zamanı, dosyayı ve sonucu tutar. Yeni oturumlarda 30 günden eski ve son 50 dışındaki loglar temizlenir. `kuyruk` en fazla 10 kaydı saklar. Tekrar deneme yalnız düğmeyle veya CLI komutuyla yapılır.
+
 “Uzak destek aç” yerel ağdaki eğitmene SSH üzerinden yönetici erişimi verir. Bilgisayar adı, IPv4 adresleri, Wi-Fi adı ve kalan süre ekranda görünür. SSID okunamadığında “bilinmiyor” gösterilir. Yeniden açma iki saatlik süreyi yeniler. Yeniden başlatma, sürenin dolması veya “Desteği kapat” hizmeti durdurur. SSH oturumları kesilebilir.
 
 Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramData\ssh içinde .bak uzantısıyla yedekler. Kapatma önceki SSH ayarlarını veya diğer TCP 22 izin kurallarını geri yüklemez. Yalnız bu yönetim biçimi için ayrılmış atölye bilgisayarlarında kullanın. Anahtar izinleri [Microsoft Windows OpenSSH kılavuzuna](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration) göre SID ile ayarlanır. Özel Include veya sertifika ayarları varsa otomatik değişiklik durur.
@@ -96,6 +100,7 @@ Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki
 .\DeneyapOnar.exe --onar arduino:avr | Out-Host
 .\DeneyapOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
 .\DeneyapOnar.exe --uzak-destek durum | Out-Host
+Start-Process .\DeneyapOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandardOutput log-sonuc.txt
 ~~~
 
 `--surum` yalnız sürüm numarasını yazdırır. `--guncelle [--kontrol] [--on-surum]` GitHub Releases üzerinden çalışır. `--kontrol` dosya değiştirmeden `Güncel: 0.2.0` veya `Yeni sürüm var: 0.3.0` yazdırır. `--on-surum` ön sürümleri de değerlendirir. Kontrol bayrağı olmadan yeni sürüm varsa SHA256 ve çalışabilirlik doğrulanır, exe değiştirilir ve pencere açılmadan `Güncellendi: 0.2.0 → 0.3.0` yazdırılır. Ağ, özet veya çalıştırma hatasında çıkış kodu 1 olur.

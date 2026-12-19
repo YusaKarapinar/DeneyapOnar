@@ -437,6 +437,8 @@ public class OturumTests
     [InlineData("--uzak-destek ac", true, true)]
     [InlineData("--uzak-destek kapat", true, false)]
     [InlineData("--uzak-destek durum", true, false)]
+    [InlineData("--logu-gonder", true, false)]
+    [InlineData("--logu-gonder --json", false, false)]
     [InlineData("--bildir", true, false)]
     [InlineData("--bildir --json", false, false)]
     [InlineData("--uzak-destek", false, false)]

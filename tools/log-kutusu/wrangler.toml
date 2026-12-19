@@ -1,0 +1,25 @@
+name = "deneyap-log"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[[kv_namespaces]]
+binding = "LOGS"
+id = "00000000000000000000000000000000"
+
+[[ratelimits]]
+name = "HIZ"
+namespace_id = "1026"
+simple = { limit = 60, period = 60 }
+
+[[durable_objects.bindings]]
+name = "KOTA"
+class_name = "Kota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Kota"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true

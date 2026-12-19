@@ -89,7 +89,8 @@ namespace DeneyapOnar
                 UseMnemonic = false,
                 Text = "Eğitmen bu kodu kendi telefonuyla okutup GitHub'da gönderir. " +
                        "QR kod ve tarayıcı kısa bir log kesiti içerir. Tam log için linki kopyalayıp tarayıcıya yapıştırın. " +
-                       "Kullanıcı adı ve profil yolu gizlenmiştir."
+                       "Kullanıcı adı ve profil yolu gizlenmiştir." + (bilgi.LogKodu == null ? "" :
+                       " Dikkat! Bağlantıdaki maskesiz log, sorunu gören herkese açılır.")
             };
             var resim = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu)) };
             resim.AccessibleName = "Sorun bildirimi QR kodu";
@@ -123,7 +124,7 @@ namespace DeneyapOnar
             FormClosed += (s, e) => resim.Image?.Dispose();
         }
 
-        private static Bitmap Ciz(QrKod qr)
+        internal static Bitmap Ciz(QrKod qr)
         {
             const int bosluk = 4;
             int olcek = Math.Max(2, 440 / (qr.Boyut + 2 * bosluk));

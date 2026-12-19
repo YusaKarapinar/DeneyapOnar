@@ -1,0 +1,97 @@
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { afterAll, expect, it } from "vitest";
+
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    workers: [
+      {
+        name: "log",
+        compatibilityDate: "2026-06-01",
+        modules: [
+          { type: "ESModule", path: "src/index.js" },
+          { type: "ESModule", path: "src/kod.js" },
+          { type: "Text", path: "src/sayfa.html" },
+        ],
+        kvNamespaces: ["LOGS"],
+        bindings: { EGITMEN_ANAHTARI: "test" },
+        durableObjects: { KOTA: { className: "Kota", useSQLite: true } },
+        ratelimits: {
+          HIZ: { namespace_id: "1026", simple: { limit: 60, period: 60 } },
+        },
+      },
+    ],
+  }),
+);
+afterAll(() => mf.dispose());
+const get = (path, headers) =>
+  mf.dispatchFetch("https://ornek.test" + path, { headers });
+const paket = {
+  bilgisayar: "PC",
+  surum: "1",
+  log: "<script>alert(1)</script>",
+};
+const post = (body) =>
+  mf.dispatchFetch("https://ornek.test/log", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body,
+  });
+it("kod, ham log, HTML ve liste", async () => {
+  const r = await post(JSON.stringify(paket));
+  expect(r.status).toBe(201);
+  const { kod, url } = await r.json();
+  expect(kod).toMatch(/^[2-9A-HJ-KM-NP-Z]{6}$/);
+  expect(url).toBe("https://ornek.test/log/" + kod);
+  const path = "/log/" + kod.toLowerCase().replace(/^.../, "$&-");
+  expect(await (await get(path + "?format=json")).json()).toEqual(paket);
+  const html = await get(path);
+  expect(html.headers.get("X-Robots-Tag")).toContain("noindex");
+  expect(await html.text()).not.toContain(paket.log);
+  const indir = await get(path + "?indir=1");
+  expect(indir.headers.get("Content-Disposition")).toContain(
+    "PC-" + kod + ".log",
+  );
+  expect(await indir.text()).toBe(paket.log);
+  const liste = await get("/liste", { Authorization: "Bearer test" });
+  expect(await liste.json()).toEqual([
+    expect.objectContaining({ kod, bilgisayar: "PC", hataSayisi: 0 }),
+  ]);
+});
+it.each(["", "Bearer yanlis"])(
+  "sorgu anahtarına izin vermez %s",
+  async (Authorization) => {
+    expect((await get("/liste?anahtar=test", { Authorization })).status).toBe(
+      401,
+    );
+  },
+);
+it.each(["{", "null", '{"log":0}', JSON.stringify({ ...paket, teshis: [{}] })])(
+  "şema %s",
+  async (body) => {
+    expect((await post(body)).status).toBe(400);
+  },
+);
+it("boyut", async () =>
+  expect((await post("x".repeat(1048577))).status).toBe(413));
+it("kod doğrulaması", async () => {
+  expect((await get("/log/000000")).status).toBe(400);
+  expect((await get("/log/k7m-2qx")).status).toBe(404);
+});
+it("çakışma, IP ve günlük tavan", async () => {
+  const ns = await mf.getDurableObjectNamespace("KOTA");
+  const kota = ns.get(ns.idFromName("test"));
+  const ayir = async (i) =>
+    (
+      await kota.fetch("https://kota/", {
+        method: "POST",
+        body: JSON.stringify({
+          kod: String(i),
+          ip: String(Math.floor(i / 61)),
+        }),
+      })
+    ).status;
+  expect(await ayir(0)).toBe(201);
+  expect(await ayir(0)).toBe(409);
+  for (let i = 1; i < 509; i++)
+    expect(await ayir(i)).toBe(i % 61 === 60 || i === 508 ? 429 : 201);
+}, 30000);

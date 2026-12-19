@@ -1,4 +1,5 @@
 {
+  "logUrl": null,
   "packages": [
     {
       "id": "arduino-ide",

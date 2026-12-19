@@ -19,6 +19,8 @@ namespace DeneyapOnar
             var hazirlik = KorumaliDizin.Hazirla();
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
+            try { LogKuyrugu.Temizle(LogDizini); }
+            catch (Exception hata) { hazirlik.Add("Eski loglar temizlenemedi: " + hata.Message); }
             return hazirlik;
         }
 
