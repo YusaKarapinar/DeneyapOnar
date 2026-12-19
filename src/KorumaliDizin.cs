@@ -188,6 +188,7 @@ namespace KartOnar
             foreach (var ad in altlar)
                 if (!DizinGuvenilir(Path.Combine(Kok, ad)))
                     throw new UnauthorizedAccessException("Dizin izinleri doğrulanamadı: " + Path.Combine(Kok, ad));
+            AdGecisi.EskiyiYedegeAl(new GecisDizini(log), EskiKok, Path.Combine(Kok, "yedek"), log.Add);
             return log;
         }
 

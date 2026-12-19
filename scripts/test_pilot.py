@@ -26,6 +26,6 @@ class PilotTest(unittest.TestCase):
 
     def test_eski_adlar_temizlenir(self):
         # Ad geçişi: eski adlı kurallar ve görevler her kapatma yolunda bilinmeli.
-        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Core/UzakDestek.cs", "src/Destek/kapat.ps1"):
+        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Destek/ad-gecisi.ps1", "src/Destek/kapat.ps1"):
             self.assertEqual(set(re.findall(r"\bDeneyapOnar-SSH[\w-]*", oku(yol))),
                              {"DeneyapOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}, yol)

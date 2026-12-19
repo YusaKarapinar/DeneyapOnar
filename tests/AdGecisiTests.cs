@@ -62,16 +62,40 @@ namespace KartOnar
         }
 
         [Fact]
-        public void IkiKokVarsaBirlestirilmezVeEskisiKorunur()
+        public void IkiKokVarsaEskisiYeniKokunYedeginePaketlenir()
         {
+            // Örneğin taşıma başarısız olduktan sonra kapatma yolu yeni kökü oluşturdu.
             var d = new SahteDizin();
             d.Dizinler[Eski] = true;
             d.Dizinler[Yeni] = true;
             var log = new List<string>();
             Assert.False(AdGecisi.VeriDizini(d, Eski, Yeni, log.Add));
             Assert.Empty(d.Islemler);
+
+            var yedek = Path.Combine(Yeni, "yedek");
+            AdGecisi.EskiyiYedegeAl(d, Eski, yedek, log.Add);
+            Assert.False(d.Dizinler.ContainsKey(Eski));
+            Assert.Contains(d.Dizinler.Keys, k => k.StartsWith(Path.Combine(yedek, AdGecisi.EskiAd + "-"), StringComparison.Ordinal));
+            Assert.Contains(log, s => s.StartsWith("Eski veri dizini yedeğe taşındı"));
+
+            // Eski kök kalmadıysa yeniden çalıştırma bir şey yapmaz.
+            AdGecisi.EskiyiYedegeAl(d, Eski, yedek, log.Add);
+            Assert.Equal(new[] { "taşı" }, d.Islemler);
+        }
+
+        [Fact]
+        public void YedegeAlmaHatasiYalnizGunlugeYazilir()
+        {
+            var d = new SahteDizin { TasimaHatasi = new IOException("kilitli") };
+            d.Dizinler[Eski] = true;
+            var log = new List<string>();
+            AdGecisi.EskiyiYedegeAl(d, Eski, Path.Combine(Yeni, "yedek"), log.Add);
             Assert.True(d.Dizinler.ContainsKey(Eski));
-            Assert.Contains(log, s => s.Contains("olduğu gibi bırakıldı"));
+            Assert.Contains(log, s => s.StartsWith("Eski veri dizini yedeğe taşınamadı") && s.EndsWith("kilitli"));
+
+            d.Dizinler[Eski] = false;
+            AdGecisi.EskiyiYedegeAl(d, Eski, Path.Combine(Yeni, "yedek"), log.Add);
+            Assert.Equal("ayır " + Eski, d.Islemler[^1]);
         }
 
         [Fact]

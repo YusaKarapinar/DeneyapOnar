@@ -43,11 +43,8 @@ namespace KartOnar
                 dizin.Ayir(eski);
                 return false;
             }
-            if (dizin.Var(yeni))
-            {
-                log("Yeni veri dizini zaten var; eski dizin olduğu gibi bırakıldı: " + eski);
-                return false;
-            }
+            // İki kök birden varsa eski kök, yeni kök hazırlandıktan sonra EskiyiYedegeAl ile arşivlenir.
+            if (dizin.Var(yeni)) return false;
             try { dizin.Tasi(eski, yeni); }
             catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException)
             {
@@ -56,6 +53,32 @@ namespace KartOnar
             }
             log("Veri dizini taşındı: " + eski + " → " + yeni);
             return true;
+        }
+
+        /// <summary>
+        /// Yeni kök hazırlandıktan sonra hâlâ duran eski kökü yeni kökün yedek dizinine taşır.
+        /// Örneğin taşıma başarısız olup kapatma yolu yeni kökü oluşturduysa iki kök birden kalır.
+        /// Hata yalnız günlüğe yazılır; sonraki açılışta yinelenir.
+        /// </summary>
+        public static void EskiyiYedegeAl(IGecisDizini dizin, string eski, string yedek, Action<string> log)
+        {
+            if (!dizin.Var(eski)) return;
+            try
+            {
+                if (!dizin.Guvenilir(eski))
+                {
+                    log("Eski veri dizini güvenilir değil, taşınmadı: " + eski);
+                    dizin.Ayir(eski);
+                    return;
+                }
+                var hedef = Path.Combine(yedek, EskiAd + "-" + Guid.NewGuid().ToString("N"));
+                dizin.Tasi(eski, hedef);
+                log("Eski veri dizini yedeğe taşındı: " + eski + " → " + hedef);
+            }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException || hata is InvalidDataException)
+            {
+                log("Eski veri dizini yedeğe taşınamadı: " + eski + ". " + hata.Message);
+            }
         }
 
         /// <summary>İşaret yoksa SSH adlarını geçirir; geçiş veya güvenli kapatma tamamlanınca işaretler.</summary>

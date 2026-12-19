@@ -287,22 +287,12 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
             }
         }
 
-        internal static string GecisBetigi(string betik) => GorevOrtak(betik) + @"foreach ($k in @(@('DeneyapOnar-SSH', 'KartOnar-SSH', 'KartOnar SSH'), @('DeneyapOnar-SSH-Hazirlik', 'KartOnar-SSH-Hazirlik', 'KartOnar-SSH-Hazirlik'))) {
-    if (Get-NetFirewallRule -Name $k[0] -ErrorAction SilentlyContinue) {
-        if (Get-NetFirewallRule -Name $k[1] -ErrorAction SilentlyContinue) { Remove-NetFirewallRule -Name $k[0] }
-        else {
-            Set-NetFirewallRule -Name $k[0] -NewDisplayName $k[2]
-            Rename-NetFirewallRule -Name $k[0] -NewName $k[1]
+        internal static string GecisBetigi(string betik)
+        {
+            using (var akim = typeof(UzakDestek).Assembly.GetManifestResourceStream("ad-gecisi.ps1"))
+            using (var okuyucu = new StreamReader(akim))
+                return GorevOrtak(betik) + okuyucu.ReadToEnd();
         }
-    }
-}
-foreach ($k in @(@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis'), @('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure'))) {
-    $gorev = Get-ScheduledTask -TaskPath '\' -TaskName $k[0] -ErrorAction SilentlyContinue
-    if ($gorev) {
-        Register-ScheduledTask -TaskName $k[1] -Trigger $gorev.Triggers -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-        Unregister-ScheduledTask -TaskPath '\' -TaskName $k[0] -Confirm:$false
-    }
-}";
 
         public void Kapat()
         {
