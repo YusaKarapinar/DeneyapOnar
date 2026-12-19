@@ -1,0 +1,23 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace DeneyapOnar
+{
+    internal static class OturumKomutu
+    {
+        private static string Deger(string s) => "'" + s.Replace("'", "''") + "'";
+
+        public static (string Yol, string Argumanlar) Hazirla(string sistem, string exe, string arg, string cikti)
+        {
+            // Görev Zamanlayıcı stdout/stderr döndürmez. Yönlendirmeyi sınırlı oturum yapar.
+            string betik = "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath " + Deger(exe) +
+                " -ArgumentList " + Deger(arg) + " -NoNewWindow -Wait -PassThru -RedirectStandardOutput " +
+                Deger(cikti + ".out") + " -RedirectStandardError " + Deger(cikti + ".err") + "; exit $p.ExitCode";
+            var ps = Path.Combine(sistem, @"WindowsPowerShell\v1.0\powershell.exe");
+            return (Path.Combine(sistem, "conhost.exe"),
+                "--headless \"" + ps + "\" -NoProfile -NonInteractive -EncodedCommand " +
+                Convert.ToBase64String(Encoding.Unicode.GetBytes(betik)));
+        }
+    }
+}
