@@ -89,6 +89,8 @@ public class DestekTests
     [InlineData("--uzak-destek ac", true)]
     [InlineData("--uzak-destek kapat", true)]
     [InlineData("--uzak-destek durum", true)]
+    [InlineData("--bildir", true)]
+    [InlineData("--bildir --json", false)]
     [InlineData("--uzak-destek", false)]
     [InlineData("--uzak-destek ac --zorla", false)]
     [InlineData("--teshis --zorla", false)]

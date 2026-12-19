@@ -52,7 +52,7 @@ namespace DeneyapOnar
                 Directory.CreateDirectory(dizin);
                 if (secim == null)
                 {
-                    Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");
+                    Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|hepsi> [--zorla] | --uzak-destek ac|kapat|durum | --bildir");
                     return 2;
                 }
                 Log($"{DateTime.Now:s} {Environment.MachineName} " + string.Join(" ", args));
@@ -74,6 +74,14 @@ namespace DeneyapOnar
                 var metin = new StringBuilder();
                 var liste = Teshis.Tara(metin, out var profil, out var manifest);
                 Log(metin.ToString());
+                if (secim.Islem == "--bildir")
+                {
+                    // Link yalnız yazdırılır; SSH oturumunda tarayıcı açmak anlamsızdır.
+                    var bilgi = Bildir.Topla(liste, profil, metin.ToString(), yol);
+                    Console.WriteLine(SorunBildirimi.Url(bilgi));
+                    Log("Sorun bildirimi linki üretildi.");
+                    return 0;
+                }
                 bool hataVar = false;
                 if (secim.Islem == "--onar" && manifest != null)
                 {
