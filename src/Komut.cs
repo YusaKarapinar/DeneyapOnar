@@ -38,7 +38,7 @@ namespace DeneyapOnar
             if (istek == null) throw new ArgumentNullException(nameof(istek));
             if (istek.KullaniciOturumu && profil == null)
                 throw new InvalidOperationException("Kullanıcı oturumu için hedef profil gerekli.");
-            var aracAdi = KomutPolitikasi.AracAdi(istek.Arac);
+            var exeAdi = Path.GetFileName(istek.Exe);
             var logSatiri = istek.LogMetni ?? (istek.Exe + " " + istek.Arguman).TrimEnd();
             if (logSatiri.Length > 0) log(logSatiri);
             var saat = Stopwatch.StartNew();
@@ -55,8 +55,8 @@ namespace DeneyapOnar
                     return sonuc;
                 }
                 catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
-                { throw new TimeoutException(aracAdi + " " + SureMetni(istek.SureSiniri) + " içinde tamamlanmadı."); }
-                finally { log($"{aracAdi} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
+                { throw new TimeoutException(exeAdi + " " + SureMetni(istek.SureSiniri) + " içinde tamamlanmadı."); }
+                finally { log($"{exeAdi} • çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
         }
 
         private static Encoding Kodlama(KomutAraci arac)

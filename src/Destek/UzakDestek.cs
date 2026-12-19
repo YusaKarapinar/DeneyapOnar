@@ -207,17 +207,20 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                     if (DestekPlani.SshdKur(HizmetVar, kip =>
                     {
                         var arg = kip + " \"" + dosya + "\" /qn /norestart";
-                        return komut.HamCalistir(new KomutIstegi(KomutAraci.MsiKur, msi, arg)
+                        var kod = komut.HamCalistir(new KomutIstegi(KomutAraci.MsiKur, msi, arg)
                         {
                             LogMetni = "msiexec " + arg,
                             SureSiniri = SureSiniri,
                             CiktiyiLogla = false
                         }).Kod;
+                        if (KomutPolitikasi.MsiYenidenBaslat(kod))
+                        {
+                            YenidenBaslat = true;
+                            log("Windows yeniden başlatılmalı.");
+                        }
+                        return kod;
                     }))
-                    {
                         YenidenBaslat = true;
-                        log("Windows yeniden başlatılmalı.");
-                    }
                 }
             }
             finally { File.Delete(dosya); }
@@ -241,6 +244,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
             Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday =>
                 komut.Calistir(new KomutIstegi(KomutAraci.Varsayilan, exe, "-t -f \"" + aday + "\"")
                 {
+                    LogMetni = "",
                     SureSiniri = SureSiniri,
                     CiktiyiLogla = false
                 }));

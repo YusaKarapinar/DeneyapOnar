@@ -114,24 +114,8 @@ namespace DeneyapOnar
             catch (IOException) { return false; }
         }
 
-        private static void Sahiplen(string yol, List<string> log)
-        {
-            // /R yok: özyineleme bağlantıları izleyip dizin dışındaki dosyaların sahipliğini alabilir.
-            var arg = "/A /F \"" + yol + "\"";
-            try
-            {
-                var sonuc = new Komut(log.Add).HamCalistir(new KomutIstegi(KomutAraci.Takeown, Komut.SistemAraci("takeown.exe"), arg)
-                {
-                    LogMetni = "takeown " + arg,
-                    SureSiniri = TimeSpan.FromSeconds(60)
-                });
-                if (sonuc.Kod != 0) throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol);
-            }
-            catch (TimeoutException hata)
-            {
-                throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol, hata);
-            }
-        }
+        private static void Sahiplen(string yol, List<string> log) =>
+            KomutPolitikasi.Sahiplen(new Komut(log.Add), Komut.SistemAraci, yol, log.Add);
 
         /// <summary>Güvenilmeyen dizini sahiplenir, kilitler ve kullanılmayan bir ada taşır.</summary>
         private static void Ayir(string yol, List<string> log)
