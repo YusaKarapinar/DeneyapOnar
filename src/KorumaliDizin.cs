@@ -80,6 +80,25 @@ namespace DeneyapOnar
             catch (UnauthorizedAccessException) { return false; }
         }
 
+        private static bool KokKorumali()
+        {
+            try
+            {
+                var acl = Directory.GetAccessControl(Kok);
+                return acl.AreAccessRulesProtected && Guvenilir(acl, true);
+            }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
+        }
+
+        /// <summary>Yalnız dizinin kendisi. ACL okunamıyorsa (ör. Deny ACE) güvenilmez sayılır ve ayrılır.</summary>
+        private static bool DizinGuvenilir(string yol)
+        {
+            try { return !Bagli(yol) && Guvenilir(Directory.GetAccessControl(yol), true); }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
+        }
+
         /// <summary>Ağaçta bağlantı, güvenilmeyen sahip veya yazma izni varsa false.</summary>
         private static bool AgacGuvenilir(string yol)
         {
@@ -135,18 +154,17 @@ namespace DeneyapOnar
             if (Directory.Exists(Kok) && (Bagli(Kok) || !SahipGuvenilir(Kok))) Ayir(Kok, log);
             Directory.CreateDirectory(Kok);
             // Kökün ACL'i değişince miras alınan Users/CREATOR OWNER izinleri alt öğelerden de kalkar.
-            var kokAcl = Directory.GetAccessControl(Kok);
-            if (!kokAcl.AreAccessRulesProtected || !Guvenilir(kokAcl, true)) AclUygula(Kok);
+            if (!KokKorumali()) AclUygula(Kok);
             foreach (var ad in altlar)
             {
                 var yol = Path.Combine(Kok, ad);
                 if (Directory.Exists(yol) && (agaclar.Contains(ad) ? !AgacGuvenilir(yol)
-                    : Bagli(yol) || !Guvenilir(Directory.GetAccessControl(yol), true))) Ayir(yol, log);
+                    : !DizinGuvenilir(yol))) Ayir(yol, log);
                 Directory.CreateDirectory(yol);
             }
             CacheOkunur(Path.Combine(Kok, "cache"));
             foreach (var ad in altlar)
-                if (!Guvenilir(Directory.GetAccessControl(Path.Combine(Kok, ad)), true))
+                if (!DizinGuvenilir(Path.Combine(Kok, ad)))
                     throw new UnauthorizedAccessException("Dizin izinleri doğrulanamadı: " + Path.Combine(Kok, ad));
             return log;
         }

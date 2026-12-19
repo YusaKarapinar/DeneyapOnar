@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -41,6 +42,7 @@ namespace DeneyapOnar
             var yol = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
             void Log(string satir)
             {
+                if (yol == null) return;
                 try { File.AppendAllText(yol, satir + Environment.NewLine, Encoding.UTF8); }
                 catch (Exception hata) { Console.Error.WriteLine("Log yazılamadı: " + hata.Message); }
             }
@@ -48,15 +50,20 @@ namespace DeneyapOnar
 
             try
             {
-                var hazirlik = KorumaliDizin.Hazirla();
-                Yollar.BaglantiEngelle(dizin);
-                Directory.CreateDirectory(dizin);
-                foreach (var satir in hazirlik) Log(satir);
                 if (secim == null)
                 {
-                    Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");
+                    Console.WriteLine("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");
                     return 2;
                 }
+                var hazirlik = new List<string>();
+                if (Hazirlik.Calistir(() =>
+                {
+                    hazirlik = KorumaliDizin.Hazirla();
+                    Yollar.BaglantiEngelle(dizin);
+                    Directory.CreateDirectory(dizin);
+                }, Hazirlik.Yazan(secim), Console.Error.WriteLine))
+                    foreach (var satir in hazirlik) Log(satir);
+                else yol = null;
                 Log($"{DateTime.Now:s} {Environment.MachineName} " + string.Join(" ", args));
                 if (secim.Islem == "--uzak-destek")
                 {

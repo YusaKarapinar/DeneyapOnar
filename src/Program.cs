@@ -158,7 +158,12 @@ namespace DeneyapOnar
             try
             {
                 var islem = new UzakDestek(Kaydet);
-                await Task.Run(() => { if (baslat) islem.Ac(); else islem.Kapat(); });
+                await Task.Run(() =>
+                {
+                    // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
+                    Hazirlik.Calistir(() => KorumaliDizin.Hazirla().ForEach(Kaydet), baslat, Kaydet);
+                    if (baslat) islem.Ac(); else islem.Kapat();
+                });
                 bilgi.Text = baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
                 if (islem.YenidenBaslat) MessageBox.Show(this, "Windows yeniden başlatılmalı.", Text);
             }
@@ -213,12 +218,18 @@ namespace DeneyapOnar
             {
                 await Task.Run(() =>
                 {
-                    var hazirlik = KorumaliDizin.Hazirla();
+                    var hazirlik = new List<string>();
                     var dizin = Path.Combine(KorumaliDizin.Kok, "logs");
-                    Yollar.BaglantiEngelle(dizin);
-                    Directory.CreateDirectory(dizin);
-                    logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
+                    logYolu = null;
                     log.Clear();
+                    // İlk/salt okur tarama hazırlık hatasında logsuz sürer; onarım fail-closed.
+                    if (Hazirlik.Calistir(() =>
+                    {
+                        hazirlik = KorumaliDizin.Hazirla();
+                        Yollar.BaglantiEngelle(dizin);
+                        Directory.CreateDirectory(dizin);
+                    }, secim.Length > 0, uyari => { Kaydet(uyari); lock (bildirim) bildirim.Add(uyari); }))
+                        logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
                     foreach (var satir in hazirlik) Kaydet(satir);
                     if (secim.Length == 0) Yenile();
                     else
