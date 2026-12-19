@@ -111,18 +111,22 @@ namespace DeneyapOnar
                 Adim(saat + "⚠ Kart takılı değil. USB kablosunu kontrol edip kartı yeniden bağlayın.");
             else if (satir.StartsWith("Uyarı") || satir.StartsWith("Log yazılamadı") || satir == "Onarım durduruldu.")
                 Adim(saat + "⚠ " + satir + " Logu kopyalayıp destek ekibiyle paylaşın.");
-            else if (satir.Contains("yeniden başlat") || satir.Contains("Yeniden başlatma gerekli"))
-                Adim(saat + "⚠ Bilgisayarı yeniden başlatın.");
             else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
-                satir.Contains("Exception:") || onarimHatasi)
+                satir.Contains("Exception:") || satir == DestekPlani.BekleyenKurulum || onarimHatasi)
             {
-                var oneri = satir.Contains("Arduino IDE.exe") ? "Arduino IDE’yi yükleyip yeniden deneyin."
+                var oneri = YenidenBaslatma(satir) ? "Bilgisayarı yeniden başlatın."
+                    : satir.Contains("Arduino IDE.exe") ? "Arduino IDE’yi yükleyip yeniden deneyin."
                     : "Teknik detayı kontrol edin ve logu kopyalayıp destek ekibiyle paylaşın.";
                 string konu = satir.Contains(" • ") ? satir.Split('•')[0].Trim() : "İşlem";
                 Adim(saat + "✕ " + konu + " tamamlanamadı. " + oneri,
                     etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
             }
+            else if (YenidenBaslatma(satir))
+                Adim(saat + "⚠ Bilgisayarı yeniden başlatın.");
         }
+
+        private static bool YenidenBaslatma(string satir) =>
+            satir.IndexOf("yeniden başlat", StringComparison.OrdinalIgnoreCase) >= 0;
 
         public void Ekle(string satir, bool onarimHatasi = false)
         {
