@@ -1,0 +1,39 @@
+name: Kisa SSH satiri (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/pilot-ssh-ac.ps1', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dagit.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Site klasorunu hazirla
+        run: |
+          mkdir -p site
+          # .txt: GitHub Pages text/plain sunar; irm metin olarak alir.
+          cp scripts/pilot-ssh-ac.ps1 site/ac.txt
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>DeneyapOnar</title>' \
+            '<p>Yonetici PowerShell: <code>irm yusakarapinar.github.io/DeneyapOnar/ac.txt | iex</code></p>' \
+            '<p><a href="https://github.com/YusaKarapinar/DeneyapOnar">Kaynak</a></p>' > site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: dagit
+        uses: actions/deploy-pages@v4
