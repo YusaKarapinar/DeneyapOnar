@@ -147,17 +147,21 @@ namespace DeneyapOnar
         private static bool YenidenBaslatma(string satir) =>
             satir.IndexOf("yeniden başlat", StringComparison.OrdinalIgnoreCase) >= 0;
 
-        public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true)
+        public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true) =>
+            Ekle(new OturumLogu(satir, onarimHatasi, ozetle));
+
+        public void Ekle(OturumLogu kayit)
         {
             lock (metin)
             {
-                metin.AppendLine(satir);
-                if (!ozetle) return;
+                var satir = kayit.Satir;
+                if (!kayit.YalnizOzet) metin.AppendLine(satir);
+                if (!kayit.Ozetle) return;
                 zaman = default;
                 string saat = "";
                 bool hataYazildi = false;
                 foreach (var parca in (satir ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                    Ozetle(parca, ref saat, onarimHatasi, ref hataYazildi);
+                    Ozetle(parca, ref saat, kayit.OnarimHatasi, ref hataYazildi);
             }
         }
 

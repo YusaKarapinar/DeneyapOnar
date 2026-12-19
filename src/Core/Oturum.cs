@@ -84,12 +84,14 @@ namespace DeneyapOnar
         public string Satir { get; }
         public bool OnarimHatasi { get; }
         public bool Ozetle { get; }
+        public bool YalnizOzet { get; }
 
-        public OturumLogu(string satir, bool onarimHatasi = false, bool ozetle = true)
+        public OturumLogu(string satir, bool onarimHatasi = false, bool ozetle = true, bool yalnizOzet = false)
         {
             Satir = satir;
             OnarimHatasi = onarimHatasi;
             Ozetle = ozetle;
+            YalnizOzet = yalnizOzet;
         }
     }
 
@@ -261,19 +263,22 @@ namespace DeneyapOnar
                 mesaj?.Invoke(bilgi);
             }
 
-            List<TeshisSatiri> adaylar;
-            if (hedef.Hepsi)
+            var denenenler = new HashSet<string>();
+            TeshisSatiri Siradaki()
             {
-                if (SonTeshis.Satirlar.Any(s => s.Kontrol != null && s.Sonuc.Durum == Durum.Hata && s.Sonuc.KartTakiliDegil))
-                    PortAtlandiYaz();
-                adaylar = SonTeshis.Satirlar.Where(s => s.TopluUygun).ToList();
-            }
-            else
-            {
-                adaylar = SonTeshis.Satirlar.Where(s => s.Kontrol != null && s.Kimlik == hedef.TekKimlik).ToList();
+                if (!hedef.Hepsi)
+                    return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol != null && s.Kimlik == hedef.TekKimlik);
+                foreach (var satir in SonTeshis.Satirlar)
+                {
+                    if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
+                    if (satir.TopluUygun) return satir;
+                    if (satir.Sonuc.Durum == Durum.Hata && satir.Sonuc.KartTakiliDegil) PortAtlandiYaz();
+                }
+                return null;
             }
 
-            if (adaylar.Count == 0)
+            var aday = Siradaki();
+            if (aday == null)
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
             var kurulum = ortam.OnarimOlustur(SonTeshis.Profil, SonTeshis.Manifest, sor,
@@ -282,20 +287,12 @@ namespace DeneyapOnar
             bool yenidenBaslat = false;
             bool durduruldu = false;
 
-            for (int i = 0; i < adaylar.Count; i++)
+            string bekleyenOzet = null;
+            while (aday != null && !iptal.IsCancellationRequested)
             {
-                if (iptal.IsCancellationRequested) { durduruldu = true; break; }
-                var aday = adaylar[i];
-                var guncel = SonTeshis.Satirlar.FirstOrDefault(s => s.Ad == aday.Ad);
-                if (hedef.Hepsi)
-                {
-                    if (guncel == null || !guncel.TopluUygun)
-                    {
-                        if (guncel?.Sonuc.Durum == Durum.Hata && guncel.Sonuc.KartTakiliDegil) PortAtlandiYaz();
-                        continue;
-                    }
-                }
-                var kontrol = guncel?.Kontrol ?? aday.Kontrol;
+                bekleyenOzet = null;
+                denenenler.Add(aday.Kimlik);
+                var kontrol = aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
                 bool sidUyusmadi = false;
                 baslayanKontrol?.Invoke(kontrol.Ad);
@@ -343,16 +340,11 @@ namespace DeneyapOnar
                         bildirimler.Add(uyari);
                     }
                 }
-                bool kalanVar = false;
-                if (hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !profilDegisti)
-                {
-                    if (sonraki.Teshis.Satirlar.Any(s => s.Kontrol != null && s.Sonuc.Durum == Durum.Hata && s.Sonuc.KartTakiliDegil))
-                        PortAtlandiYaz();
-                    kalanVar = adaylar.Skip(i + 1).Any(k =>
-                        sonraki.Teshis.Satirlar.Any(s => s.Ad == k.Ad && s.TopluUygun));
-                }
-                // Ara yeniden teşhisler ham logda kalır; yalnız son teşhis özete düşer.
-                Kaydet(sonraki.Log, onarimHatasi: false, ozetle: !kalanVar);
+                aday = hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !profilDegisti
+                    ? Siradaki() : null;
+                // Ara teşhisi ham logda bir kez tut. Sonraki adım başlamazsa yalnız özetini yayımla.
+                if (aday != null) bekleyenOzet = sonraki.Log;
+                Kaydet(sonraki.Log, ozetle: aday == null);
                 teshisGuncellendi?.Invoke(sonraki.Teshis);
 
                 if (yenidenBaslat)
@@ -363,12 +355,13 @@ namespace DeneyapOnar
                     bildirimler.Add(uyari);
                     break;
                 }
-                if (durduruldu || iptal.IsCancellationRequested || profilDegisti || !kalanVar) break;
             }
 
             if (durduruldu || iptal.IsCancellationRequested)
             {
                 durduruldu = true;
+                if (bekleyenOzet != null)
+                    logDinleyici?.Invoke(new OturumLogu(bekleyenOzet, ozetle: true, yalnizOzet: true));
                 const string uyari = "Onarım durduruldu.";
                 Kaydet(uyari);
                 mesaj?.Invoke(uyari);

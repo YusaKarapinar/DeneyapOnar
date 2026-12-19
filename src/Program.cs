@@ -96,7 +96,7 @@ namespace DeneyapOnar
             };
         }
 
-        private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit.Satir, kayit.OnarimHatasi, kayit.Ozetle);
+        private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
 
         private async Task DurumOku()
         {

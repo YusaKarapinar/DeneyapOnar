@@ -162,7 +162,7 @@ public class OturumTests
             if (ad == "CP210x" || ad == "CH340") ortam.Sistem.KuruluSuruculer.Add(ad);
         };
         var canli = new CanliGunluk(Manifest.Oku());
-        var oturum = new Oturum(ortam, kayit => canli.Ekle(kayit.Satir, kayit.OnarimHatasi, kayit.Ozetle));
+        var oturum = new Oturum(ortam, canli.Ekle);
         oturum.Tara(ozetle: false);
         var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, etkilesimli: false, CancellationToken.None);
 
@@ -203,6 +203,73 @@ public class OturumTests
         var tekli = oturum.Onar(OnarimHedefi.Tek("CH340"), _ => true, false, CancellationToken.None);
         Assert.False(tekli.HataVar);
         Assert.Equal(new[] { "CH340" }, ortam.Onarim.Calisan);
+    }
+
+    private static Port MesgulPort() =>
+        new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = 0, Ad = "COM4", Sahip = "terminal (42)" };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TopluOnarimPortVeIdeHatasindanSonraKartaGecer(bool yok)
+    {
+        var ortam = new SahteOrtam();
+        ortam.Sistem.KuruluSuruculer.UnionWith(new[] { "CP210x", "CH340" });
+        if (!yok) ortam.Sistem.Aygitlar = new[] { MesgulPort() };
+        ortam.Sistem.IdeSurum = Array.Empty<string>();
+        ortam.Sistem.KuruluPaketler.Add("arduino:avr");
+        ortam.Onarim.HataAt = ad => ad == "port" || ad == "arduino-ide";
+        var oturum = new Oturum(ortam);
+        oturum.Tara();
+        int yenileme = 0;
+        var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None,
+            teshisGuncellendi: _ => yenileme++);
+        Assert.True(sonuc.HataVar);
+        Assert.Equal(yok ? 1 : 2, sonuc.Bildirimler.Count);
+        Assert.Equal(yok ? new[] { "arduino-ide", "deneyap:esp32" }
+            : new[] { "port", "arduino-ide", "deneyap:esp32" }, ortam.Onarim.Calisan);
+        Assert.Equal(yok ? 2 : 3, yenileme);
+    }
+
+    [Theory]
+    [InlineData("port")]
+    [InlineData("arduino-ide")]
+    public void TekliHedefGorunenAdYerineKimlikleSecilir(string hedef)
+    {
+        var ortam = new SahteOrtam();
+        new Oturum(ortam).Onar(OnarimHedefi.Tek(hedef), _ => true, false, CancellationToken.None);
+        Assert.Equal(hedef, Assert.Single(ortam.Onarim.Calisan));
+    }
+
+    [Fact]
+    public void SurucudenSonraHatayaDusenPortBirKezOnarilir()
+    {
+        var ortam = new SahteOrtam();
+        ortam.Sistem.KuruluSuruculer.Add("CH340");
+        ortam.Sistem.KuruluPaketler.UnionWith(new[] { "deneyap:esp32", "arduino:avr" });
+        ortam.Onarim.OnarimSonrasi = _ => ortam.Sistem.Aygitlar = new[] { MesgulPort() };
+        var oturum = new Oturum(ortam);
+        oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None);
+        Assert.Equal(new[] { "CP210x", "port" }, ortam.Onarim.Calisan);
+        Assert.DoesNotContain("Port onarımı atlandı", oturum.LogMetni);
+    }
+
+    [Fact]
+    public void AdimArasindaIptalSonTeshisiHamLoguCogaltmadanOzetler()
+    {
+        using var iptal = new CancellationTokenSource();
+        var ortam = new SahteOrtam();
+        ortam.Onarim.OnarimSonrasi = ad => ortam.Sistem.KuruluSuruculer.Add(ad);
+        var gunluk = new CanliGunluk();
+        var oturum = new Oturum(ortam, gunluk.Ekle);
+        oturum.Tara(ozetle: false);
+        var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, true, iptal.Token,
+            teshisGuncellendi: _ => iptal.Cancel());
+        Assert.True(sonuc.Durduruldu);
+        Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
+        Assert.Contains("✓ CP210x hazır", gunluk.YeniOzet());
+        Assert.Equal(oturum.LogMetni, gunluk.ToString());
+        Assert.Single(oturum.LogMetni.Split('\n'), s => s.Contains("CP210x | Tamam"));
     }
 
     [Fact]
