@@ -28,7 +28,7 @@ namespace DeneyapOnar
         private readonly string payload = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload");
         private readonly string kok = KorumaliDizin.Kok;
         private static readonly string genel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Arduino IDE");
-        public bool YenidenBaslat => komut.YenidenBaslat;
+        public bool YenidenBaslat { get; private set; }
 
         public WindowsOnarim(Profil profil, Manifest manifest, Func<string, bool> sor,
             Action<string> log, CancellationToken iptal, bool etkilesimli = true)
@@ -40,7 +40,7 @@ namespace DeneyapOnar
             this.log = log;
             this.iptal = iptal;
             sistem = new WindowsSistem(manifest, profil);
-            komut = new Komut(profil, log, iptal);
+            komut = new Komut(log, iptal, profil);
             depo = new PaketDeposu(payload, Path.Combine(kok, "cache"), Indir);
         }
 
@@ -178,10 +178,10 @@ namespace DeneyapOnar
         private const string Sessiz = " /qn /norestart";
         private const string TumKullanicilar = " ALLUSERS=1";
         private const string Nsis = "/S";
-        private static readonly string msi = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
         public void Kaldir()
         {
+            var msi = Komut.SistemAraci("msiexec.exe");
             var kaldirilan = new HashSet<Guid>();
             foreach (var hive in new[] { RegistryHive.Users, RegistryHive.LocalMachine })
                 foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
@@ -197,7 +197,8 @@ namespace DeneyapOnar
                                 if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
                                 var kullanici = hive == RegistryHive.Users;
                                 if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1) && kaldirilan.Add(guid))
-                                    komut.Calistir("msiexec", msi, "/x " + guid.ToString("B") + Sessiz, kullanici);
+                                    YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKaldir, msi, "/x " + guid.ToString("B") + Sessiz)
+                                    { KullaniciOturumu = kullanici }).YenidenBaslat;
                             }
                     }
             foreach (var dizin in new[] { profil.IdeKurulum, genel }.Concat(sistem.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -206,7 +207,8 @@ namespace DeneyapOnar
                 if (!File.Exists(exe)) continue;
                 Yollar.BaglantiEngelle(exe);
                 // Yalnız korunan varsayılan Program Files yolu yükseltilmiş çalışabilir.
-                komut.Calistir("NSIS", exe, Nsis + " _?=" + dizin, !string.Equals(dizin, genel, StringComparison.OrdinalIgnoreCase));
+                YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.Nsis, exe, Nsis + " _?=" + dizin)
+                { KullaniciOturumu = !string.Equals(dizin, genel, StringComparison.OrdinalIgnoreCase) }).YenidenBaslat;
             }
         }
 
@@ -215,7 +217,8 @@ namespace DeneyapOnar
             using (var kilit = File.OpenRead(dosya))
             {
                 PaketDeposu.Dogrula(dosya, manifest.Bul("arduino-ide").sha256);
-                komut.Calistir("msiexec", msi, "/i \"" + dosya + "\"" + TumKullanicilar + Sessiz, false);
+                YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKur,
+                    Komut.SistemAraci("msiexec.exe"), "/i \"" + dosya + "\"" + TumKullanicilar + Sessiz)).YenidenBaslat;
             }
             if (!YenidenBaslat && !HedefIdeVar()) throw new IOException("IDE kurulumu doğrulanamadı.");
         }
@@ -312,15 +315,6 @@ namespace DeneyapOnar
             return cab;
         }
 
-        private static string SistemAraci(string ad)
-        {
-            // 32 bit süreçte System32 yönlendirilir; pnputil SysWOW64'te yoktur.
-            var klasor = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32";
-            var yol = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), klasor, ad);
-            if (!File.Exists(yol)) throw new FileNotFoundException("Sistem aracı bulunamadı: " + yol);
-            return yol;
-        }
-
         public void SurucuKur(Paket paket, string cab)
         {
             // surucu\ açılışta KorumaliDizin.Hazirla ile yalnız Yöneticiler/SYSTEM yazabilir hâle getirildi.
@@ -331,11 +325,13 @@ namespace DeneyapOnar
             using (File.Open(cab, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 PaketDeposu.Dogrula(cab, paket.sha256);
-                var araclar = new Dictionary<string, string> {
-                    { "expand", SistemAraci("expand.exe") }, { "pnputil", SistemAraci("pnputil.exe") } };
-                var yenidenBaslat = Surucu.Kur(paket, cab, gecici, (arac, arg) => komut.Kod(arac, araclar[arac], arg, false),
+                var araclar = new Dictionary<string, (KomutAraci Tur, string Exe)> {
+                    { "expand", (KomutAraci.Expand, Komut.SistemAraci("expand.exe")) },
+                    { "pnputil", (KomutAraci.Pnputil, Komut.SistemAraci("pnputil.exe")) } };
+                var yenidenBaslat = Surucu.Kur(paket, cab, gecici,
+                    (arac, arg) => komut.HamCalistir(new KomutIstegi(araclar[arac].Tur, araclar[arac].Exe, arg)).Kod,
                     log, KorumaliDizin.Dogrula);
-                if (yenidenBaslat) komut.YenidenBaslatIste();
+                if (yenidenBaslat) YenidenBaslat = true;
                 // 259 sessiz eksik kurulumu gizlemesin: INF sürücü deposunda görünmeli.
                 else if (!sistem.SurucuSurumleri(paket.id).Any())
                     throw new IOException(paket.id + " sürücüsü kurulduktan sonra bulunamadı.");
@@ -371,7 +367,8 @@ namespace DeneyapOnar
             try
             {
                 var arg = "--config-file \"" + yaml + "\" core ";
-                if (!depo.Cevrimdisi) komut.Calistir("arduino-cli", cli, arg + "update-index", true);
+                if (!depo.Cevrimdisi)
+                    komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, arg + "update-index") { KullaniciOturumu = true });
                 iptal.ThrowIfCancellationRequested();
                 var dizin = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15,
                     Path.GetFileName(new Uri(paket.index).AbsolutePath)));
@@ -388,7 +385,9 @@ namespace DeneyapOnar
                         if (surum == hedef || File.Exists(Path.Combine(surum, "platform.txt")))
                             islem.Al(surum, Path.Combine(yedek, parca[0] + "-" + Path.GetFileName(surum)));
                 }
-                komut.Calistir("arduino-cli", cli, arg + "install --skip-pre-uninstall --skip-post-install " + paket.id + "@" + paket.version, true);
+                komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
+                    arg + "install --skip-pre-uninstall --skip-post-install " + paket.id + "@" + paket.version)
+                { KullaniciOturumu = true });
                 if (!sistem.PaketSurumleri(paket).Contains(paket.version)) throw new IOException("Kart kurulumu doğrulanamadı.");
                 YazmaIzni.Dogrula(hedef, profil.Sid);
                 YazmaIzni.Dogrula(Path.Combine(hedef, "boards.txt"), profil.Sid);

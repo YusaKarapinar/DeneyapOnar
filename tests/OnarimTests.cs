@@ -149,12 +149,6 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Theory]
-    [InlineData("pnputil", 259, false)]
-    [InlineData("msiexec", 3010, true)]
-    [InlineData("NSIS", 0, false)]
-    public void CikisKodu(string arac, int kod, bool reboot) => Assert.Equal(reboot, Onarim.Cikis(arac, kod));
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void KartDiziniManifestleEslesmeli(bool dogru)
@@ -175,7 +169,6 @@ public sealed class OnarimTests : IDisposable
         Onarim.Calistir(new SurucuKontrol(null, Manifest.Oku().Bul("CH340")), s, default, adimlar.Add);
         Assert.Equal(new[] { "cab", "pnputil CH340.cab" }, s.Adimlar);
         Assert.Contains(adimlar, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
-        Assert.Throws<InvalidOperationException>(() => Onarim.Cikis("msiexec", 1603));
     }
 
     [Fact]

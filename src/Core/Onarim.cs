@@ -159,12 +159,5 @@ namespace DeneyapOnar
             }
             else throw new NotSupportedException("Bu kontrol onarılamaz: " + kontrol.Ad);
         }
-
-        public static bool Cikis(string arac, int kod)
-        {
-            if (kod == 0 || (arac == "pnputil" && kod == 259)) return false;
-            if (arac != "arduino-cli" && (kod == 3010 || kod == 1641)) return true;
-            throw new InvalidOperationException(arac + " başarısız. Çıkış kodu " + kod);
-        }
     }
 }
