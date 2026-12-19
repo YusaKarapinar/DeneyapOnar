@@ -160,9 +160,6 @@ namespace DeneyapOnar
             else throw new NotSupportedException("Bu kontrol onarılamaz: " + kontrol.Ad);
         }
 
-        public static bool GorevBitti(int durum, int kod) => durum != 2 && durum != 4 &&
-            kod != 0x41303 && kod != 0x41301 && kod != 0x41325;
-
         public static bool Cikis(string arac, int kod)
         {
             if (kod == 0 || (arac == "pnputil" && kod == 259)) return false;

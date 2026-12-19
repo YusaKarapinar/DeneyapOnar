@@ -8,6 +8,9 @@ namespace DeneyapOnar
     {
         private static string Deger(string s) => "'" + s.Replace("'", "''") + "'";
 
+        public static bool GorevBitti(int durum, int kod) => durum != 2 && durum != 4 &&
+            kod != 0x41303 && kod != 0x41301 && kod != 0x41325;
+
         public static int KodOku(string yol)
         {
             if (!int.TryParse(File.ReadAllText(yol), System.Globalization.NumberStyles.Integer,

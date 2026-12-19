@@ -120,7 +120,7 @@ namespace DeneyapOnar
                 {
                     gorev = kok.GetTask(ad);
                     int kod = gorev.LastTaskResult;
-                    if (!Onarim.GorevBitti((int)gorev.State, kod)) continue;
+                    if (!OturumKomutu.GorevBitti((int)gorev.State, kod)) continue;
                     if (!cli) return kod;
                     log($"Görev sonucu {kod}");
                     Yollar.Yazilabilir(profil, cikti + ".kod");

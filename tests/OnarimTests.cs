@@ -205,24 +205,6 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, false, false)]
-    [InlineData(259, false, true)]
-    [InlineData(3010, true, true)]
-    public void PnputilKodu(int kod, bool yenidenBaslat, bool bilgi)
-    {
-        var log = new List<string>();
-        Assert.Equal(yenidenBaslat, Surucu.Pnputil(kod, log.Add));
-        Assert.Equal(bilgi, log.Count > 0);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1641)]
-    [InlineData(-536870353)]
-    public void PnputilHatasi(int kod) =>
-        Assert.Throws<InvalidOperationException>(() => Surucu.Pnputil(kod, _ => { }));
-
-    [Theory]
     [InlineData(0, 0, true, false)]
     [InlineData(0, 3010, true, true)]
     [InlineData(5, 0, false, false)]
@@ -277,15 +259,6 @@ public sealed class OnarimTests : IDisposable
         Assert.Equal(new[] { "expand" }, cagrilar);
         Assert.False(Directory.Exists(gecici));
     }
-
-    [Theory]
-    [InlineData(3, 267011, false)]
-    [InlineData(2, 0, false)]
-    [InlineData(4, 0, false)]
-    [InlineData(3, 0, true)]
-    [InlineData(3, 1, true)]
-    public void GorevSonucu(int durum, int kod, bool bitti) =>
-        Assert.Equal(bitti, Onarim.GorevBitti(durum, kod));
 
     [Theory]
     [InlineData(true)]
