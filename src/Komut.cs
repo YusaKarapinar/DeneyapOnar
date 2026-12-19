@@ -40,27 +40,32 @@ namespace DeneyapOnar
             var saat = Stopwatch.StartNew();
             int? kod = null;
             using (var sinir = CancellationTokenSource.CreateLinkedTokenSource(iptal))
-            try
-            {
-                sinir.CancelAfter(TimeSpan.FromMinutes(30));
-                sinir.Token.ThrowIfCancellationRequested();
-                kod = kullanici && !profil.YoneticiyeDonuldu
-                    ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
-                    : Dogrudan(exe, arg, sinir.Token, arac == "pnputil" || arac == "expand"
-                        ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) : null);
-                return kod.Value;
-            }
-            catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
-            { throw new TimeoutException(arac + " 30 dakika içinde tamamlanmadı."); }
-            finally { log($"{arac} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
+                try
+                {
+                    sinir.CancelAfter(TimeSpan.FromMinutes(30));
+                    sinir.Token.ThrowIfCancellationRequested();
+                    kod = kullanici && !profil.YoneticiyeDonuldu
+                        ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
+                        : Dogrudan(exe, arg, sinir.Token, arac == "pnputil" || arac == "expand"
+                            ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) : null);
+                    return kod.Value;
+                }
+                catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
+                { throw new TimeoutException(arac + " 30 dakika içinde tamamlanmadı."); }
+                finally { log($"{arac} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
         }
 
         private int Dogrudan(string exe, string arg, CancellationToken token, Encoding kodlama = null)
         {
-            using (var surec = Process.Start(new ProcessStartInfo(exe, arg) {
-                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory,
-                RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = kodlama, StandardErrorEncoding = kodlama
+            using (var surec = Process.Start(new ProcessStartInfo(exe, arg)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Environment.SystemDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = kodlama,
+                StandardErrorEncoding = kodlama
             }))
             {
                 var cikti = surec.StandardOutput.ReadToEndAsync();
@@ -129,14 +134,14 @@ namespace DeneyapOnar
                 try { kok.DeleteTask(ad, 0); } catch (Exception hata) { log(hata.Message); }
                 if (cli)
                     foreach (var yol in new[] { cikti + ".out", cikti + ".err" })
-                    try
-                    {
-                        Yollar.Yazilabilir(profil, yol);
-                        if (!File.Exists(yol)) continue;
-                        log(File.ReadAllText(yol));
-                        File.Delete(yol);
-                    }
-                    catch (Exception hata) { log("Çıktı okunamadı: " + hata.Message); }
+                        try
+                        {
+                            Yollar.Yazilabilir(profil, yol);
+                            if (!File.Exists(yol)) continue;
+                            log(File.ReadAllText(yol));
+                            File.Delete(yol);
+                        }
+                        catch (Exception hata) { log("Çıktı okunamadı: " + hata.Message); }
             }
         }
     }

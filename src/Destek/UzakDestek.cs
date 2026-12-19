@@ -38,10 +38,15 @@ namespace DeneyapOnar
         {
             var saat = Stopwatch.StartNew();
             if (exe == ps && arg.Contains("-File")) log(exe + " " + arg);
-            using (var islem = Process.Start(new ProcessStartInfo(exe, arg) {
-                WorkingDirectory = Environment.SystemDirectory, UseShellExecute = false,
-                RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
-                StandardOutputEncoding = kodlama ?? Encoding.UTF8, StandardErrorEncoding = kodlama ?? Encoding.UTF8
+            using (var islem = Process.Start(new ProcessStartInfo(exe, arg)
+            {
+                WorkingDirectory = Environment.SystemDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = kodlama ?? Encoding.UTF8,
+                StandardErrorEncoding = kodlama ?? Encoding.UTF8
             }))
             {
                 var hata = islem.StandardError.ReadToEndAsync();

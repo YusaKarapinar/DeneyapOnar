@@ -121,7 +121,7 @@ namespace DeneyapOnar
             var arg = "/A /F \"" + yol + "\"";
             log.Add("takeown " + arg);
             using (var islem = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg)
-                { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }))
+            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }))
             {
                 if (!islem.WaitForExit(60000)) { try { islem.Kill(); } catch (InvalidOperationException) { } }
                 if (!islem.HasExited || islem.ExitCode != 0)

@@ -13,7 +13,6 @@ betik hata koduyla biter ve zip üretilmez. --dry-run hiçbir şey indirmeden pl
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import shutil
 import sys
@@ -21,6 +20,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 import zipfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GITHUB_SINIRI = 2 * 1024 ** 3  # GitHub Release varlık sınırı

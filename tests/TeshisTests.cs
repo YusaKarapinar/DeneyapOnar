@@ -186,8 +186,11 @@ public class TeshisTests
     [InlineData(0, null)]
     public void TakiliAmaPortYok(int kod, string ad)
     {
-        var s = new Sahte { Aygitlar = new[] { new Port {
-            Kimlik = @"USB\VID_2341&PID_0043", Kod = (uint)kod, Ad = ad } } };
+        var s = new Sahte
+        {
+            Aygitlar = new[] { new Port {
+            Kimlik = @"USB\VID_2341&PID_0043", Kod = (uint)kod, Ad = ad } }
+        };
         var sonuc = new PortKontrol(s, m).Calistir();
         Assert.Equal(Durum.Hata, sonuc.Durum);
         Assert.Contains("kod " + kod, sonuc.Mesaj);
@@ -199,10 +202,13 @@ public class TeshisTests
     [InlineData("COM7")]
     public void BilinmeyenKodTaramayiKesmez(string ad)
     {
-        var sistem = new Sahte { Aygitlar = new[] {
+        var sistem = new Sahte
+        {
+            Aygitlar = new[] {
             new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = null, Ad = ad },
             new Port { Kimlik = @"USB\VID_10C4&PID_EA60", Kod = 0, Ad = "COM8" }
-        } };
+        }
+        };
         var sonuc = new PortKontrol(sistem, m).Calistir();
         Assert.Equal(Durum.Hata, sonuc.Durum);
         Assert.Contains("hata kodu bilinmiyor", sonuc.Mesaj);
@@ -212,9 +218,12 @@ public class TeshisTests
     [Fact]
     public void MesgulPortSahibiGorunur()
     {
-        var sistem = new Sahte { Aygitlar = new[] {
+        var sistem = new Sahte
+        {
+            Aygitlar = new[] {
             new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = 0, Ad = "COM4", Sahip = "terminal (42)" }
-        } };
+        }
+        };
         var sonuc = new PortKontrol(sistem, m).Calistir();
         Assert.Equal(Durum.Hata, sonuc.Durum);
         Assert.Contains("terminal (42)", sonuc.Mesaj);
@@ -223,10 +232,13 @@ public class TeshisTests
     [Fact]
     public void BilesikAygit()
     {
-        var s = new Sahte { Aygitlar = new[] {
+        var s = new Sahte
+        {
+            Aygitlar = new[] {
             new Port { Kimlik = @"USB\VID_303A&PID_1001", Kod = 0, Kapsayici = "A" },
             new Port { Kimlik = @"USB\VID_303A&PID_1001&MI_00", Kod = 0, Kapsayici = "a", Ad = "COM5" }
-        } };
+        }
+        };
         var kontrol = new PortKontrol(s, m);
         Assert.Equal(Durum.Tamam, kontrol.Calistir().Durum);
         s.Aygitlar[1].Ad = "";

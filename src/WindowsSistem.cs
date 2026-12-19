@@ -50,27 +50,27 @@ namespace DeneyapOnar
             using (var sonuc = sorgu.Get())
             {
                 foreach (ManagementObject aygit in sonuc)
-                using (aygit)
-                {
-                    var id = (string)aygit["PNPDeviceID"];
-                    if (manifest.Eslesmeler(id).Length == 0) continue;
-                    var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
-                    var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
-                    try
+                    using (aygit)
                     {
-                        using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
-                        using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                        var id = (string)aygit["PNPDeviceID"];
+                        if (manifest.Eslesmeler(id).Length == 0) continue;
+                        var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
+                        var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
+                        try
                         {
-                            var ad = anahtar?.GetValue("PortName") as string;
-                            port.Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null;
-                            port.Kapsayici = dugum?.GetValue("ContainerID") as string;
+                            using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
+                            using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                            {
+                                var ad = anahtar?.GetValue("PortName") as string;
+                                port.Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null;
+                                port.Kapsayici = dugum?.GetValue("ContainerID") as string;
+                            }
+                            if (port.Ad != null && port.Kod == 0)
+                                port.Sahip = string.Join(", ", PortSahibi.Bul(port.Ad).Select(SurecAdi).Where(s => s.Length > 0));
                         }
-                        if (port.Ad != null && port.Kod == 0)
-                            port.Sahip = string.Join(", ", PortSahibi.Bul(port.Ad).Select(SurecAdi).Where(s => s.Length > 0));
+                        catch (Exception hata) { port.SorguHatasi = hata.Message; }
+                        yield return port;
                     }
-                    catch (Exception hata) { port.SorguHatasi = hata.Message; }
-                    yield return port;
-                }
             }
         }
 
@@ -111,27 +111,27 @@ namespace DeneyapOnar
         private IEnumerable<(string Dizin, string Surum)> IdeKayitlari()
         {
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-            foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
-            {
-                var onEk = hive == RegistryHive.Users ? Hedef.Sid + @"\" : "";
-                using (var kok = RegistryKey.OpenBaseKey(hive, gorunum))
-                using (var liste = kok.OpenSubKey(onEk + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
                 {
-                    if (liste == null) continue;
-                    foreach (var id in liste.GetSubKeyNames())
-                    using (var kayit = liste.OpenSubKey(id))
+                    var onEk = hive == RegistryHive.Users ? Hedef.Sid + @"\" : "";
+                    using (var kok = RegistryKey.OpenBaseKey(hive, gorunum))
+                    using (var liste = kok.OpenSubKey(onEk + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
                     {
-                        var ad = kayit?.GetValue("DisplayName") as string;
-                        if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$",
-                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                        var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
-                        var surum = kayit.GetValue("DisplayVersion") as string;
-                        if (!string.IsNullOrWhiteSpace(dizin))
-                            surum = IdeSurumu(dizin, surum);
-                        yield return (dizin, surum);
+                        if (liste == null) continue;
+                        foreach (var id in liste.GetSubKeyNames())
+                            using (var kayit = liste.OpenSubKey(id))
+                            {
+                                var ad = kayit?.GetValue("DisplayName") as string;
+                                if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$",
+                                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                                var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
+                                var surum = kayit.GetValue("DisplayVersion") as string;
+                                if (!string.IsNullOrWhiteSpace(dizin))
+                                    surum = IdeSurumu(dizin, surum);
+                                yield return (dizin, surum);
+                            }
                     }
                 }
-            }
         }
 
         public IEnumerable<string> PaketSurumleri(Paket paket)

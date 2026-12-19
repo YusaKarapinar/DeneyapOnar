@@ -16,7 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  dogrula:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./scripts/ps-kapi.ps1 -SkipAnalyzer
   yayinla:
+    needs: dogrula
     runs-on: ubuntu-latest
     environment:
       name: github-pages

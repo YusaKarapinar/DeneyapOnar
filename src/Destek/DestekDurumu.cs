@@ -35,7 +35,8 @@ namespace DeneyapOnar
                 if (eslesme.Success) ssid = eslesme.Groups[1].Value.Trim();
             }
             catch (Exception) { /* Konum izni veya WLAN hizmeti olmayabilir. */ }
-            var durum = new DestekDurumu {
+            var durum = new DestekDurumu
+            {
                 Ag = Environment.MachineName + " • Wi-Fi " + ssid + Environment.NewLine +
                     "IPv4 " + (ipler.Length > 0 ? string.Join(", ", ipler) : "bilinmiyor")
             };

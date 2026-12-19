@@ -50,11 +50,11 @@ namespace DeneyapOnar
             var istek = WebRequest.CreateHttp(url);
             istek.ReadWriteTimeout = 30000;
             using (iptal.Register(istek.Abort))
-            try
-            {
-                Indir(istek, hedef);
-            }
-            catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
+                try
+                {
+                    Indir(istek, hedef);
+                }
+                catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
         }
 
         private void Indir(HttpWebRequest istek, Stream hedef)
@@ -98,9 +98,9 @@ namespace DeneyapOnar
                 try
                 {
                     foreach (var surec in surecler)
-                    try { Kapat(surec, "IDE dosyaları değiştirilecek."); }
-                    catch (InvalidOperationException) when (surec.HasExited) { }
-                    catch (ArgumentException) when (surec.HasExited) { }
+                        try { Kapat(surec, "IDE dosyaları değiştirilecek."); }
+                        catch (InvalidOperationException) when (surec.HasExited) { }
+                        catch (ArgumentException) when (surec.HasExited) { }
                 }
                 finally { foreach (var surec in surecler) surec.Dispose(); }
             }
@@ -124,11 +124,11 @@ namespace DeneyapOnar
                     try { surec = Process.GetProcessById(pid); }
                     catch (ArgumentException) { continue; }
                     using (surec)
-                    try
-                    {
-                        if (PortSahibi.Bul(port.Ad).Contains(pid)) Kapat(surec, port.Ad + " kullanımda.");
-                    }
-                    catch (InvalidOperationException) when (surec.HasExited) { }
+                        try
+                        {
+                            if (PortSahibi.Bul(port.Ad).Contains(pid)) Kapat(surec, port.Ad + " kullanımda.");
+                        }
+                        catch (InvalidOperationException) when (surec.HasExited) { }
                 }
             }
             if (hatalar.Count > 0) throw new IOException(string.Join(", ", hatalar));
@@ -184,22 +184,22 @@ namespace DeneyapOnar
         {
             var kaldirilan = new HashSet<Guid>();
             foreach (var hive in new[] { RegistryHive.Users, RegistryHive.LocalMachine })
-            foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-            using (var temel = RegistryKey.OpenBaseKey(hive, gorunum))
-            using (var liste = temel.OpenSubKey((hive == RegistryHive.Users ? profil.Sid + @"\" : "") +
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
-            {
-                if (liste == null) continue;
-                foreach (var id in liste.GetSubKeyNames())
-                using (var kayit = liste.OpenSubKey(id))
-                {
-                    var ad = kayit?.GetValue("DisplayName") as string;
-                    if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                    var kullanici = hive == RegistryHive.Users;
-                    if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1) && kaldirilan.Add(guid))
-                        komut.Calistir("msiexec", msi, "/x " + guid.ToString("B") + Sessiz, kullanici);
-                }
-            }
+                foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                    using (var temel = RegistryKey.OpenBaseKey(hive, gorunum))
+                    using (var liste = temel.OpenSubKey((hive == RegistryHive.Users ? profil.Sid + @"\" : "") +
+                        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    {
+                        if (liste == null) continue;
+                        foreach (var id in liste.GetSubKeyNames())
+                            using (var kayit = liste.OpenSubKey(id))
+                            {
+                                var ad = kayit?.GetValue("DisplayName") as string;
+                                if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                                var kullanici = hive == RegistryHive.Users;
+                                if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1) && kaldirilan.Add(guid))
+                                    komut.Calistir("msiexec", msi, "/x " + guid.ToString("B") + Sessiz, kullanici);
+                            }
+                    }
             foreach (var dizin in new[] { profil.IdeKurulum, genel }.Concat(sistem.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var exe = Path.Combine(dizin, "Uninstall Arduino IDE.exe");

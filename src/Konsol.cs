@@ -115,8 +115,12 @@ namespace DeneyapOnar
                         return !islem.YenidenBaslat && profil?.Sid == sid && manifest != null;
                     }, Yaz);
                 }
-                var sonuc = liste.Select(s => new Satir { id = Secenekler.Kimlik(s.Kontrol, s.Ad),
-                    durum = s.Sonuc.Durum.ToString(), mesaj = s.Sonuc.Mesaj }).ToArray();
+                var sonuc = liste.Select(s => new Satir
+                {
+                    id = Secenekler.Kimlik(s.Kontrol, s.Ad),
+                    durum = s.Sonuc.Durum.ToString(),
+                    mesaj = s.Sonuc.Mesaj
+                }).ToArray();
                 if (secim.Json) Yaz(Json(sonuc));
                 else foreach (var s in sonuc) Yaz($"{s.id} | {s.durum} | {s.mesaj}");
                 return hataVar ? 1 : Secenekler.Cikis(secim, liste.Select(s => s.Sonuc.Durum));

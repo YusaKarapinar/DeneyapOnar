@@ -82,47 +82,47 @@ namespace DeneyapOnar
                 int onceki = -1;
                 IntPtr surec = IntPtr.Zero;
                 using (var ben = Process.GetCurrentProcess())
-                try
-                {
-                    short dosyaTuru = 0;
-                    for (int i = 0; i < adet; i++)
+                    try
                     {
-                        var satir = IntPtr.Add(tablo, 2 * n + i * (3 * n + 16));
-                        if (Marshal.ReadIntPtr(satir, n).ToInt32() == ben.Id &&
-                            Marshal.ReadIntPtr(satir, 2 * n) == ornek.DangerousGetHandle())
+                        short dosyaTuru = 0;
+                        for (int i = 0; i < adet; i++)
                         {
-                            dosyaTuru = Marshal.ReadInt16(satir, 3 * n + 6);
-                            break;
+                            var satir = IntPtr.Add(tablo, 2 * n + i * (3 * n + 16));
+                            if (Marshal.ReadIntPtr(satir, n).ToInt32() == ben.Id &&
+                                Marshal.ReadIntPtr(satir, 2 * n) == ornek.DangerousGetHandle())
+                            {
+                                dosyaTuru = Marshal.ReadInt16(satir, 3 * n + 6);
+                                break;
+                            }
+                        }
+                        if (dosyaTuru == 0) throw new InvalidOperationException("Dosya türü bulunamadı.");
+                        for (int i = 0; i < adet; i++)
+                        {
+                            var satir = IntPtr.Add(tablo, 2 * n + i * (3 * n + 16));
+                            if (Marshal.ReadInt16(satir, 3 * n + 6) != dosyaTuru) continue;
+                            int pid = Marshal.ReadIntPtr(satir, n).ToInt32();
+                            if (pid <= 4 || pid == ben.Id || sonuc.Contains(pid)) continue;
+                            if (pid != onceki)
+                            {
+                                if (surec != IntPtr.Zero) CloseHandle(surec);
+                                surec = OpenProcess(0x40, false, pid);
+                                onceki = pid;
+                            }
+                            if (surec == IntPtr.Zero || !DuplicateHandle(surec, Marshal.ReadIntPtr(satir, 2 * n),
+                                ben.Handle, out var kopya, 0, false, 0)) continue;
+                            try
+                            {
+                                if (GetFileType(kopya) != 2 || NtQueryObject(kopya, 1, bilgi, 4096, out _) != 0) continue;
+                                int uzunluk = Marshal.ReadInt16(bilgi);
+                                var tampon = Marshal.ReadIntPtr(bilgi, n);
+                                if (tampon == IntPtr.Zero || uzunluk <= 0 || uzunluk > 4096) continue;
+                                var isim = Marshal.PtrToStringUni(tampon, uzunluk / 2);
+                                if (string.Equals(isim, hedef, StringComparison.OrdinalIgnoreCase)) sonuc.Add(pid);
+                            }
+                            finally { CloseHandle(kopya); }
                         }
                     }
-                    if (dosyaTuru == 0) throw new InvalidOperationException("Dosya türü bulunamadı.");
-                    for (int i = 0; i < adet; i++)
-                    {
-                        var satir = IntPtr.Add(tablo, 2 * n + i * (3 * n + 16));
-                        if (Marshal.ReadInt16(satir, 3 * n + 6) != dosyaTuru) continue;
-                        int pid = Marshal.ReadIntPtr(satir, n).ToInt32();
-                        if (pid <= 4 || pid == ben.Id || sonuc.Contains(pid)) continue;
-                        if (pid != onceki)
-                        {
-                            if (surec != IntPtr.Zero) CloseHandle(surec);
-                            surec = OpenProcess(0x40, false, pid);
-                            onceki = pid;
-                        }
-                        if (surec == IntPtr.Zero || !DuplicateHandle(surec, Marshal.ReadIntPtr(satir, 2 * n),
-                            ben.Handle, out var kopya, 0, false, 0)) continue;
-                        try
-                        {
-                            if (GetFileType(kopya) != 2 || NtQueryObject(kopya, 1, bilgi, 4096, out _) != 0) continue;
-                            int uzunluk = Marshal.ReadInt16(bilgi);
-                            var tampon = Marshal.ReadIntPtr(bilgi, n);
-                            if (tampon == IntPtr.Zero || uzunluk <= 0 || uzunluk > 4096) continue;
-                            var isim = Marshal.PtrToStringUni(tampon, uzunluk / 2);
-                            if (string.Equals(isim, hedef, StringComparison.OrdinalIgnoreCase)) sonuc.Add(pid);
-                        }
-                        finally { CloseHandle(kopya); }
-                    }
-                }
-                finally { if (surec != IntPtr.Zero) CloseHandle(surec); }
+                    finally { if (surec != IntPtr.Zero) CloseHandle(surec); }
                 return sonuc;
             }
             finally { Marshal.FreeHGlobal(tablo); Marshal.FreeHGlobal(bilgi); }

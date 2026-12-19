@@ -96,11 +96,16 @@ namespace DeneyapOnar
 
             var duzen = new FlowLayoutPanel
             {
-                FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(12)
+                FlowDirection = FlowDirection.TopDown,
+                AutoSize = true,
+                WrapContents = false,
+                Padding = new Padding(12)
             };
             var aciklama = new Label
             {
-                AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false,
+                AutoSize = true,
+                MaximumSize = new Size(480, 0),
+                UseMnemonic = false,
                 Text = "Eğitmen bu kodu kendi telefonuyla okutup GitHub'da gönderir. " +
                        "QR kod ve tarayıcı kısa bir log kesiti içerir. Tam log için linki kopyalayıp tarayıcıya yapıştırın. " +
                        "Kullanıcı adı ve profil yolu gizlenmiştir."
