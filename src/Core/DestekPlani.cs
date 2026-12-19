@@ -78,6 +78,19 @@ namespace DeneyapOnar
             return string.Join("\r\n", satirlar).TrimEnd() + "\r\n";
         }
 
+        // Windows bileşeni Installed olsa bile hizmet kaydı eksik olabilir.
+        internal static void SshdKur(Func<bool> hizmetVar, Func<string, bool> msiYenidenBaslatmaIstedi)
+        {
+            if (hizmetVar()) return;
+            foreach (string kip in new[] { "/i", "/fa", "/x", "/i" })
+            {
+                bool bekle = msiYenidenBaslatmaIstedi(kip);
+                if (kip != "/x" && hizmetVar()) return;
+                if (bekle) throw new InvalidOperationException(BekleyenKurulum);
+            }
+            throw new InvalidOperationException("MSI onarımından sonra sshd hizmeti bulunamadı. Bilgisayarı yeniden başlatıp tekrar deneyin.");
+        }
+
         public static void MsiKontrol(int kod)
         {
             if (kod == 1618) throw new InvalidOperationException("Windows başka bir kurulum yapıyor; bilgisayarı yeniden başlatıp tekrar deneyin");

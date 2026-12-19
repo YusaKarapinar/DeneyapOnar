@@ -7,6 +7,43 @@ using Xunit;
 public class DestekTests
 {
     [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "/i")]
+    [InlineData(2, "/i /fa")]
+    [InlineData(4, "/i /fa /x /i")]
+    public void HizmetGorulunceMsiAdimlariDurur(int hazir, string beklenen)
+    {
+        var komutlar = new System.Collections.Generic.List<string>();
+        Assert.False(DestekPlani.Bekliyor("Installed", hazir == 0 ? 0 : 1060));
+        DestekPlani.SshdKur(() => komutlar.Count == hazir, kip =>
+        {
+            komutlar.Add(kip);
+            return false;
+        });
+        Assert.Equal(beklenen, string.Join(" ", komutlar));
+    }
+
+    [Fact]
+    public void OnarimSonundaHizmetYoksaHataVerir()
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => false, kip => { adet++; return false; }));
+        Assert.Equal(4, adet);
+        Assert.Contains("sshd", hata.Message);
+    }
+
+    [Fact]
+    public void YenidenBaslatmaBeklerkenTekrarKurmaz()
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => false, kip => { adet++; return true; }));
+        Assert.Equal(1, adet);
+        Assert.Equal(DestekPlani.BekleyenKurulum, hata.Message);
+    }
+
+    [Theory]
     [InlineData("Installed", 1072, true)]
     [InlineData("InstallPending", 0, true)]
     [InlineData("UninstallPending", 1060, true)]

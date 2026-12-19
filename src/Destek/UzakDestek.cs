@@ -216,7 +216,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                 (int?)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\sshd", "DeleteFlag", 0) == 1)
                 throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
             if (!HizmetVar() && durum == "Installed")
-                throw new InvalidOperationException("Windows OpenSSH kurulu ancak sshd hizmeti bulunamadı.");
+                log("Windows OpenSSH kurulu ancak sshd hizmeti eksik. Gömülü MSI kullanılacak.");
         }
 
         private void Kur()
@@ -229,9 +229,13 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                 using (var kilit = File.OpenRead(dosya))
                 {
                     PaketDeposu.Dogrula(dosya, Manifest.Oku().Bul("Win32-OpenSSH").sha256);
-                    var arg = "/i \"" + dosya + "\" /qn /norestart";
-                    log("msiexec " + arg);
-                    Komut(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), arg, true);
+                    DestekPlani.SshdKur(HizmetVar, kip =>
+                    {
+                        var arg = kip + " \"" + dosya + "\" /qn /norestart";
+                        log("msiexec " + arg);
+                        Komut(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), arg, true);
+                        return YenidenBaslat;
+                    });
                 }
             }
             finally { File.Delete(dosya); }
