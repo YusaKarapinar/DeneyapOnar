@@ -253,4 +253,42 @@ public class OturumTests
         Assert.Equal(new[] { "CP210x" }, ortam.Onarim.Calisan);
         Assert.Contains("Onarım durduruldu.", sonuc.Bildirimler);
     }
+
+    [Theory]
+    [InlineData("--teshis", true, false)]
+    [InlineData("--teshis --json", true, false)]
+    [InlineData("--onar arduino:avr --zorla", true, true)]
+    [InlineData("--onar hepsi", true, true)]
+    [InlineData("--onar port", true, true)]
+    [InlineData("--uzak-destek ac", true, true)]
+    [InlineData("--uzak-destek kapat", true, false)]
+    [InlineData("--uzak-destek durum", true, false)]
+    [InlineData("--bildir", true, false)]
+    [InlineData("--bildir --json", false, false)]
+    [InlineData("--uzak-destek", false, false)]
+    [InlineData("--uzak-destek ac --zorla", false, false)]
+    [InlineData("--teshis --zorla", false, false)]
+    [InlineData("--onar foo", false, false)]
+    [InlineData("--onar", false, false)]
+    [InlineData("--onar hepsi --json", false, false)]
+    public void SeceneklerKomutVeYazanPolitikasi(string arg, bool gecerli, bool yazan)
+    {
+        var secim = Secenekler.Oku(arg.Split(' '));
+        Assert.Equal(gecerli, secim != null);
+        Assert.Equal(gecerli ? 0 : 2, Secenekler.Cikis(secim, new[] { Durum.Tamam }));
+        if (gecerli)
+        {
+            Assert.Equal(yazan, secim.Yazan);
+            Assert.Equal(arg.Contains("--zorla"), secim.Zorla);
+            Assert.Equal(arg.Contains("--json"), secim.Json);
+            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Tamam, Durum.Uyari }));
+            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Hata }));
+            if (secim.Islem == "--onar")
+            {
+                var hedef = secim.HedefSec();
+                Assert.Equal(secim.Hedef == "hepsi", hedef.Hepsi);
+                if (!hedef.Hepsi) Assert.Equal(secim.Hedef, hedef.TekKimlik);
+            }
+        }
+    }
 }

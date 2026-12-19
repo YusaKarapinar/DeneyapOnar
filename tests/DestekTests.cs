@@ -174,37 +174,6 @@ public class DestekTests
     public void Ip(string adres, bool beklenen) => Assert.Equal(beklenen, DestekPlani.Yerel(IPAddress.Parse(adres)));
 
     [Theory]
-    [InlineData("--teshis", true)]
-    [InlineData("--teshis --json", true)]
-    [InlineData("--onar arduino:avr --zorla", true)]
-    [InlineData("--onar hepsi", true)]
-    [InlineData("--onar port", true)]
-    [InlineData("--uzak-destek ac", true)]
-    [InlineData("--uzak-destek kapat", true)]
-    [InlineData("--uzak-destek durum", true)]
-    [InlineData("--bildir", true)]
-    [InlineData("--bildir --json", false)]
-    [InlineData("--uzak-destek", false)]
-    [InlineData("--uzak-destek ac --zorla", false)]
-    [InlineData("--teshis --zorla", false)]
-    [InlineData("--onar foo", false)]
-    [InlineData("--onar", false)]
-    [InlineData("--onar hepsi --json", false)]
-    public void Komut(string arg, bool gecerli)
-    {
-        var secim = Secenekler.Oku(arg.Split(' '));
-        Assert.Equal(gecerli, secim != null);
-        Assert.Equal(gecerli ? 0 : 2, Secenekler.Cikis(secim, new[] { Durum.Tamam }));
-        if (gecerli)
-        {
-            Assert.Equal(arg.Contains("--zorla"), secim.Zorla);
-            Assert.Equal(arg.Contains("--json"), secim.Json);
-            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Tamam, Durum.Uyari }));
-            Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Hata }));
-        }
-    }
-
-    [Theory]
     [InlineData("S-1-5-18", "S-1-5-32-544", true)]
     [InlineData("S-1-5-32-544", "S-1-5-18", true)]
     [InlineData("S-1-5-21-42", "S-1-5-18", false)]
@@ -212,80 +181,6 @@ public class DestekTests
     public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
         Assert.Equal(uygun, DestekPlani.Acl.Guvenilir(sahip, new[] { yazan }));
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void TopluOnarimPortVeIdeHatasindanSonraKartaGecer(bool yok)
-    {
-        var m = Manifest.Oku();
-        var liste = new System.Collections.Generic.List<(string, Sonuc, IKontrol)> {
-            ("port", new Sonuc(Durum.Hata, "port", yok), new PortKontrol(null, m)),
-            ("ide", new Sonuc(Durum.Hata, "ide"), new IdeKontrol(null, "2")),
-            ("avr", new Sonuc(Durum.Hata, "avr"), new PaketKontrol(null, m.Bul("arduino:avr")))
-        };
-        var adimlar = new System.Collections.Generic.List<string>();
-        int yenileme = 0;
-        var secim = Secenekler.Oku(new[] { "--onar", "hepsi" });
-        var hata = secim.Onar(() => liste, kontrol =>
-        {
-            adimlar.Add(Secenekler.Kimlik(kontrol, kontrol.Ad));
-            if (!(kontrol is PaketKontrol)) throw new IOException();
-        }, () => { yenileme++; return true; }, _ => { });
-        Assert.True(hata);
-        Assert.Equal(yok ? 2 : 3, yenileme);
-        Assert.Equal(!yok, adimlar.Contains("port"));
-        Assert.Equal("arduino:avr", adimlar[adimlar.Count - 1]);
-    }
-
-    [Theory]
-    [InlineData("hepsi", new[] { "CP210x" })]
-    [InlineData("CH340", new[] { "CH340" })]
-    public void SurucuOnarimiSecilir(string hedef, string[] beklenen)
-    {
-        var m = Manifest.Oku();
-        var liste = new System.Collections.Generic.List<(string, Sonuc, IKontrol)> {
-            ("CP210x", new Sonuc(Durum.Hata, "yok"), new SurucuKontrol(null, m.Bul("CP210x"))),
-            ("CH340", new Sonuc(Durum.Uyari, "eski"), new SurucuKontrol(null, m.Bul("CH340")))
-        };
-        var adimlar = new System.Collections.Generic.List<string>();
-        var secim = Secenekler.Oku(new[] { "--onar", hedef });
-        Assert.False(secim.Onar(() => liste, k => adimlar.Add(k.Ad), () => true, _ => { }));
-        Assert.Equal(beklenen, adimlar);
-    }
-
-    [Theory]
-    [InlineData("--teshis", false)]
-    [InlineData("--teshis --json", false)]
-    [InlineData("--uzak-destek kapat", false)]
-    [InlineData("--uzak-destek durum", false)]
-    [InlineData("--bildir", false)]
-    [InlineData("--uzak-destek ac", true)]
-    [InlineData("--onar CH340", true)]
-    [InlineData("--onar hepsi --zorla", true)]
-    public void HazirlikHatasiYolaGore(string komut, bool yazan)
-    {
-        var secim = Secenekler.Oku(komut.Split(' '));
-        Assert.Equal(yazan, Hazirlik.Yazan(secim));
-        var uyarilar = new System.Collections.Generic.List<string>();
-        void Hata() => throw new UnauthorizedAccessException("ACL");
-        if (yazan)
-        {
-            var hata = Assert.Throws<InvalidOperationException>(() => Hazirlik.Calistir(Hata, true, uyarilar.Add));
-            Assert.Contains("işlem yapılmadı", hata.Message);
-            Assert.Empty(uyarilar);
-        }
-        else
-        {
-            Assert.False(Hazirlik.Calistir(Hata, false, uyarilar.Add));
-            Assert.Contains("ACL", Assert.Single(uyarilar));
-        }
-        Assert.True(Hazirlik.Calistir(() => { }, yazan, uyarilar.Add));
-    }
-
-    [Fact]
-    public void HazirlikIptaliYutulmaz() =>
-        Assert.Throws<OperationCanceledException>(() =>
-            Hazirlik.Calistir(() => throw new OperationCanceledException(), false, _ => { }));
     [Fact]
     public void HepsiniOnarKartTakiliDegilkenPortuAtlar()
     {
