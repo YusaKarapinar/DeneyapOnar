@@ -66,6 +66,18 @@ namespace DeneyapOnar
             return null;
         }
 
+        private static Action KalpAtisi(KomutIstegi istek)
+        {
+            var saat = Stopwatch.StartNew();
+            long son = 0;
+            return () =>
+            {
+                if (saat.ElapsedMilliseconds - son < 1000) return;
+                son = saat.ElapsedMilliseconds;
+                istek.KalpAtisi?.Invoke(saat.Elapsed);
+            };
+        }
+
         private KomutSonucu Dogrudan(KomutIstegi istek, Encoding kodlama, CancellationToken token)
         {
             using (var surec = Process.Start(new ProcessStartInfo(istek.Exe, istek.Arguman)
@@ -81,9 +93,10 @@ namespace DeneyapOnar
             {
                 var cikti = surec.StandardOutput.ReadToEndAsync();
                 var hata = surec.StandardError.ReadToEndAsync();
+                var bildir = KalpAtisi(istek);
                 while (!surec.WaitForExit(200))
                 {
-                    if (!token.IsCancellationRequested) continue;
+                    if (!token.IsCancellationRequested) { bildir(); continue; }
                     try { surec.Kill(); } catch (InvalidOperationException) { }
                     surec.WaitForExit(5000);
                     token.ThrowIfCancellationRequested();
@@ -135,11 +148,12 @@ namespace DeneyapOnar
             try
             {
                 dynamic calisan = gorev.Run(null);
+                var bildir = KalpAtisi(istek);
                 while (!token.WaitHandle.WaitOne(200))
                 {
                     gorev = kok.GetTask(ad);
                     int kod = gorev.LastTaskResult;
-                    if (!OturumKomutu.GorevBitti((int)gorev.State, kod)) continue;
+                    if (!OturumKomutu.GorevBitti((int)gorev.State, kod)) { bildir(); continue; }
                     if (!cli) return new KomutSonucu(kod, "", "");
                     log($"Görev sonucu {kod}");
                     Yollar.Yazilabilir(profil, cikti + ".kod");

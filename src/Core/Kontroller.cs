@@ -65,7 +65,7 @@ namespace DeneyapOnar
     public sealed class SurucuKontrol : IKontrol
     {
         private readonly ISistem sistem;
-        public Paket Paket { get; }
+        private Paket Paket { get; }
         public string Kimlik => Paket.id;
         public string Ad => Paket.id;
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
@@ -182,7 +182,6 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private readonly Paket paket;
-        public Paket Paket => paket;
         public string Kimlik => paket.id;
         public string Ad => paket.id;
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
@@ -194,10 +193,10 @@ namespace DeneyapOnar
 
     public static class Kontroller
     {
-        public static readonly string[] HedefKimlikleri =
+        public static readonly IReadOnlyList<string> HedefKimlikleri = Array.AsReadOnly(new[]
         {
             "port", "arduino-ide", "deneyap:esp32", "arduino:avr", "CP210x", "CH340"
-        };
+        });
 
         public static bool GecerliOnarimHedefi(string hedef) =>
             hedef == "hepsi" || HedefKimlikleri.Contains(hedef, StringComparer.Ordinal);

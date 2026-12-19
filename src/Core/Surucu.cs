@@ -52,7 +52,7 @@ namespace DeneyapOnar
         /// </summary>
         public static bool Kur(Paket paket, string cab, string gecici, IKomut komut,
             Func<string, string> sistemAraci, Action<string> log,
-            Action<string> dogrula = null)
+            Action<string> dogrula = null, Action<TimeSpan> kalpAtisi = null)
         {
             var expand = sistemAraci("expand.exe");
             var pnputil = sistemAraci("pnputil.exe");
@@ -62,12 +62,16 @@ namespace DeneyapOnar
             {
                 dogrula?.Invoke(gecici);
                 log("CAB açılıyor " + cab);
-                komut.Calistir(ExpandIstegi(expand, cab, gecici));
+                var ac = ExpandIstegi(expand, cab, gecici);
+                ac.KalpAtisi = kalpAtisi;
+                komut.Calistir(ac);
                 var inf = InfYolu(gecici, paket);
                 if (!File.Exists(inf)) throw new FileNotFoundException("CAB içinde INF yok: " + paket.inf);
                 dogrula?.Invoke(inf);
                 log("INF " + inf);
-                var karar = komut.Calistir(PnpIstegi(pnputil, inf));
+                var kur = PnpIstegi(pnputil, inf);
+                kur.KalpAtisi = kalpAtisi;
+                var karar = komut.Calistir(kur);
                 return karar.YenidenBaslat;
             }
             finally

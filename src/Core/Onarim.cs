@@ -14,7 +14,7 @@ namespace DeneyapOnar
         string KorumaliKok { get; }
         string GenelIdeDizini { get; }
         string SistemAraci(string ad);
-        void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir);
+        void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir, long? boyut = null);
         void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log);
         // İlk sahip sorgusunun hatası diğer portları engellemez. Kapatma hataları yayılır.
         string PortSahipleriniKapat(string port, Func<string, bool> sor, Action<string> log);
@@ -33,12 +33,13 @@ namespace DeneyapOnar
         private readonly Func<string, bool> sor;
         private readonly Action<string> log;
         private readonly bool etkilesimli;
+        private readonly Action<TimeSpan> kalpAtisi;
         private readonly Action<IndirmeDurumu> indirme;
         public bool YenidenBaslat { get; private set; }
 
         public OnarimMotoru(Profil profil, Manifest manifest, ISistem sistem, IKomut komut,
             IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli,
-            Action<IndirmeDurumu> indirme = null)
+            Action<IndirmeDurumu> indirme = null, Action<TimeSpan> kalpAtisi = null)
         {
             this.profil = profil;
             this.manifest = manifest;
@@ -49,6 +50,7 @@ namespace DeneyapOnar
             this.log = log;
             this.etkilesimli = etkilesimli;
             this.indirme = indirme;
+            this.kalpAtisi = kalpAtisi;
         }
 
         public void Calistir(IKontrol kontrol, CancellationToken iptal, Action<string> adim)
@@ -68,8 +70,9 @@ namespace DeneyapOnar
             new PaketDeposu(ortam.PayloadDizini, Path.Combine(ortam.KorumaliKok, "cache"), (url, hedef) =>
             {
                 log(GunlukSatiri.Indiriliyor(url));
-                ortam.Indir(url, hedef, iptal, indirme);
-            });
+                var boyut = manifest.packages.FirstOrDefault(p => p.url == url.OriginalString)?.size;
+                ortam.Indir(url, hedef, iptal, indirme, boyut);
+            }, indirme, iptal);
 
         private void IdeKapat() => ortam.SurecleriKapat(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" },
             "IDE dosyaları değiştirilecek.", sor, log);
@@ -162,7 +165,7 @@ namespace DeneyapOnar
                 var guid = kayit.MsiKodu.Value;
                 if (kaldirilan.Add(guid))
                     YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKaldir, msi, "/x " + guid.ToString("B") + Sessiz)
-                    { KullaniciOturumu = kayit.KullaniciKapsami }).YenidenBaslat;
+                    { KalpAtisi = kalpAtisi, KullaniciOturumu = kayit.KullaniciKapsami }).YenidenBaslat;
             }
             foreach (var dizin in new[] { profil.IdeKurulum, ortam.GenelIdeDizini }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
@@ -171,7 +174,7 @@ namespace DeneyapOnar
                 Yollar.BaglantiEngelle(exe);
                 // Yalnız korunan varsayılan Program Files yolu yükseltilmiş çalışabilir.
                 YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.Nsis, exe, Nsis + " _?=" + dizin)
-                { KullaniciOturumu = !string.Equals(dizin, ortam.GenelIdeDizini, StringComparison.OrdinalIgnoreCase) }).YenidenBaslat;
+                { KalpAtisi = kalpAtisi, KullaniciOturumu = !string.Equals(dizin, ortam.GenelIdeDizini, StringComparison.OrdinalIgnoreCase) }).YenidenBaslat;
             }
         }
 
@@ -181,7 +184,8 @@ namespace DeneyapOnar
             {
                 PaketDeposu.Dogrula(dosya, manifest.Bul("arduino-ide").sha256);
                 YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKur,
-                    ortam.SistemAraci("msiexec.exe"), "/i \"" + dosya + "\"" + TumKullanicilar + Sessiz)).YenidenBaslat;
+                    ortam.SistemAraci("msiexec.exe"), "/i \"" + dosya + "\"" + TumKullanicilar + Sessiz)
+                { KalpAtisi = kalpAtisi }).YenidenBaslat;
             }
             if (!YenidenBaslat && !HedefIdeVar()) throw new IOException("IDE kurulumu doğrulanamadı.");
         }
@@ -275,7 +279,7 @@ namespace DeneyapOnar
             {
                 PaketDeposu.Dogrula(cab, paket.sha256);
                 var yenidenBaslat = Surucu.Kur(paket, cab, gecici, komut, ortam.SistemAraci,
-                    log, ortam.KorumaliYolDogrula);
+                    log, ortam.KorumaliYolDogrula, kalpAtisi);
                 if (yenidenBaslat) YenidenBaslat = true;
                 // 259 sessiz eksik kurulumu gizlemesin: INF sürücü deposunda görünmeli.
                 else if (!sistem.SurucuSurumleri(paket.id).Any())
@@ -294,6 +298,35 @@ namespace DeneyapOnar
                 var islem = new YedekIslemi(profil, log);
                 islem.Calistir(() => KartKur(paket, islem, iptal, dizinAc ?? File.OpenRead));
             });
+        }
+
+        private Action<TimeSpan> KartIlerlemesi(string staging, KartDizini kart, Paket paket)
+        {
+            if (indirme == null) return kalpAtisi;
+            try
+            {
+                var baslangic = KartIlerlemesiOlcumu.Dosyalar(staging);
+                var toplam = kart.BeklenenBoyut(baslangic);
+                if (!toplam.HasValue && paket.id == "deneyap:esp32")
+                {
+                    var yol = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "package_index.json"));
+                    if (File.Exists(yol))
+                        using (var akim = File.OpenRead(yol))
+                            toplam = kart.BeklenenBoyut(baslangic, KartDizini.Oku(akim));
+                }
+                var olcum = new KartIlerlemesiOlcumu(baslangic, toplam);
+                return sure =>
+                {
+                    var durum = olcum.Olc(staging, sure);
+                    if (durum.HasValue) indirme(durum.Value);
+                    else kalpAtisi?.Invoke(sure);
+                };
+            }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
+                hata is InvalidDataException || hata is System.Runtime.Serialization.SerializationException)
+            {
+                return kalpAtisi;
+            }
         }
 
         private void KartKur(Paket paket, YedekIslemi islem, CancellationToken iptal,
@@ -321,11 +354,12 @@ namespace DeneyapOnar
             {
                 var arg = "--config-file \"" + yaml + "\" core ";
                 if (!depo.Cevrimdisi)
-                    komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, arg + "update-index") { KullaniciOturumu = true });
+                    komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, arg + "update-index") { KalpAtisi = kalpAtisi, KullaniciOturumu = true });
                 iptal.ThrowIfCancellationRequested();
                 var dizin = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15,
                     Path.GetFileName(new Uri(paket.index).AbsolutePath)));
-                using (var akim = dizinAc(dizin)) KartDizini.Dogrula(akim, paket);
+                KartDizini kart;
+                using (var akim = dizinAc(dizin)) kart = KartDizini.Dogrula(akim, paket);
                 PaketDeposu.Dogrula(Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256);
                 var parca = paket.id.Split(':');
                 var hedef = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "packages", parca[0], "hardware", parca[1], paket.version));
@@ -340,7 +374,10 @@ namespace DeneyapOnar
                 }
                 komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
                     arg + "install --skip-pre-uninstall --skip-post-install " + paket.id + "@" + paket.version)
-                { KullaniciOturumu = true });
+                {
+                    KalpAtisi = depo.Cevrimdisi ? kalpAtisi : KartIlerlemesi(staging, kart, paket),
+                    KullaniciOturumu = true
+                });
                 if (!sistem.PaketSurumleri(paket).Contains(paket.version)) throw new IOException("Kart kurulumu doğrulanamadı.");
                 ortam.OgrenciYazmaIzniDogrula(hedef, profil.Sid);
                 ortam.OgrenciYazmaIzniDogrula(Path.Combine(hedef, "boards.txt"), profil.Sid);

@@ -381,9 +381,7 @@ public class OturumTests
         oturum.Tara();
         if (sid) ortam.Profil = new Profil("yeni", "S-2", "/yeni");
         else ortam.Sistem.OnarimSonrasi = _ => throw new OperationCanceledException("İptal edildi.");
-        var secim = Secenekler.Oku(new[] { "--onar", "CP210x" });
-        // Ayrıştırıcı --onar --json kabul etmez. Ortak JSON hata yolunu ayrıca sına.
-        secim.Json = json;
+        var secim = Secenekler.Oku(json ? ["--onar", "CP210x", "--json"] : ["--onar", "CP210x"]);
         var cikti = new List<string>();
         Assert.Equal(1, Konsol.TeshisSonucunuYaz(secim, oturum, cikti.Add));
         var mesaj = sid ? "Hedef profil değişti." : "İptal edildi.";
@@ -392,7 +390,8 @@ public class OturumTests
         if (json)
         {
             using var belge = System.Text.Json.JsonDocument.Parse(cikti.Last());
-            var hata = Assert.Single(belge.RootElement.EnumerateArray());
+            Assert.Equal("sonuc", belge.RootElement.GetProperty("tur").GetString());
+            var hata = Assert.Single(belge.RootElement.GetProperty("satirlar").EnumerateArray());
             Assert.Equal("hata", hata.GetProperty("id").GetString());
             Assert.Equal(mesaj, hata.GetProperty("mesaj").GetString());
         }
@@ -445,7 +444,11 @@ public class OturumTests
     [InlineData("--teshis --zorla", false, false)]
     [InlineData("--onar foo", false, false)]
     [InlineData("--onar", false, false)]
-    [InlineData("--onar hepsi --json", false, false)]
+    [InlineData("--onar hepsi --json", true, true)]
+    [InlineData("--onar hepsi --json --zorla", true, true)]
+    [InlineData("--onar hepsi --zorla --json", true, true)]
+    [InlineData("--onar hepsi --json --json", false, false)]
+    [InlineData("--onar hepsi --json yok", false, false)]
     public void SeceneklerKomutVeYazanPolitikasi(string arg, bool gecerli, bool yazan)
     {
         var secim = Secenekler.Oku(arg.Split(' '));

@@ -18,7 +18,7 @@ namespace DeneyapOnar
         public void KorumaliYolDogrula(string yol) => KorumaliDizin.Dogrula(yol);
         public void OgrenciYazmaIzniDogrula(string yol, string sid) => YazmaIzni.Dogrula(yol, sid);
 
-        public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir)
+        public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir, long? boyut = null)
         {
             var istek = WebRequest.CreateHttp(url);
             istek.ReadWriteTimeout = 30000;
@@ -27,7 +27,7 @@ namespace DeneyapOnar
                 {
                     using (var yanit = istek.GetResponse())
                     using (var kaynak = yanit.GetResponseStream())
-                        IndirmeDurumu.Kopyala(kaynak, hedef, yanit.ContentLength, iptal, bildir);
+                        IndirmeDurumu.Kopyala(kaynak, hedef, yanit.ContentLength > 0 ? yanit.ContentLength : boyut ?? 0, iptal, bildir);
                 }
                 catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
         }

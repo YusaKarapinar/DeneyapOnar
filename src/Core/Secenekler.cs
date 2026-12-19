@@ -23,8 +23,9 @@ namespace DeneyapOnar
                     s.Json = s.Hedef == "--json";
                     return args.Length == 1 || (args.Length == 2 && s.Json) ? s : null;
                 case "--onar":
-                    s.Zorla = args.Length == 3 && args[2] == "--zorla";
-                    return (args.Length == 2 || s.Zorla) &&
+                    s.Json = args.Skip(2).Contains("--json");
+                    s.Zorla = args.Skip(2).Contains("--zorla");
+                    return args.Length == 2 + (s.Json ? 1 : 0) + (s.Zorla ? 1 : 0) &&
                         Kontroller.GecerliOnarimHedefi(s.Hedef) ? s : null;
                 case "--bildir":
                     return args.Length == 1 ? s : null;
