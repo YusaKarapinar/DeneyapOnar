@@ -60,6 +60,7 @@ namespace DeneyapOnar
                     DestekPlani.MsiKontrol(kod);
                     if (kod == 3010) { YenidenBaslat = true; log("Windows yeniden başlatılmalı."); }
                 }
+                else if (exe == ps && kod == 1072) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
                 else if (kod != 0) throw new InvalidOperationException($"Çıkış {kod} • {hata.Result.Trim()}");
                 return sonuc.Result.Trim();
             }
@@ -71,7 +72,8 @@ namespace DeneyapOnar
         private string Ps(string kod)
         {
             log(kod);
-            var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " + kod;
+            var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
             return Komut(ps, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
                 Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)));
         }
@@ -91,15 +93,14 @@ namespace DeneyapOnar
         {
             var tanim = new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0);
             if (tanim.DiscretionaryAcl == null) return false;
-            const FileSystemRights yazma = FileSystemRights.Write | FileSystemRights.Delete |
-                FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions |
-                FileSystemRights.TakeOwnership;
             var yazabilenler = acl.GetAccessRules(true, true, typeof(SecurityIdentifier))
                 .Cast<FileSystemAccessRule>().Where(k => k.AccessControlType == AccessControlType.Allow &&
-                    (k.FileSystemRights & yazma) != 0)
+                    DestekPlani.Acl.Degistirebilir((int)k.FileSystemRights))
                 .Select(k => k.IdentityReference.Value);
             return DestekPlani.Acl.Guvenilir(acl.GetOwner(typeof(SecurityIdentifier)).Value, yazabilenler);
         }
+
+        private void Durdur() => Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");
 
         private void SshDizini()
         {
@@ -107,41 +108,58 @@ namespace DeneyapOnar
             if (Directory.Exists(ssh))
             {
                 bool guvenilir;
-                try { guvenilir = Guvenilir(Directory.GetAccessControl(ssh)); }
+                try
+                {
+                    var sahip = Directory.GetAccessControl(ssh, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+                    guvenilir = DestekPlani.Acl.TamYetkili.Contains(sahip.Value);
+                }
                 catch (UnauthorizedAccessException) { guvenilir = false; }
                 if (!guvenilir)
                 {
                     // Eski sahibin yerleştirmiş olabileceği komutları ve anahtarları çalıştırma.
+                    Durdur();
+                    Yollar.BaglantiEngelle(ssh);
                     var arg = "/A /F \"" + ssh + "\"";
                     log("takeown " + arg);
                     Komut(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg);
                     var yedek = ssh + "." + Guid.NewGuid().ToString("N") + ".bak";
+                    GuvenliDizin(ssh);
+                    Yollar.BaglantiEngelle(ssh);
                     Directory.Move(ssh, yedek);
                     log("Güvenilmeyen SSH dizini ayrıldı: " + yedek);
                 }
             }
+            // Miras değişmeden önce yazılabilir dosyaları belirle.
+            var supheli = Directory.Exists(ssh) ? SshDosyalari().Where(Guvenilmez).ToArray() : Array.Empty<string>();
             GuvenliDizin(ssh);
             if (!Guvenilir(Directory.GetAccessControl(ssh)))
                 throw new UnauthorizedAccessException("SSH dizininin sahipliği veya izinleri doğrulanamadı.");
-            foreach (var ad in new[] { "sshd_config", "administrators_authorized_keys" })
+            foreach (var yol in supheli.Union(SshDosyalari().Where(Guvenilmez), StringComparer.OrdinalIgnoreCase).ToArray())
             {
-                var yol = Path.Combine(ssh, ad);
+                Durdur();
                 Yollar.BaglantiEngelle(yol);
-                if (!File.Exists(yol)) continue;
-                if (!Guvenilir(File.GetAccessControl(yol)))
-                {
-                    var yedek = yol + "." + Guid.NewGuid().ToString("N") + ".bak";
-                    File.Move(yol, yedek);
-                    log("Güvenilmeyen SSH dosyası ayrıldı: " + yedek);
-                }
+                var yedek = yol + "." + Guid.NewGuid().ToString("N") + ".bak";
+                File.Move(yol, yedek);
+                log("Güvenilmeyen SSH dosyası ayrıldı: " + yedek);
             }
+        }
+
+        private static System.Collections.Generic.IEnumerable<string> SshDosyalari() =>
+            new[] { Path.Combine(ssh, "sshd_config"), Path.Combine(ssh, "administrators_authorized_keys") }
+                .Concat(Directory.GetFiles(ssh, "ssh_host_*_key"))
+                .Concat(Directory.GetFiles(ssh, "ssh_host_*_key.pub"));
+
+        private static bool Guvenilmez(string yol)
+        {
+            Yollar.BaglantiEngelle(yol);
+            return File.Exists(yol) && !Guvenilir(File.GetAccessControl(yol));
         }
 
         private static void GuvenliDizin(string yol)
         {
             Yollar.BaglantiEngelle(yol);
             var dizin = Directory.CreateDirectory(yol);
-            var acl = dizin.GetAccessControl();
+            var acl = dizin.GetAccessControl(AccessControlSections.Owner);
             var sahip = acl.GetOwner(typeof(SecurityIdentifier)).Value;
             string ben;
             using (var hesap = WindowsIdentity.GetCurrent()) ben = hesap.User.Value;
@@ -200,9 +218,30 @@ namespace DeneyapOnar
             }
         }
 
+        private bool HizmetVar()
+        {
+            var kod = int.Parse(Ps(@"& ""$env:SystemRoot\System32\sc.exe"" qc sshd | Out-Null
+$LASTEXITCODE"), CultureInfo.InvariantCulture);
+            if (DestekPlani.Bekliyor(null, kod)) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
+            if (kod == 1060) return false;
+            if (kod != 0) throw new System.ComponentModel.Win32Exception(kod);
+            return true;
+        }
+
+        private void OnKontrol()
+        {
+            var durum = Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State");
+            log("OpenSSH.Server • " + durum);
+            if (DestekPlani.Bekliyor(durum, 0) ||
+                (int?)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\sshd", "DeleteFlag", 0) == 1)
+                throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
+            if (!HizmetVar() && durum == "Installed")
+                throw new InvalidOperationException("Windows OpenSSH kurulu ancak sshd hizmeti bulunamadı.");
+        }
+
         private void Kur()
         {
-            if (Ps("if (Get-Service sshd -ErrorAction SilentlyContinue) { 'var' }") == "var") return;
+            if (HizmetVar()) return;
             var dosya = Path.Combine(kok, Guid.NewGuid().ToString("N") + ".msi");
             Yaz(dosya, Kaynak("OpenSSH.msi"));
             try
@@ -229,10 +268,11 @@ namespace DeneyapOnar
             var metin = DestekPlani.Ayarla(File.ReadAllText(ayar), grup);
             foreach (var yol in new[] { ayar, anahtar })
                 if (File.Exists(yol)) Yaz(yol + "." + Guid.NewGuid().ToString("N") + ".bak", File.ReadAllBytes(yol));
-            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday => Ps(@"$exe = (Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName.Trim('""')
-if ($exe -notmatch '\\sshd\.exe$') { throw 'sshd.exe yolu bulunamadi' }
-& $exe -t -f '" + aday.Replace("'", "''") + @"'
-if ($LASTEXITCODE -ne 0) { throw 'sshd_config gecersiz' }"));
+            var exe = Ps("(Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName").Trim('"');
+            log("sshd hizmet yolu • " + exe);
+            if (!Path.IsPathRooted(exe) || !string.Equals(Path.GetFileName(exe), "sshd.exe", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("sshd.exe hizmet yolu doğrulanamadı.");
+            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday => Komut(exe, "-t -f \"" + aday + "\""));
             Yaz(anahtar, Encoding.ASCII.GetBytes(DestekPlani.Anahtar + "\r\n"));
         }
 
@@ -263,6 +303,7 @@ Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTas
 
         public void Ac()
         {
+            Adim("OpenSSH kurulum durumunu denetle", OnKontrol);
             Adim("Kapatma betiğini hazırla", BetikHazirla);
             const string engel = "DeneyapOnar-SSH-Hazirlik";
             try
@@ -274,7 +315,13 @@ Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTas
                 Adim("SSH dizinini güvenli hale getir", SshDizini);
                 Adim("OpenSSH kurulumunu kontrol et", Kur);
                 Adim("Hizmet öncesi SSH izinlerini doğrula", SshDizini);
-                Adim("İlk yapılandırmayı oluştur", () => Ps("Start-Service sshd"));
+                Adim("İlk yapılandırmayı oluştur", () =>
+                {
+                    var ayar = Path.Combine(ssh, "sshd_config");
+                    if (!File.Exists(ayar)) Durdur();
+                    Ps("if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }");
+                    if (!File.Exists(ayar)) throw new FileNotFoundException("sshd başlatıldı ancak sshd_config oluşmadı.", ayar);
+                });
                 Adim("Anahtar, ACL ve sshd_config denetimi", Yapilandir);
                 Adim("TCP 22 erişimini yerel ağla sınırla", () => Ps(@"
 Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object {

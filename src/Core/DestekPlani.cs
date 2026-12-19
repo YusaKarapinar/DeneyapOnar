@@ -13,8 +13,16 @@ namespace DeneyapOnar
         public const string Anahtar = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ deneyap-egitmen";
         public const string Yoneticiler = "S-1-5-32-544";
         public const string Sistem = "S-1-5-18";
+        public const string BekleyenKurulum = "Windows bekleyen bir OpenSSH kurulumunu tamamlamak için yeniden başlatılmalı.";
+
+        public static bool Bekliyor(string durum, int hizmetKodu) =>
+            hizmetKodu == 1072 || string.Equals(durum, "InstallPending", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(durum, "UninstallPending", StringComparison.OrdinalIgnoreCase);
+
         public sealed class DosyaIzni
         {
+            // Win32 FILE_WRITE_*, DELETE_CHILD, DELETE, WRITE_DAC, WRITE_OWNER, GENERIC_WRITE/ALL
+            public bool Degistirebilir(int maske) => (maske & 0x500D0156) != 0;
             public bool Miras => false;
             public bool Guvenilir(string sahip, IEnumerable<string> yazabilenler) =>
                 TamYetkili.Contains(sahip) && yazabilenler.All(s => TamYetkili.Contains(s));

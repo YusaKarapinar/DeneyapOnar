@@ -7,6 +7,31 @@ using Xunit;
 public class DestekTests
 {
     [Theory]
+    [InlineData("Installed", 1072, true)]
+    [InlineData("InstallPending", 0, true)]
+    [InlineData("UninstallPending", 1060, true)]
+    [InlineData("Installed", 0, false)]
+    [InlineData("NotPresent", 1060, false)]
+    public void BekleyenOpenSsh(string durum, int kod, bool bekliyor) =>
+        Assert.Equal(bekliyor, DestekPlani.Bekliyor(durum, kod));
+
+    [Theory]
+    [InlineData("S-1-5-11", 0x200A9, true)]
+    [InlineData("S-1-5-11", 0x116, false)]
+    [InlineData("S-1-5-32-545", 0x10000, false)]
+    [InlineData("S-1-1-0", 0x40, false)]
+    [InlineData("S-1-3-0", 0x80000, false)]
+    [InlineData("S-1-3-0", 0x40000, false)]
+    public void PilotDizinIzinleri(string kim, int izin, bool uygun)
+    {
+        var acl = DestekPlani.Acl;
+        var yazanlar = new System.Collections.Generic.List<string>();
+        foreach (var sid in new[] { DestekPlani.Yoneticiler, DestekPlani.Sistem, kim })
+            if (acl.Degistirebilir(sid == kim ? izin : 0x1F01FF)) yazanlar.Add(sid);
+        Assert.Equal(uygun, acl.Guvenilir(DestekPlani.Yoneticiler, yazanlar));
+    }
+
+    [Theory]
     [InlineData("Match Group administrators\r\n AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys")]
     [InlineData("#PasswordAuthentication yes\nPasswordAuthentication yes\nMatch all\n passwordauthentication=yes\n")]
     [InlineData("  MATCH Group administrators\n PubkeyAuthentication no\n")]
