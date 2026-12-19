@@ -57,19 +57,21 @@ namespace DeneyapOnar
                     var id = (string)aygit["PNPDeviceID"];
                     if (manifest.Eslesmeler(id).Length == 0) continue;
                     var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
-                    using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
-                    using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                    var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
+                    try
                     {
-                        var ad = anahtar?.GetValue("PortName") as string;
-                        var port = new Port {
-                            Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null,
-                            Kapsayici = dugum?.GetValue("ContainerID") as string,
-                            Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint?
-                        };
+                        using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
+                        using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                        {
+                            var ad = anahtar?.GetValue("PortName") as string;
+                            port.Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null;
+                            port.Kapsayici = dugum?.GetValue("ContainerID") as string;
+                        }
                         if (port.Ad != null && port.Kod == 0)
                             port.Sahip = string.Join(", ", PortSahibi.Bul(port.Ad).Select(SurecAdi).Where(s => s.Length > 0));
-                        yield return port;
                     }
+                    catch (Exception hata) { port.SorguHatasi = hata.Message; }
+                    yield return port;
                 }
             }
         }

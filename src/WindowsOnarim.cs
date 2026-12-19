@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -36,7 +38,7 @@ namespace DeneyapOnar
             this.log = log;
             this.iptal = iptal;
             sistem = new WindowsSistem(manifest, profil);
-            komut = new Komut(profil, log);
+            komut = new Komut(profil, log, iptal);
             depo = new PaketDeposu(payload, Path.Combine(kok, "cache"), Indir);
         }
 
@@ -44,6 +46,17 @@ namespace DeneyapOnar
         {
             log("İndiriliyor " + url);
             var istek = WebRequest.CreateHttp(url);
+            istek.ReadWriteTimeout = 30000;
+            using (iptal.Register(istek.Abort))
+            try
+            {
+                Indir(istek, hedef);
+            }
+            catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
+        }
+
+        private void Indir(HttpWebRequest istek, Stream hedef)
+        {
             using (var yanit = istek.GetResponse())
             using (var kaynak = yanit.GetResponseStream())
             {
@@ -77,56 +90,72 @@ namespace DeneyapOnar
 
         public void IdeKapat()
         {
-            foreach (var ad in new[] { "Arduino IDE", "arduino-ide" })
-            foreach (var surec in Process.GetProcessesByName(ad).OrderByDescending(p => p.MainWindowHandle != IntPtr.Zero))
-            using (surec) Kapat(surec, "IDE dosyaları değiştirilecek.");
+            foreach (var ad in new[] { "Arduino IDE", "arduino-ide", "arduino-cli" })
+            {
+                var surecler = Process.GetProcessesByName(ad);
+                try
+                {
+                    foreach (var surec in surecler)
+                    try { Kapat(surec, "IDE dosyaları değiştirilecek."); }
+                    catch (InvalidOperationException) when (surec.HasExited) { }
+                    catch (ArgumentException) when (surec.HasExited) { }
+                }
+                finally { foreach (var surec in surecler) surec.Dispose(); }
+            }
         }
 
         public void PortlariBosalt()
         {
             var portlar = sistem.Portlar().Where(p => p.Kod == 0 && p.Ad != null).ToArray();
             if (portlar.Length == 0) throw new IOException("COM portu bulunamadı. Kabloyu ve sürücüyü kontrol edin.");
+            var hatalar = new List<string>();
             foreach (var port in portlar)
             {
-                var sahipler = PortSahibi.Bul(port.Ad);
-                if (sahipler.Count == 0) log(port.Ad + " için açık tutamaç bulunamadı.");
+                if (port.SorguHatasi != null) { hatalar.Add(port.SorguHatasi); continue; }
+                if (string.IsNullOrEmpty(port.Sahip)) continue;
+                HashSet<int> sahipler;
+                try { sahipler = PortSahibi.Bul(port.Ad); }
+                catch (Exception hata) { hatalar.Add(hata.Message); continue; }
                 foreach (var pid in sahipler)
-                using (var surec = Process.GetProcessById(pid))
                 {
-                    if (PortSahibi.Bul(port.Ad).Contains(pid)) Kapat(surec, port.Ad + " kullanımda.");
+                    Process surec;
+                    try { surec = Process.GetProcessById(pid); }
+                    catch (ArgumentException) { continue; }
+                    using (surec)
+                    try
+                    {
+                        if (PortSahibi.Bul(port.Ad).Contains(pid)) Kapat(surec, port.Ad + " kullanımda.");
+                    }
+                    catch (InvalidOperationException) when (surec.HasExited) { }
                 }
             }
+            if (hatalar.Count > 0) throw new IOException(string.Join(", ", hatalar));
         }
 
         private string YedekKoku()
         {
-            string yol = Yollar.Yedek(kok, DateTime.Now);
+            string yol = Yollar.Yedek(kok, DateTime.Now) + "-" + Guid.NewGuid().ToString("N");
             Yollar.BaglantiEngelle(yol);
             Directory.CreateDirectory(yol);
             return yol;
         }
 
-        private void Tasi(string kaynak, string hedef)
-        {
-            Yollar.Yazilabilir(profil, kaynak);
-            Yollar.BaglantiEngelle(hedef);
-            log("Yedek " + kaynak + " → " + hedef);
-            if (Directory.Exists(kaynak)) Directory.Move(kaynak, hedef);
-            else File.Move(kaynak, hedef);
-        }
-
         public void AyarlariYedekle()
         {
-            var yedek = YedekKoku();
-            foreach (var yol in new[] { profil.IdeAyar, Path.Combine(profil.Kok, ".arduinoIDE"),
-                Path.Combine(profil.Arduino15, "staging"), Path.Combine(profil.Yerel, "arduino") })
-                if (Directory.Exists(yol)) Tasi(yol, Path.Combine(yedek, Path.GetFileName(yol)));
-            var ayar = Path.Combine(profil.Kok, ".arduinoIDE");
-            Dizin(ayar);
-            var yaml = Yollar.Yazilabilir(profil, Path.Combine(ayar, "arduino-cli.yaml"));
-            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
-                dosya.WriteLine("board_manager:\n  additional_urls:\n    - " + manifest.Bul("deneyap:esp32").index);
-            YazmaIzni.Dogrula(yaml, profil.Sid);
+            var islem = new YedekIslemi(profil, log);
+            islem.Calistir(() =>
+            {
+                var yedek = YedekKoku();
+                foreach (var yol in new[] { profil.IdeAyar, Path.Combine(profil.Kok, ".arduinoIDE"),
+                    Path.Combine(profil.Arduino15, "staging"), Path.Combine(profil.Yerel, "arduino") })
+                    if (Directory.Exists(yol)) islem.Al(yol, Path.Combine(yedek, Path.GetFileName(yol)));
+                var ayar = Path.Combine(profil.Kok, ".arduinoIDE");
+                Dizin(ayar);
+                var yaml = Yollar.Yazilabilir(profil, Path.Combine(ayar, "arduino-cli.yaml"));
+                using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
+                    dosya.WriteLine("board_manager:\n  additional_urls:\n    - " + manifest.Bul("deneyap:esp32").index);
+                YazmaIzni.Dogrula(yaml, profil.Sid);
+            });
         }
 
         private bool HedefIdeVar() => new IdeKontrol(sistem, manifest.Bul("arduino-ide").version)
@@ -150,6 +179,7 @@ namespace DeneyapOnar
 
         public void Kaldir()
         {
+            var kaldirilan = new HashSet<Guid>();
             foreach (var hive in new[] { RegistryHive.Users, RegistryHive.LocalMachine })
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             using (var temel = RegistryKey.OpenBaseKey(hive, gorunum))
@@ -161,9 +191,9 @@ namespace DeneyapOnar
                 using (var kayit = liste.OpenSubKey(id))
                 {
                     var ad = kayit?.GetValue("DisplayName") as string;
-                    if (ad == null || !System.Text.RegularExpressions.Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$")) continue;
+                    if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
                     var kullanici = hive == RegistryHive.Users;
-                    if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1))
+                    if (Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1) && kaldirilan.Add(guid))
                         komut.Calistir("msiexec", msi, "/x " + guid.ToString("B") + Sessiz, kullanici);
                 }
             }
@@ -173,7 +203,7 @@ namespace DeneyapOnar
                 if (!File.Exists(exe)) continue;
                 Yollar.BaglantiEngelle(exe);
                 // Yalnız korunan varsayılan Program Files yolu yükseltilmiş çalışabilir.
-                komut.Calistir("NSIS", exe, Nsis, !string.Equals(dizin, genel, StringComparison.OrdinalIgnoreCase));
+                komut.Calistir("NSIS", exe, Nsis + " _?=" + dizin, !string.Equals(dizin, genel, StringComparison.OrdinalIgnoreCase));
             }
         }
 
@@ -192,6 +222,7 @@ namespace DeneyapOnar
             foreach (var dizin in new[] { genel, profil.IdeKurulum }.Concat(sistem.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var cli = Path.Combine(dizin, @"resources\app\lib\backend\resources\arduino-cli.exe");
+                Yollar.BaglantiEngelle(cli);
                 if (File.Exists(cli)) return cli;
             }
             var zip = depo.Al(manifest.Bul("arduino-cli"));
@@ -228,36 +259,56 @@ namespace DeneyapOnar
             YazmaIzni.Dogrula(yol, profil.Sid);
         }
 
-        private void Kopyala(string kaynak, string hedef, string sha)
+        private void Kopyala(string kaynak, string hedef, string sha, YedekIslemi islem)
         {
+            Yollar.BaglantiEngelle(kaynak);
             Yollar.Yazilabilir(profil, hedef);
             PaketDeposu.Dogrula(kaynak, sha);
             if (File.Exists(hedef))
             {
                 try { PaketDeposu.Dogrula(hedef, sha); return; }
-                catch (InvalidDataException) { Tasi(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
+                catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
             }
             File.Copy(kaynak, hedef);
             PaketDeposu.Dogrula(hedef, sha);
         }
 
-        private void CevrimdisiHazirla(string staging)
+        private void CevrimdisiHazirla(string staging, YedekIslemi islem)
         {
             var ek = Path.Combine(payload, "Arduino15");
-            foreach (var dizin in new[] { ek, Path.Combine(ek, "staging", "packages") })
-            foreach (var dosya in Directory.EnumerateFiles(dizin))
+            var araclar = Path.Combine(ek, "staging", "packages");
+            Yollar.BaglantiEngelle(araclar);
+            if (!Directory.Exists(ek) || !Directory.Exists(araclar))
+                throw new DirectoryNotFoundException("Çevrimdışı araç dizini eksik: " + araclar);
+            var sistemler = new List<KartDizini.Platform>();
+            foreach (var paket in manifest.packages.Where(p => p.index != null))
             {
-                if (dosya.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase)) continue;
-                var ad = Path.GetFileName(dosya);
-                if (dizin == ek && !System.Text.RegularExpressions.Regex.IsMatch(ad,
-                    @"^(package(_deneyapkart)?|library)_index\.json(\.sig)?$")) continue;
+                var ad = Path.GetFileName(new Uri(paket.index).AbsolutePath);
+                var kaynak = Path.Combine(ek, ad);
+                var hedef = Path.Combine(profil.Arduino15, ad);
+                Kopyala(kaynak, hedef, paket.indexSha256, islem);
+                using (var akim = File.OpenRead(hedef)) sistemler.AddRange(KartDizini.Araclar(akim));
+            }
+            foreach (var dosya in Directory.EnumerateFiles(araclar))
+            {
                 iptal.ThrowIfCancellationRequested();
-                var sha = File.ReadAllText(dosya + ".sha256").Trim();
-                Kopyala(dosya, Path.Combine(dizin == ek ? profil.Arduino15 : staging, ad), sha);
+                var ad = Path.GetFileName(dosya);
+                if (ad.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase)) continue;
+                var ozetler = sistemler.Where(a => a.archiveFileName == ad &&
+                    a.checksum != null && a.checksum.StartsWith("SHA-256:", StringComparison.OrdinalIgnoreCase))
+                    .Select(a => a.checksum.Substring(8)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (ozetler.Length != 1) throw new InvalidDataException("Araç özeti belirsiz veya eksik: " + ad);
+                Kopyala(dosya, Path.Combine(staging, ad), ozetler[0], islem);
             }
         }
 
         public void KartKur(Paket paket)
+        {
+            var islem = new YedekIslemi(profil, log);
+            islem.Calistir(() => KartKur(paket, islem));
+        }
+
+        private void KartKur(Paket paket, YedekIslemi islem)
         {
             Yollar.BaglantiEngelle(profil.Arduino15);
             var cli = Cli();
@@ -269,13 +320,10 @@ namespace DeneyapOnar
             var index = manifest.Bul("deneyap:esp32").index;
             if (depo.Cevrimdisi)
             {
-                CevrimdisiHazirla(staging);
-                foreach (var isim in new[] { "package_index.json", Path.GetFileName(new Uri(index).AbsolutePath) })
-                    if (!File.Exists(Path.Combine(payload, "Arduino15", isim)))
-                        throw new FileNotFoundException("Çevrimdışı dizin eksik: " + isim);
+                CevrimdisiHazirla(staging, islem);
                 index = new Uri(Path.Combine(profil.Arduino15, Path.GetFileName(new Uri(index).AbsolutePath))).AbsoluteUri;
             }
-            Kopyala(arsiv, Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256);
+            Kopyala(arsiv, Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256, islem);
             var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
             using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
                 dosya.Write(Yollar.Yaml(profil, index, depo.Cevrimdisi));
@@ -297,7 +345,7 @@ namespace DeneyapOnar
                     var yedek = YedekKoku();
                     foreach (var surum in Directory.GetDirectories(donanim))
                         if (surum == hedef || File.Exists(Path.Combine(surum, "platform.txt")))
-                            Tasi(surum, Path.Combine(yedek, parca[0] + "-" + Path.GetFileName(surum)));
+                            islem.Al(surum, Path.Combine(yedek, parca[0] + "-" + Path.GetFileName(surum)));
                 }
                 komut.Calistir("arduino-cli", cli, arg + "install --skip-pre-uninstall --skip-post-install " + paket.id + "@" + paket.version, true);
                 if (!sistem.PaketSurumleri(paket).Contains(paket.version)) throw new IOException("Kart kurulumu doğrulanamadı.");

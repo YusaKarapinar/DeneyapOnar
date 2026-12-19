@@ -102,7 +102,13 @@ namespace DeneyapOnar
         {
             var satir = $"{DateTime.Now:s} {mesaj}";
             log.AppendLine(satir);
-            if (logYolu != null) File.AppendAllText(logYolu, satir + Environment.NewLine, Encoding.UTF8);
+            if (logYolu == null) return;
+            try { File.AppendAllText(logYolu, satir + Environment.NewLine, Encoding.UTF8); }
+            catch (Exception hata)
+            {
+                log.AppendLine("Log yazılamadı: " + hata.Message);
+                logYolu = null;
+            }
         }
 
         private async Task Calistir(IKontrol[] secim)
@@ -167,6 +173,7 @@ namespace DeneyapOnar
                         foreach (var mesaj in bildirim) Kaydet(mesaj);
                     }
                 });
+                if (IsDisposed) return;
                 while (liste.Controls.Count > 4) liste.Controls[liste.Controls.Count - 1].Dispose();
                 liste.RowCount = 1;
                 while (liste.RowStyles.Count > 1) liste.RowStyles.RemoveAt(liste.RowStyles.Count - 1);
@@ -179,7 +186,7 @@ namespace DeneyapOnar
                 }
                 GenislikleriAyarla();
                 hepsi.Enabled = satirlar.Any(x => Onarilabilir(x.Kontrol) && x.Sonuc.Durum == Durum.Hata);
-                bilgi.Text = "Teşhis tamamlandı. Log kaydedildi.";
+                bilgi.Text = logYolu == null ? "Log yazılamadı. Logu kopyalayın." : "Teşhis tamamlandı. Log kaydedildi.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);
             }
             catch (Exception hata) { bilgi.Text = "İşlem tamamlanamadı."; MessageBox.Show(this, hata.Message, Text); }

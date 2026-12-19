@@ -15,7 +15,7 @@ namespace DeneyapOnar
 
     public sealed class Port
     {
-        public string Ad, Kimlik, Kapsayici, Sahip;
+        public string Ad, Kimlik, Kapsayici, Sahip, SorguHatasi;
         public uint? Kod;
     }
 
@@ -65,6 +65,12 @@ namespace DeneyapOnar
                 var kartlar = manifest.Eslesmeler(port.Kimlik);
                 if (kartlar.Length == 0) continue;
                 var adaylar = string.Join(" / ", kartlar.Select(k => k.name));
+                if (port.SorguHatasi != null)
+                {
+                    hata = true;
+                    liste.Add((port.Ad ?? adaylar) + " • Sorgulanamadı: " + port.SorguHatasi);
+                    continue;
+                }
                 if (port.Kod == 0 && !string.IsNullOrEmpty(port.Ad))
                 {
                     if (!string.IsNullOrEmpty(port.Sahip)) hata = true;

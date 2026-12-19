@@ -60,7 +60,7 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Fact]
-    public void YedekTarihi() => Assert.Equal(Path.Combine(kok, "yedek", "20261219-080409"),
+    public void YedekTarihi() => Assert.Equal(Path.Combine(kok, "yedek", "20261219-080409-000"),
         Yollar.Yedek(kok, new DateTime(2026, 12, 19, 8, 4, 9)));
 
     [Theory]
@@ -168,5 +168,49 @@ public sealed class OnarimTests : IDisposable
             Onarim.Calistir(new SurucuKontrol(null, "CH340"), s, default, _ => { }));
         Assert.Empty(s.Adimlar);
         Assert.Throws<InvalidOperationException>(() => Onarim.Cikis("msiexec", 1603));
+    }
+
+    [Theory]
+    [InlineData(3, 267011, false)]
+    [InlineData(2, 0, false)]
+    [InlineData(4, 0, false)]
+    [InlineData(3, 0, true)]
+    [InlineData(3, 1, true)]
+    public void GorevSonucu(int durum, int kod, bool bitti) =>
+        Assert.Equal(bitti, Onarim.GorevBitti(durum, kod));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void YedekGeriAlinir(bool kurulum)
+    {
+        var eski = Path.Combine(Profil.Arduino15, "packages", "arduino", "hardware", "avr", "1.8.8");
+        Directory.CreateDirectory(eski);
+        var dosya = Path.Combine(eski, "boards.txt");
+        File.WriteAllText(dosya, "eski");
+        var islem = new YedekIslemi(Profil, _ => { });
+        Assert.ThrowsAny<IOException>(() => islem.Calistir(() =>
+        {
+            islem.Al(eski, Path.Combine(kok, "yedek"));
+            if (!kurulum) islem.Al(Path.Combine(Profil.Arduino15, "yok"), Path.Combine(kok, "ikinci"));
+            Directory.CreateDirectory(eski);
+            File.WriteAllText(dosya, "yarım");
+            throw new IOException("CLI başarısız");
+        }));
+        Assert.Equal("eski", File.ReadAllText(dosya));
+    }
+
+    [Fact]
+    public void YanOzetDiziniGuvenilirYapmaz()
+    {
+        var yol = Path.Combine(kok, "package_index.json");
+        File.WriteAllBytes(yol, veri);
+        File.WriteAllText(yol + ".sha256", Dosya.sha256);
+        foreach (var id in new[] { "arduino:avr", "deneyap:esp32" })
+        {
+            var paket = Manifest.Oku().Bul(id);
+            Assert.Equal(64, paket.indexSha256.Length);
+            Assert.Throws<InvalidDataException>(() => PaketDeposu.Dogrula(yol, paket.indexSha256));
+        }
     }
 }

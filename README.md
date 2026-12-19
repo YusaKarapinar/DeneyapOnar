@@ -17,15 +17,15 @@ dotnet test
 
 Önce çalışmalarınızı kaydedin. Hedef hesabı onay ekranından kontrol edin. “Hepsini onar” yalnız kırmızı ve desteklenen satırları çalıştırır. Farklı sürümleri ve sağlıklı görünen IDE’yi satır düğmesinden onarabilirsiniz. İptal etkin kurucunun bitmesini bekler.
 
-IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\DeneyapOnar\yedek\yyyyMMdd-HHmmss altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız Deneyap URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
+IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\DeneyapOnar\yedek\yyyyMMdd-HHmmss-fff-GUID altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız Deneyap URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
 
 ## Çevrimdışı içerik
 
 Exe yanındaki payload klasörü çevrimdışı kipi seçer. Güvenilir bir hazırlama bilgisayarından alınan dosyaları kullanın.
 
 - Manifest URL’lerindeki özgün dosya adlarıyla MSI, CLI ZIP ve iki platform arşivi payload köküne konur. Bunların SHA256 değerleri gömülü manifestten kontrol edilir.
-- payload\Arduino15 altında package_index.json, package_deneyapkart_index.json, library_index.json ve varsa imzaları bulunur. İki kartın core download çıktısındaki araç bağımlılıkları payload\Arduino15\staging\packages altına konur.
-- Arduino15 altındaki her dosyanın yanında yalnız 64 haneli SHA256 içeren aynı adlı .sha256 eki gerekir. Bu ekler aktarım bozukluğunu saptar. Kaynağın güvenilirliğini kanıtlamaz. CLI kart dizinindeki platform özeti ayrıca manifestle karşılaştırılır. Eksik indirmelerin ağa çıkmasını engellemek için çevrimdışı CLI yapılandırmasında yerel kapalı proxy kullanılır.
+- payload\Arduino15 altında package_index.json, package_deneyapkart_index.json bulunur. İki kartın core download çıktısındaki araç bağımlılıkları payload\Arduino15\staging\packages altına konur.
+- İki paket dizininin SHA256 değerleri manifestteki indexSha256 ile eşleşmelidir. Araç arşivleri doğrulanmış dizin kayıtlarıyla karşılaştırılır. Yan .sha256 dosyaları kullanılmaz. Çevrimdışı CLI yapılandırması yerel kapalı proxy kullanır.
 
 ## Windows 11 doğrulama planı
 

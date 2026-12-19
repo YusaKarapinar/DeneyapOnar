@@ -35,6 +35,7 @@ namespace DeneyapOnar
             var url = new Uri(p.url);
             var ad = Path.GetFileName(url.AbsolutePath);
             var kaynak = Path.Combine(payload, ad);
+            Yollar.BaglantiEngelle(kaynak);
             var dizin = Path.Combine(cache, p.sha256);
             var hedef = Path.Combine(dizin, ad);
             Yollar.BaglantiEngelle(dizin);
@@ -69,7 +70,7 @@ namespace DeneyapOnar
     {
         public static string Eskiz(Profil p) => Path.Combine(p.Kok, "Documents", "Arduino");
         public static string Yedek(string kok, DateTime zaman) =>
-            Path.Combine(kok, "yedek", zaman.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+            Path.Combine(kok, "yedek", zaman.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture));
 
         public static void BaglantiEngelle(string yol)
         {
@@ -150,6 +151,9 @@ namespace DeneyapOnar
             }
             else throw new NotSupportedException("Sürücü paketi henüz pinlenmedi (#2)");
         }
+
+        public static bool GorevBitti(int durum, int kod) => durum != 2 && durum != 4 &&
+            kod != 0x41303 && kod != 0x41301 && kod != 0x41325;
 
         public static bool Cikis(string arac, int kod)
         {

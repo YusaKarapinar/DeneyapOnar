@@ -12,12 +12,24 @@ namespace DeneyapOnar
         {
             public string name;
             public Platform[] platforms;
+            public Arac[] tools;
+        }
+        public sealed class Arac
+        {
+            public Platform[] systems;
         }
         public sealed class Platform
         {
             public string architecture, version, checksum, archiveFileName;
         }
         public Uretici[] packages;
+
+        public static Platform[] Araclar(Stream veri)
+        {
+            var dizin = (KartDizini)new DataContractJsonSerializer(typeof(KartDizini)).ReadObject(veri);
+            return dizin.packages.SelectMany(u => u.tools ?? Array.Empty<Arac>())
+                .SelectMany(a => a.systems ?? Array.Empty<Platform>()).ToArray();
+        }
 
         public static void Dogrula(Stream veri, Paket paket)
         {

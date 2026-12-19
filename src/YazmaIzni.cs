@@ -17,6 +17,7 @@ namespace DeneyapOnar
         }
 
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+        // Atölyedeki yerel Windows hesapları içindir. Etki alanı grup üyelikleri ayrıca doğrulanmalıdır.
         private static extern uint GetEffectiveRightsFromAcl(byte[] acl, ref Vekil vekil, out uint haklar);
 
         public static void Dogrula(string yol, string sid)

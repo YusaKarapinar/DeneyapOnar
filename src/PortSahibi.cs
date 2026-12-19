@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace DeneyapOnar
 {
@@ -10,7 +11,7 @@ namespace DeneyapOnar
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern uint QueryDosDevice(string ad, StringBuilder sonuc, int boyut);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string ad, uint erisim,
             uint paylasim, IntPtr guvenlik, uint ac, uint bayraklar, IntPtr sablon);
         [DllImport("ntdll.dll")]
@@ -30,10 +31,26 @@ namespace DeneyapOnar
         // SystemExtendedHandleInformation. Yalnız karakter aygıtlarının adlarını karşılaştır.
         public static HashSet<int> Bul(string port)
         {
+            var sorgu = Task.Run(() => Yokla(port));
+            if (Task.WaitAny(new Task[] { sorgu }, 2500) < 0)
+                throw new TimeoutException(port + " sorgusu zaman aşımına uğradı.");
+            return sorgu.GetAwaiter().GetResult();
+        }
+
+        private static HashSet<int> Yokla(string port)
+        {
+            using (var seri = CreateFile(@"\\.\" + port, 0xC0000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero))
+            {
+                if (!seri.IsInvalid) return new HashSet<int>();
+                int hata = Marshal.GetLastWin32Error();
+                if (hata != 5) throw new System.ComponentModel.Win32Exception(hata);
+            }
             using (var ornek = CreateFile("NUL", 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
             {
                 if (ornek.IsInvalid) throw new InvalidOperationException("Dosya türü belirlenemedi.");
-                return Tara(port, ornek);
+                var sonuc = Tara(port, ornek);
+                if (sonuc.Count == 0) throw new InvalidOperationException(port + " erişimi reddedildi, sahibi belirlenemedi.");
+                return sonuc;
             }
         }
 
@@ -96,7 +113,10 @@ namespace DeneyapOnar
                         try
                         {
                             if (GetFileType(kopya) != 2 || NtQueryObject(kopya, 1, bilgi, 4096, out _) != 0) continue;
-                            var isim = Marshal.PtrToStringUni(Marshal.ReadIntPtr(bilgi, n), Marshal.ReadInt16(bilgi) / 2);
+                            int uzunluk = Marshal.ReadInt16(bilgi);
+                            var tampon = Marshal.ReadIntPtr(bilgi, n);
+                            if (tampon == IntPtr.Zero || uzunluk <= 0 || uzunluk > 4096) continue;
+                            var isim = Marshal.PtrToStringUni(tampon, uzunluk / 2);
                             if (string.Equals(isim, hedef, StringComparison.OrdinalIgnoreCase)) sonuc.Add(pid);
                         }
                         finally { CloseHandle(kopya); }
