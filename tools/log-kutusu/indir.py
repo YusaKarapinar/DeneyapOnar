@@ -21,7 +21,8 @@ def indir(adres, anahtar, kok):
     if (
         url.scheme != "https"
         or not url.hostname
-        or url.username
+        or url.username is not None
+        or url.password is not None
         or url.path.strip("/")
         or url.query
         or url.fragment

@@ -18,8 +18,8 @@ export function gecerli(p) {
     p.surum.length >= 1 &&
     p.surum.length <= 32 &&
     metin(p.log) &&
-    (!("windows" in p) || metin(p.windows)) &&
-    (!("commit" in p) || metin(p.commit)) &&
+    (p.windows == null || metin(p.windows)) &&
+    (p.commit == null || metin(p.commit)) &&
     (!("teshis" in p) ||
       (Array.isArray(p.teshis) &&
         p.teshis.every(

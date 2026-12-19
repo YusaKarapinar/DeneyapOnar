@@ -71,6 +71,12 @@ it.each(["{", "null", '{"log":0}', JSON.stringify({ ...paket, teshis: [{}] })])(
     expect((await post(body)).status).toBe(400);
   },
 );
+it("isteğe bağlı alanlar null olabilir", async () => {
+  const yanit = await post(
+    JSON.stringify({ ...paket, commit: null, windows: null }),
+  );
+  expect(yanit.status).toBe(201);
+});
 it("boyut", async () =>
   expect((await post("x".repeat(1048577))).status).toBe(413));
 it("kod doğrulaması", async () => {
