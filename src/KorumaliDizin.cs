@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
@@ -119,13 +118,18 @@ namespace DeneyapOnar
         {
             // /R yok: özyineleme bağlantıları izleyip dizin dışındaki dosyaların sahipliğini alabilir.
             var arg = "/A /F \"" + yol + "\"";
-            log.Add("takeown " + arg);
-            using (var islem = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg)
-            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }))
+            try
             {
-                if (!islem.WaitForExit(60000)) { try { islem.Kill(); } catch (InvalidOperationException) { } }
-                if (!islem.HasExited || islem.ExitCode != 0)
-                    throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol);
+                var sonuc = new Komut(log.Add).HamCalistir(new KomutIstegi(KomutAraci.Takeown, Komut.SistemAraci("takeown.exe"), arg)
+                {
+                    LogMetni = "takeown " + arg,
+                    SureSiniri = TimeSpan.FromSeconds(60)
+                });
+                if (sonuc.Kod != 0) throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol);
+            }
+            catch (TimeoutException hata)
+            {
+                throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol, hata);
             }
         }
 

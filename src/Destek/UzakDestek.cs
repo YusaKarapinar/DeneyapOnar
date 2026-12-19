@@ -17,9 +17,15 @@ namespace DeneyapOnar
         private static readonly string ssh = Path.Combine(veri, "ssh");
         private static readonly string betik = Path.Combine(kok, "kapat.ps1");
         private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
         private readonly Action<string> log;
+        private readonly IKomut komut;
         public bool YenidenBaslat { get; private set; }
-        public UzakDestek(Action<string> log) { this.log = log; }
+        public UzakDestek(Action<string> log)
+        {
+            this.log = log;
+            komut = new Komut(log);
+        }
 
         private void Adim(string ad, Action yap)
         {
@@ -34,55 +40,17 @@ namespace DeneyapOnar
             log($"{ad} • çıkış 0 • {saat.ElapsedMilliseconds} ms");
         }
 
-        private string Komut(string exe, string arg, Encoding kodlama = null) =>
-            Calistir(exe, arg, false, kodlama).Cikti;
-
-        private (string Cikti, int Kod) Calistir(string exe, string arg, bool kurucu, Encoding kodlama = null)
-        {
-            var saat = Stopwatch.StartNew();
-            if (exe == ps && arg.Contains("-File")) log(exe + " " + arg);
-            using (var islem = Process.Start(new ProcessStartInfo(exe, arg)
-            {
-                WorkingDirectory = Environment.SystemDirectory,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = kodlama ?? Encoding.UTF8,
-                StandardErrorEncoding = kodlama ?? Encoding.UTF8
-            }))
-            {
-                var hata = islem.StandardError.ReadToEndAsync();
-                var sonuc = islem.StandardOutput.ReadToEndAsync();
-                if (!islem.WaitForExit(600000))
-                {
-                    try { islem.Kill(); } catch (InvalidOperationException) { }
-                    throw new TimeoutException(Path.GetFileName(exe) + " 10 dakika içinde tamamlanmadı.");
-                }
-                if (!System.Threading.Tasks.Task.WaitAll(new System.Threading.Tasks.Task[] { hata, sonuc }, 5000))
-                    throw new TimeoutException("Komutun çıktı akışı kapanmadı.");
-                var kod = islem.ExitCode;
-                log($"{Path.GetFileName(exe)} • çıkış {kod} • {saat.ElapsedMilliseconds} ms");
-                if (kurucu)
-                {
-                    if (kod == 3010) { YenidenBaslat = true; log("Windows yeniden başlatılmalı."); }
-                }
-                else if (exe == ps && kod == 1072) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
-                else if (kod != 0) throw new InvalidOperationException($"Çıkış {kod} • {hata.Result.Trim()}");
-                return (sonuc.Result.Trim(), kod);
-            }
-        }
-
-        public string Wifi() => Komut(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "wlan show interfaces",
-            kodlama: Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage));
-
         private string Ps(string kod)
         {
-            log(kod);
             var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
                 "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
-            return Komut(ps, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)));
+            return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
+            {
+                LogMetni = kod,
+                SureSiniri = SureSiniri,
+                CiktiyiLogla = false
+            }).Cikti;
         }
 
         private static FileSecurity Izin()
@@ -118,8 +86,12 @@ namespace DeneyapOnar
                     Durdur();
                     Yollar.BaglantiEngelle(ssh);
                     var arg = "/A /F \"" + ssh + "\"";
-                    log("takeown " + arg);
-                    Komut(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg);
+                    komut.Calistir(new KomutIstegi(KomutAraci.Takeown, Komut.SistemAraci("takeown.exe"), arg)
+                    {
+                        LogMetni = "takeown " + arg,
+                        SureSiniri = SureSiniri,
+                        CiktiyiLogla = false
+                    });
                     var yedek = ssh + "." + Guid.NewGuid().ToString("N") + ".bak";
                     GuvenliDizin(ssh);
                     Yollar.BaglantiEngelle(ssh);
@@ -231,12 +203,21 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                 using (var kilit = File.OpenRead(dosya))
                 {
                     PaketDeposu.Dogrula(dosya, Manifest.Oku().Bul("Win32-OpenSSH").sha256);
-                    DestekPlani.SshdKur(HizmetVar, kip =>
+                    var msi = Komut.SistemAraci("msiexec.exe");
+                    if (DestekPlani.SshdKur(HizmetVar, kip =>
                     {
                         var arg = kip + " \"" + dosya + "\" /qn /norestart";
-                        log("msiexec " + arg);
-                        return Calistir(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), arg, true).Kod;
-                    });
+                        return komut.HamCalistir(new KomutIstegi(KomutAraci.MsiKur, msi, arg)
+                        {
+                            LogMetni = "msiexec " + arg,
+                            SureSiniri = SureSiniri,
+                            CiktiyiLogla = false
+                        }).Kod;
+                    }))
+                    {
+                        YenidenBaslat = true;
+                        log("Windows yeniden başlatılmalı.");
+                    }
                 }
             }
             finally { File.Delete(dosya); }
@@ -257,7 +238,12 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
             log("sshd hizmet yolu • " + exe);
             if (!Path.IsPathRooted(exe) || !string.Equals(Path.GetFileName(exe), "sshd.exe", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("sshd.exe hizmet yolu doğrulanamadı.");
-            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday => Komut(exe, "-t -f \"" + aday + "\""));
+            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday =>
+                komut.Calistir(new KomutIstegi(KomutAraci.Varsayilan, exe, "-t -f \"" + aday + "\"")
+                {
+                    SureSiniri = SureSiniri,
+                    CiktiyiLogla = false
+                }));
             Yaz(anahtar, Encoding.ASCII.GetBytes(DestekPlani.Anahtar + "\r\n"));
         }
 
@@ -282,8 +268,12 @@ Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTas
         public void Kapat()
         {
             Adim("Kapatma betiğini hazırla", BetikHazirla);
-            Adim("SSH desteğini kapat", () => Komut(ps,
-                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\""));
+            Adim("SSH desteğini kapat", () => komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"")
+            {
+                SureSiniri = SureSiniri,
+                CiktiyiLogla = false
+            }));
         }
 
         public void Ac()
