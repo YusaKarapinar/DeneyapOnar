@@ -12,7 +12,7 @@ namespace DeneyapOnar
     {
         internal static int KullanimYaz(Action<string> yaz)
         {
-            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] | --uzak-destek ac|kapat|durum | --bildir");
+            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] [--json] | --uzak-destek ac|kapat|durum | --bildir");
             return 2;
         }
 
@@ -22,11 +22,25 @@ namespace DeneyapOnar
             [DataMember] public string id, durum, mesaj;
         }
 
-        private static string Json(Satir[] satirlar)
+        [DataContract]
+        private sealed class Ilerleme
+        {
+            [DataMember] public string tur = "ilerleme";
+            [DataMember] public int adim, toplam;
+            [DataMember] public string hedef, faz;
+            [DataMember] public long? inenBayt, toplamBayt, kalanSn;
+            [DataMember] public int? yuzde;
+            [DataMember] public double? hizBaytSn, gecenSn;
+        }
+
+        private static string SonucJson(Secenekler secim, Satir[] satirlar) =>
+            secim.Islem == "--onar" ? "{\"tur\":\"sonuc\",\"satirlar\":" + Json(satirlar) + "}" : Json(satirlar);
+
+        private static string Json<T>(T satirlar)
         {
             using (var akim = new MemoryStream())
             {
-                new DataContractJsonSerializer(typeof(Satir[])).WriteObject(akim, satirlar);
+                new DataContractJsonSerializer(typeof(T)).WriteObject(akim, satirlar);
                 return Encoding.UTF8.GetString(akim.ToArray());
             }
         }
@@ -43,12 +57,52 @@ namespace DeneyapOnar
                     bool Onay(string soru)
                     {
                         if (!secim.Zorla) throw new InvalidOperationException("Süreç kapatma için onay gerekiyor. " + soru);
-                        Yaz("--zorla • " + soru);
+                        if (secim.Json) oturum.Kaydet("--zorla • " + soru);
+                        else Yaz("--zorla • " + soru);
                         return true;
                     }
+                    var esik = new KonsolEsigi();
+                    OnarimAdimi etkin = default;
+                    TimeSpan sonKalpAtisi = default;
+                    void Bildir(string faz, IndirmeDurumu? durum = null, TimeSpan? sure = null)
+                    {
+                        cikti(Json(new Ilerleme
+                        {
+                            adim = etkin.Sira,
+                            toplam = etkin.Toplam,
+                            hedef = etkin.Ad,
+                            faz = faz,
+                            inenBayt = durum?.Alinan,
+                            toplamBayt = durum?.Toplam,
+                            yuzde = durum?.Yuzde,
+                            hizBaytSn = durum?.Hiz,
+                            kalanSn = durum?.KalanSn,
+                            gecenSn = (durum?.Gecen ?? sure)?.TotalSeconds
+                        }));
+                    }
                     var onarim = oturum.Onar(secim.HedefSec(), Onay, etkilesimli: false,
-                        CancellationToken.None, baslayanKontrol: adim => cikti(adim.KonsolSatiri),
-                        mesaj: cikti, iptaliYay: true, indirme: durum => cikti(durum.Metin));
+                        CancellationToken.None, baslayanKontrol: adim =>
+                        {
+                            etkin = adim;
+                            if (secim.Json) Bildir("hazirlaniyor");
+                            else cikti(adim.KonsolSatiri);
+                        },
+                        mesaj: secim.Json ? null : cikti, iptaliYay: true, indirme: durum =>
+                        {
+                            if (secim.Json) Bildir("indiriliyor", durum);
+                            else if (esik.Yaz(durum)) cikti(durum.Metin);
+                        },
+                        kalpAtisi: sure =>
+                        {
+                            if (secim.Json) Bildir("kuruluyor", sure: sure);
+                            else
+                            {
+                                if (sure < sonKalpAtisi) sonKalpAtisi = TimeSpan.Zero;
+                                if ((sure - sonKalpAtisi).TotalSeconds < 5) return;
+                                sonKalpAtisi = sure;
+                                cikti(etkin.KonsolSatiri + " · " + IlerlemeHesabi.GecenMetni(sure));
+                            }
+                        });
                     teshis = onarim.SonTeshis;
                     hataVar = onarim.HataVar || onarim.YenidenBaslat || onarim.Durduruldu;
                 }
@@ -58,7 +112,7 @@ namespace DeneyapOnar
                     durum = s.Sonuc.Durum.ToString(),
                     mesaj = s.Sonuc.Mesaj
                 }).ToArray();
-                if (secim.Json) Yaz(Json(sonuc));
+                if (secim.Json) Yaz(SonucJson(secim, sonuc));
                 else foreach (var s in sonuc) Yaz($"{s.id} | {s.durum} | {s.mesaj}");
                 return hataVar ? 1 : Secenekler.Cikis(secim, teshis.Satirlar.Select(s => s.Sonuc.Durum));
             }
@@ -70,7 +124,7 @@ namespace DeneyapOnar
 
         private static int HataYaz(Secenekler secim, Exception hata, Action<string> yaz)
         {
-            var mesaj = secim?.Json == true ? Json(new[] { new Satir { id = "hata", durum = "Hata", mesaj = hata.Message } }) : "Hata: " + hata.Message;
+            var mesaj = secim?.Json == true ? SonucJson(secim, new[] { new Satir { id = "hata", durum = "Hata", mesaj = hata.Message } }) : "Hata: " + hata.Message;
             yaz(mesaj);
             return secim == null ? 2 : 1;
         }

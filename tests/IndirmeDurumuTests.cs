@@ -13,7 +13,7 @@ public class IndirmeDurumuTests
         var durum = new IndirmeDurumu(2400000000, 4800000000, TimeSpan.FromSeconds(500), false);
         Assert.Equal(50, durum.Yuzde);
         Assert.Equal(4800000d, durum.Hiz);
-        Assert.Equal("İndirme • 2400 MB / 4800 MB · %50 · 4,8 MB/sn", durum.Metin);
+        Assert.Equal("İndirme • 2400 MB / 4800 MB · %50 · 4,8 MB/sn · ~9 dk kaldı", durum.Metin);
     }
 
     [Theory]

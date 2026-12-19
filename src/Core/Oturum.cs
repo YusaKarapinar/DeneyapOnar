@@ -253,7 +253,7 @@ namespace DeneyapOnar
             Action<string> mesaj = null,
             Action<TeshisSonucu> teshisGuncellendi = null,
             bool iptaliYay = false,
-            Action<IndirmeDurumu> indirme = null)
+            Action<IndirmeDurumu> indirme = null, Action<TimeSpan> kalpAtisi = null)
         {
             if (hedef == null) throw new ArgumentNullException(nameof(hedef));
             if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi);
@@ -263,6 +263,7 @@ namespace DeneyapOnar
 
             Kaydet($"DeneyapOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
 
+            void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
             TeshisSatiri Siradaki()
@@ -273,7 +274,8 @@ namespace DeneyapOnar
                 {
                     if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
                     if (satir.TopluUygun) return satir;
-                    if (satir.Sonuc.TopluAtlamaNedeni is string neden && atlamaBildirilenler.Add(satir.Kimlik))
+                    if (satir.Sonuc?.Durum == Durum.Hata && satir.Sonuc.TopluAtlamaNedeni is string neden &&
+                        atlamaBildirilenler.Add(satir.Kimlik))
                         Log(GunlukSatiri.Bilgi(neden));
                 }
                 return null;
@@ -283,7 +285,6 @@ namespace DeneyapOnar
             if (aday == null)
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
-            void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             void IndirmeBildir(IndirmeDurumu durum)
             {
                 if (durum.Son) Kaydet(durum.Metin, ozetle: false);
@@ -293,7 +294,7 @@ namespace DeneyapOnar
             var manifest = SonTeshis.Manifest;
             var araclar = ortam.OnarimOlustur(profil, Log, iptal);
             var motor = new OnarimMotoru(profil, manifest, ortam.SistemOlustur(manifest, profil),
-                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir);
+                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir, kalpAtisi);
             bool hataVar = false;
             bool yenidenBaslat = false;
             bool durduruldu = false;

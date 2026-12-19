@@ -91,10 +91,15 @@ Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki
 .\DeneyapOnar.exe --teshis | Out-Host
 .\DeneyapOnar.exe --teshis --json | ConvertFrom-Json
 .\DeneyapOnar.exe --onar arduino:avr | Out-Host
+.\DeneyapOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
 .\DeneyapOnar.exe --uzak-destek durum | Out-Host
 ~~~
 
-`--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+`--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. `--zorla` ve `--json` seçenekleri onarım hedefinden sonra, herhangi bir sırada birer kez kullanılabilir. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+
+Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve indirme sonunda yazılır. Kalan süre yalnız boyutu bilinen aktarım içindir. İlk 2 saniyede, 256 KB aktarılmadan veya son 5 saniyedeki hız 1 KB/sn altındayken tahmin gösterilmez. Kurulumda geçen süre gösterilir.
+
+`--onar <hedef> --json` her satırda bir JSON nesnesi (NDJSON) yazar. `tur` değeri `ilerleme` olan satırlarda `adim`, `toplam`, `hedef`, `faz` (hazirlaniyor, indiriliyor, kuruluyor), `inenBayt`, `toplamBayt`, `yuzde`, `hizBaytSn`, `gecenSn` ve `kalanSn` bulunur. Ölçülemeyen değerler `null` olur. Son satırın `tur` değeri `sonuc` olur ve `satirlar` son teşhis dizisini içerir. İptalde veya işlem başlatılamadığında bu dizide `hata` kaydı yer alır. `--teshis --json` tek dizi döndürmeye devam eder.
 
 Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı id, durum ve mesaj alanlarını içerir. Loglar ProgramData\DeneyapOnar\logs altındadır.
 

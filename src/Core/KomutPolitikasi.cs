@@ -24,6 +24,7 @@ namespace DeneyapOnar
         public string Arguman { get; }
         public string Ad { get; set; }
         public string LogMetni { get; set; }
+        public Action<TimeSpan> KalpAtisi { get; set; }
         public bool KullaniciOturumu { get; set; }
         public TimeSpan SureSiniri { get; set; } = TimeSpan.FromMinutes(30);
         public bool CiktiyiLogla { get; set; } = true;

@@ -215,12 +215,14 @@ namespace DeneyapOnar
                             }),
                             adim: AdimiGoster,
                             indirme: IndirmeyiGoster,
+                            kalpAtisi: sure => AdimiGoster(IlerlemeHesabi.GecenMetni(sure)),
                             teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
                         lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
                         if (sonuc.Durduruldu) dur.Cancel();
                     }
                 });
                 if (IsDisposed) return;
+                Text = pencereBasligi;
                 hepsi.Enabled = oturum.SonTeshis?.TopluOnarilabilir == true;
                 bilgi.Text = dur.IsCancellationRequested ? GunlukSatiri.Durduruldu :
                     hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
@@ -229,6 +231,7 @@ namespace DeneyapOnar
             }
             catch (Exception hata)
             {
+                Text = pencereBasligi;
                 bilgi.Text = "İşlem tamamlanamadı.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
                 MessageBox.Show(this, hata.Message, Text);

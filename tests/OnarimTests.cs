@@ -26,8 +26,10 @@ public sealed class OnarimTests : IDisposable
     {
         Directory.CreateDirectory(Payload);
         File.WriteAllBytes(Path.Combine(Payload, "ide.msi"), veri);
-        var depo = new PaketDeposu(Payload, Cache, (_, _) => throw new Exception());
+        var olaylar = new List<IndirmeDurumu>();
+        var depo = new PaketDeposu(Payload, Cache, (_, _) => throw new Exception(), olaylar.Add);
         Assert.Equal(veri, File.ReadAllBytes(depo.Al(Dosya)));
+        Assert.Equal(100, Assert.Single(olaylar, o => o.Son).Yuzde);
         File.WriteAllText(Path.Combine(Payload, "ide.msi"), "bozuk");
         Assert.Throws<InvalidDataException>(() => depo.Al(Dosya));
     }

@@ -71,7 +71,7 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public IEnumerable<string> PaketSurumleri(Paket paket) =>
         KuruluPaketler.Contains(paket.id) ? [paket.version] : [];
 
-    public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir)
+    public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir, long? beklenenBoyut = null)
     {
         hedef.Write(Dosyalar[url]);
         Indirmede?.Invoke(iptal);

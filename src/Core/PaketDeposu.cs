@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
 
 namespace DeneyapOnar
 {
@@ -8,13 +9,18 @@ namespace DeneyapOnar
     {
         private readonly string payload, cache;
         private readonly Action<Uri, Stream> indir;
+        private readonly Action<IndirmeDurumu> bildir;
+        private readonly CancellationToken iptal;
         public bool Cevrimdisi => Directory.Exists(payload);
 
-        public PaketDeposu(string payload, string cache, Action<Uri, Stream> indir)
+        public PaketDeposu(string payload, string cache, Action<Uri, Stream> indir,
+            Action<IndirmeDurumu> bildir = null, CancellationToken iptal = default)
         {
             this.payload = payload;
             this.cache = cache;
             this.indir = indir;
+            this.bildir = bildir;
+            this.iptal = iptal;
         }
 
         public static void Dogrula(string dosya, string sha)
@@ -52,7 +58,8 @@ namespace DeneyapOnar
                 {
                     if (Cevrimdisi)
                     {
-                        using (var veri = File.OpenRead(kaynak)) veri.CopyTo(dosya);
+                        using (var veri = File.OpenRead(kaynak))
+                            IndirmeDurumu.Kopyala(veri, dosya, veri.Length, iptal, bildir);
                     }
                     else indir(url, dosya);
                 }

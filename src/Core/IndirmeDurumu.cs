@@ -12,14 +12,23 @@ namespace DeneyapOnar
         public long Alinan { get; }
         public long? Toplam { get; }
         public double? Hiz { get; }
+        public TimeSpan Gecen { get; }
+        public long? KalanSn { get; }
         public bool Son { get; }
         public int? Yuzde => Toplam.HasValue ? (int)(100m * Alinan / Toplam.Value) : (int?)null;
 
         internal IndirmeDurumu(long alinan, long toplam, TimeSpan sure, bool son)
+            : this(alinan, toplam, sure, son, sure.TotalMilliseconds >= 100 ? alinan / sure.TotalSeconds : (double?)null) { }
+
+        internal IndirmeDurumu(long alinan, long toplam, TimeSpan sure, bool son, double? hiz)
         {
             Alinan = alinan;
             Toplam = toplam > 0 && toplam >= alinan ? toplam : (long?)null;
-            Hiz = sure.TotalMilliseconds >= 100 ? alinan / sure.TotalSeconds : (double?)null;
+            Gecen = sure;
+            Hiz = hiz;
+            KalanSn = null;
+            if (!son && toplam > alinan && sure.TotalSeconds >= 2 && alinan >= 256 * 1024 && hiz >= 1024)
+                KalanSn = (long)Math.Ceiling((toplam - alinan) / hiz.Value);
             Son = son;
         }
 
@@ -34,6 +43,8 @@ namespace DeneyapOnar
                 var metin = "İndirme • " + Miktar(Alinan);
                 if (Toplam.HasValue) metin += $" / {Miktar(Toplam.Value)} · %{Yuzde}";
                 if (Hiz.HasValue) metin += $" · {Miktar(Hiz.Value)}/sn";
+                if (KalanSn.HasValue)
+                    metin += KalanSn < 60 ? $" · ~{KalanSn} sn kaldı" : $" · ~{(KalanSn + 59) / 60} dk kaldı";
                 return metin;
             }
         }
@@ -41,6 +52,7 @@ namespace DeneyapOnar
         internal static void Kopyala(Stream kaynak, Stream hedef, long toplam, CancellationToken iptal,
             Action<IndirmeDurumu> bildir)
         {
+            var hesap = new IlerlemeHesabi();
             var saat = Stopwatch.StartNew();
             var tampon = new byte[81920];
             long alinan = 0, sonBildirim = 0;
@@ -52,9 +64,10 @@ namespace DeneyapOnar
                 alinan += n;
                 if (saat.ElapsedMilliseconds - sonBildirim < 500 || alinan == toplam) continue;
                 sonBildirim = saat.ElapsedMilliseconds;
-                bildir?.Invoke(new IndirmeDurumu(alinan, toplam, saat.Elapsed, false));
+                bildir?.Invoke(hesap.Olc(saat.Elapsed, alinan, toplam));
             }
-            bildir?.Invoke(new IndirmeDurumu(alinan, toplam, saat.Elapsed, true));
+            iptal.ThrowIfCancellationRequested();
+            bildir?.Invoke(hesap.Olc(saat.Elapsed, alinan, toplam, true));
         }
     }
 }
