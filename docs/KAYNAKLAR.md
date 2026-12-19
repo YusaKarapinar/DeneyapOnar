@@ -10,7 +10,7 @@ GitHub Releases API yanıtındaki ilgili Windows x64 varlığının `browser_dow
 
 [Deneyap dizininde](https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json) deneyap:esp32 2.1.1 ve [Arduino dizininde](https://downloads.arduino.cc/packages/package_index.json) arduino:avr 1.8.8 için platform kaydının URL ve SHA-256 alanları kullanıldı. Bunlar platform arşivlerini kapsar. Araç bağımlılıklarının çevrimdışı dağıtımı ayrıca ele alınmalıdır.
 
-[Silicon Labs CP210x 11.6.0](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads) ve [WCH CH341SER.ZIP 4.0](https://www.wch-ic.com/downloads/CH341SER_ZIP.html) için sürümler üretici sayfalarından alındı. Sürücü bağlantılarının içeriği değişebilir. SHA256 doğrulanana kadar bu paketler kurulamaz.
+Sürücüler Microsoft Update Catalog'dan alınır (#2): [CH341SER 3.9.2024.09](https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=537d53e2-68c8-4c60-a39e-2e17eccf2a0f) ve [CP210x silabser 11.3.0.176](https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=6dd4ddb1-4770-458d-a7a4-b7f20d3a9641). CAB SHA256 değerleri indirilen dosyadan hesaplandı; dosya adındaki SHA1 Microsoft özetiyle eşleşti. Üretici sayfaları ([Silicon Labs](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers?tab=downloads), [WCH](https://www.wch-ic.com/downloads/CH341SER_ZIP.html)) otomatik indirmeyi engelliyor.
 
 ## Kartlar
 

@@ -7,7 +7,8 @@ namespace DeneyapOnar
     public interface ISistem
     {
         Profil Hedef { get; }
-        bool SurucuVar(string ad);
+        /// <summary>Kimliği kapsayan oem*.inf dosyalarının DriverVer sürümleri; boşsa sürücü yok.</summary>
+        IEnumerable<string> SurucuSurumleri(string ad);
         IEnumerable<Port> Portlar();
         IEnumerable<string> IdeSurumleri();
         IEnumerable<string> PaketSurumleri(Paket paket);
@@ -43,11 +44,22 @@ namespace DeneyapOnar
     public sealed class SurucuKontrol : IKontrol
     {
         private readonly ISistem sistem;
-        public string Ad { get; }
-        public SurucuKontrol(ISistem sistem, string ad) { this.sistem = sistem; Ad = ad; }
-        public Sonuc Calistir() => sistem.SurucuVar(Ad)
-            ? new Sonuc(Durum.Tamam, "Sürücü kurulu.")
-            : new Sonuc(Durum.Hata, "Sürücü bulunamadı.");
+        public Paket Paket { get; }
+        public string Ad => Paket.id;
+        public SurucuKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; Paket = paket; }
+        public Sonuc Calistir() => Degerlendir(sistem.SurucuSurumleri(Ad), Paket.version);
+
+        internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
+        {
+            var bulunan = surumler.Distinct().ToArray();
+            if (bulunan.Length == 0) return new Sonuc(Durum.Hata, "Sürücü bulunamadı.");
+            var metin = "Kurulu: " + string.Join(", ", bulunan) + " • Hedef: " + hedef;
+            // Okunamayan sürüm eski sayılmaz; yalnız kesin eski sürüm uyarı verir.
+            if (!Version.TryParse(hedef, out var h) ||
+                bulunan.Any(v => !Version.TryParse(v, out var k) || k >= h))
+                return new Sonuc(Durum.Tamam, metin);
+            return new Sonuc(Durum.Uyari, metin + " • Kurulu sürücü eski.");
+        }
     }
 
     public sealed class PortKontrol : IKontrol

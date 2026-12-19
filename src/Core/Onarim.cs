@@ -118,6 +118,8 @@ namespace DeneyapOnar
         void Kaldir();
         void Kur(string dosya);
         void KartKur(Paket paket);
+        string SurucuHazirla(Paket paket);
+        void SurucuKur(Paket paket, string cab);
     }
 
     public static class Onarim
@@ -149,7 +151,13 @@ namespace DeneyapOnar
                 Yap("IDE kapatılıyor", islem.IdeKapat);
                 Yap(kart.Ad + " kuruluyor", () => islem.KartKur(kart.Paket));
             }
-            else throw new NotSupportedException("Sürücü paketi henüz pinlenmedi (#2)");
+            else if (kontrol is SurucuKontrol surucu)
+            {
+                string cab = null;
+                Yap(surucu.Ad + " sürücü paketi doğrulanıyor", () => cab = islem.SurucuHazirla(surucu.Paket));
+                Yap(surucu.Ad + " sürücüsü kuruluyor", () => islem.SurucuKur(surucu.Paket, cab));
+            }
+            else throw new NotSupportedException("Bu kontrol onarılamaz: " + kontrol.Ad);
         }
 
         public static bool GorevBitti(int durum, int kod) => durum != 2 && durum != 4 &&

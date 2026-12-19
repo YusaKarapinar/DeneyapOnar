@@ -8,7 +8,9 @@ namespace DeneyapOnar
 {
     public sealed class Paket
     {
-        public string id, version, url, index, indexSha256, sha256, dogrulanmadi;
+        public string id, version, url, index, indexSha256, sha256, inf;
+        public long? size;
+        public string[] usb;
     }
 
     public sealed class Kart
@@ -41,8 +43,9 @@ namespace DeneyapOnar
                     !Uri.TryCreate(p.url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
                     (p.index != null && (!Uri.TryCreate(p.index, UriKind.Absolute, out var index) || index.Scheme != "https" ||
                         !Regex.IsMatch(p.indexSha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))) ||
-                    (p.sha256 == null ? string.IsNullOrWhiteSpace(p.dogrulanmadi)
-                                      : !Regex.IsMatch(p.sha256, @"\A[0-9a-fA-F]{64}\z")))
+                    !Regex.IsMatch(p.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z") || p.size <= 0 ||
+                    (p.inf != null && (!Regex.IsMatch(p.inf, @"\A[A-Za-z0-9_.-]+\.inf\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
+                        p.usb == null || p.usb.Length == 0 || p.usb.Any(x => !UsbGecerli(x)))))
                     throw new InvalidDataException("Geçersiz paket: " + p.id);
 
             foreach (var b in m.Adaylar)
@@ -51,20 +54,24 @@ namespace DeneyapOnar
                     throw new InvalidDataException("Bilinmeyen çip: " + b.chip);
                 if (string.IsNullOrWhiteSpace(b.name) || string.IsNullOrWhiteSpace(b.chip) ||
                     b.usb == null || b.usb.Length == 0 ||
-                    b.usb.Any(x => !Regex.IsMatch(x, @"\A[0-9A-F]{4}:[0-9A-F]{4}\z")))
+                    b.usb.Any(x => !UsbGecerli(x)))
                     throw new InvalidDataException("Geçersiz kart: " + b.name);
+                var surucu = m.packages.FirstOrDefault(p => p.id == b.chip);
+                if (surucu != null && (surucu.inf == null || b.usb.Except(surucu.usb).Any()))
+                    throw new InvalidDataException("Sürücü kartı kapsamıyor: " + b.name);
             }
             return m;
         }
+
+        private static bool UsbGecerli(string x) => Regex.IsMatch(x ?? "", @"\A[0-9A-F]{4}:[0-9A-F]{4}\z");
 
         public Paket Bul(string id) => packages.Single(p => p.id == id);
 
         public string[] SurucuKimlikleri(string ad)
         {
-            var ids = boards.Where(b => b.chip == ad).SelectMany(b => b.usb).Distinct()
-                .Select(id => @"USB\VID_" + id.Replace(":", "&PID_")).ToArray();
-            if (ids.Length == 0) throw new InvalidDataException("Çip eşleşmesi bulunamadı: " + ad);
-            return ids;
+            var paket = packages.FirstOrDefault(p => p.id == ad && p.inf != null);
+            if (paket == null) throw new InvalidDataException("Sürücü paketi bulunamadı: " + ad);
+            return paket.usb.Select(id => @"USB\VID_" + id.Replace(":", "&PID_")).ToArray();
         }
 
         public Kart[] Eslesmeler(string pnp)

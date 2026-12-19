@@ -106,6 +106,9 @@ public sealed class OnarimTests : IDisposable
         public void Kur(string dosya) => Adimlar.Add(dosya);
         public void PortlariBosalt() => Adimlar.Add("port");
         public void KartKur(Paket paket) => Adimlar.Add(paket.id);
+        public Func<Paket, string> Cab = p => p.id + ".cab";
+        public string SurucuHazirla(Paket paket) { Adimlar.Add("cab"); return Cab(paket); }
+        public void SurucuKur(Paket paket, string cab) => Adimlar.Add("pnputil " + cab);
     }
 
     private static void Ide(Sahte s, CancellationToken token = default) =>
@@ -161,13 +164,114 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Fact]
-    public void SurucuKapali()
+    public void SurucuSirasi()
     {
         var s = new Sahte();
-        Assert.Throws<NotSupportedException>(() =>
-            Onarim.Calistir(new SurucuKontrol(null, "CH340"), s, default, _ => { }));
-        Assert.Empty(s.Adimlar);
+        var adimlar = new List<string>();
+        Onarim.Calistir(new SurucuKontrol(null, Manifest.Oku().Bul("CH340")), s, default, adimlar.Add);
+        Assert.Equal(new[] { "cab", "pnputil CH340.cab" }, s.Adimlar);
+        Assert.Contains(adimlar, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
         Assert.Throws<InvalidOperationException>(() => Onarim.Cikis("msiexec", 1603));
+    }
+
+    [Fact]
+    public void CabHashTutmazsaKurulumYok()
+    {
+        var depo = new PaketDeposu(Payload, Cache, (_, akim) => akim.WriteByte(4));
+        var p = Dosya;
+        p.url = "https://example.com/surucu.cab";
+        var s = new Sahte { Cab = depo.Al };
+        Assert.Throws<InvalidDataException>(() =>
+            Onarim.Calistir(new SurucuKontrol(null, p), s, default, _ => { }));
+        Assert.Equal(new[] { "cab" }, s.Adimlar);
+    }
+
+    private Paket Surucu1 => new Paket { id = "CH340", version = "3.9.2024.09", inf = "CH341SER.INF" };
+
+    [Fact]
+    public void InfYoluManifesttenGelir()
+    {
+        Assert.Equal(Path.Combine("d", "CH341SER.INF"), Surucu.InfYolu("d", Surucu1));
+        foreach (var kotu in new[] { null, "..", @"..\x.inf", "a/b.inf", "x.exe" })
+        {
+            var p = Surucu1;
+            p.inf = kotu;
+            Assert.Throws<InvalidDataException>(() => Surucu.InfYolu("d", p));
+        }
+    }
+
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(259, false, true)]
+    [InlineData(3010, true, true)]
+    public void PnputilKodu(int kod, bool yenidenBaslat, bool bilgi)
+    {
+        var log = new List<string>();
+        Assert.Equal(yenidenBaslat, Surucu.Pnputil(kod, log.Add));
+        Assert.Equal(bilgi, log.Count > 0);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1641)]
+    [InlineData(-536870353)]
+    public void PnputilHatasi(int kod) =>
+        Assert.Throws<InvalidOperationException>(() => Surucu.Pnputil(kod, _ => { }));
+
+    [Theory]
+    [InlineData(0, 0, true, false)]
+    [InlineData(0, 3010, true, true)]
+    [InlineData(5, 0, false, false)]
+    [InlineData(0, 2, false, false)]
+    public void SurucuKurulumu(int expand, int pnputil, bool basarili, bool yenidenBaslat)
+    {
+        var gecici = Path.Combine(kok, "tmp");
+        var cagrilar = new List<string>();
+        int Calistir(string arac, string arg)
+        {
+            cagrilar.Add(arac + " " + arg);
+            if (arac == "expand") File.WriteAllText(Path.Combine(gecici, "CH341SER.INF"), "x");
+            return arac == "expand" ? expand : pnputil;
+        }
+        if (basarili) Assert.Equal(yenidenBaslat, Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }));
+        else Assert.ThrowsAny<Exception>(() => Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }));
+        Assert.False(Directory.Exists(gecici));
+        Assert.Equal("expand -F:* \"a.cab\" \"" + gecici + "\"", cagrilar[0]);
+        if (expand != 0) Assert.Single(cagrilar);
+        else Assert.Equal("pnputil /add-driver \"" + Path.Combine(gecici, "CH341SER.INF") + "\" /install", cagrilar[1]);
+    }
+
+    [Fact]
+    public void DogrulamaReddederseKurulumYok()
+    {
+        var gecici = Path.Combine(kok, "tmp");
+        var cagrilar = new List<string>();
+        int Calistir(string arac, string arg)
+        {
+            cagrilar.Add(arac);
+            File.WriteAllText(Path.Combine(gecici, "CH341SER.INF"), "x");
+            return 0;
+        }
+        var dogrulanan = new List<string>();
+        Assert.Throws<UnauthorizedAccessException>(() => Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }, yol =>
+        {
+            dogrulanan.Add(yol);
+            if (yol.EndsWith(".INF")) throw new UnauthorizedAccessException();
+        }));
+        Assert.Equal(new[] { gecici, Path.Combine(gecici, "CH341SER.INF") }, dogrulanan);
+        Assert.Equal(new[] { "expand" }, cagrilar);
+        Assert.False(Directory.Exists(gecici));
+    }
+
+    [Fact]
+    public void InfYoksaPnputilYok()
+    {
+        var gecici = Path.Combine(kok, "tmp");
+        var cagrilar = new List<string>();
+        Assert.Throws<FileNotFoundException>(() =>
+            Surucu.Kur(Surucu1, "a.cab", gecici, (a, _) => { cagrilar.Add(a); return 0; }, _ => { }));
+        Assert.Equal(new[] { "expand" }, cagrilar);
+        Assert.False(Directory.Exists(gecici));
     }
 
     [Theory]

@@ -54,7 +54,9 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - Exe, yanında `payload\` klasörü bulursa offline kip kullanır. Bulamazsa internetten indirir.
 - `manifest.json` tüm sürümleri kilitler: Arduino IDE, `arduino-cli`, board paketleri, sürücüler, Win32-OpenSSH.
 - Her dosyanın SHA256 değeri manifest'tedir. Hash tutmazsa kurulum yapılmaz.
-- İndirme kaynağı resmi sitelerdir (Arduino, Deneyap board index, sürücü üreticileri). Bu yol sürücü dağıtım lisansı sorununu önler.
+- İndirme kaynağı resmi sitelerdir (Arduino, Deneyap board index, Microsoft Update Catalog). Bu yol sürücü dağıtım lisansı sorununu önler.
+- CP210x ve CH340 sürücüleri Microsoft Update Catalog'daki WHQL imzalı CAB'lardan alınır. Üretici siteleri (Silicon Labs, WCH) otomatik istekleri engeller: biri 403 döndürür, diğeri JavaScript jetonu ister. Catalog URL'leri sabittir; dosya adındaki SHA1 Microsoft'un özetidir.
+- Sürücü girdisi manifest'te `url`, `sha256`, `version`, `size`, `inf` ve kapsanan `usb` kimliklerini taşır. Onarım CAB'ı doğrular, `expand.exe -F:*` ile geçici dizine açar ve manifest'teki INF'i `pnputil /add-driver <INF> /install` ile kurar. INF yolu aranmaz, manifest'ten verilir. pnputil 259 (uygun aygıt yok veya daha yeni sürücü var) başarı sayılır, 3010 yeniden başlatma ister. Geçici dizin her durumda silinir.
 - Büyük sürümü hazırlayan betik aynı manifest'i kullanır.
 - Win32-OpenSSH MSI her iki dağıtımda da exe'ye gömülüdür, çünkü uzak destek internetsiz çalışmalıdır.
 - Repo public'tir. `v*` tag'i atılınca GitHub Actions küçük exe'yi ve büyük zip'i Releases'a yükler.
@@ -81,6 +83,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 ### 5.3 Log
 
 - Her teşhis ve onarım `C:\ProgramData\DeneyapOnar\logs\` altına yazılır.
+- `C:\ProgramData\DeneyapOnar` her açılışta sertleştirilir: miras kapalı, yalnız Administrators ve SYSTEM yazar (Users kökü ve `cache`'i okur). Sahibi güvenilmeyen kök veya alt dizin (`surucu`, `cache`, `logs`, `yedek`) özyinelemesiz `takeown` ile alınır, kilitlenir ve `.bak` adıyla ayrılır. `surucu` ve `cache` ağacının tamamı, `logs` ve `yedek` yalnız dizin düzeyinde denetlenir.
 - Ekranda "Logu kopyala" butonu vardır.
 - SSH ile bağlanan eğitmen ilk olarak bu loga bakar.
 

@@ -31,7 +31,6 @@ namespace DeneyapOnar
         private readonly Button hepsi = new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true };
         private readonly Button iptal = new Button { Text = "İptal", Enabled = false, AutoSize = true };
         private readonly ProgressBar ilerleme = new ProgressBar { Style = ProgressBarStyle.Marquee };
-        private readonly ToolTip ipucu = new ToolTip();
         private readonly StringBuilder log = new StringBuilder();
         private CancellationTokenSource dur;
         private Profil profil;
@@ -159,7 +158,12 @@ namespace DeneyapOnar
             try
             {
                 var islem = new UzakDestek(Kaydet);
-                await Task.Run(() => { if (baslat) islem.Ac(); else islem.Kapat(); });
+                await Task.Run(() =>
+                {
+                    // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
+                    Hazirlik.Calistir(() => KorumaliDizin.Hazirla().ForEach(Kaydet), baslat, Kaydet);
+                    if (baslat) islem.Ac(); else islem.Kapat();
+                });
                 bilgi.Text = baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
                 if (islem.YenidenBaslat) MessageBox.Show(this, "Windows yeniden başlatılmalı.", Text);
             }
@@ -178,7 +182,7 @@ namespace DeneyapOnar
             }
         }
 
-        private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol;
+        private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol || k is SurucuKontrol;
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
@@ -214,12 +218,19 @@ namespace DeneyapOnar
             {
                 await Task.Run(() =>
                 {
-                    var dizin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                        "DeneyapOnar", "logs");
-                    Yollar.BaglantiEngelle(dizin);
-                    Directory.CreateDirectory(dizin);
-                    logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
+                    var hazirlik = new List<string>();
+                    var dizin = Path.Combine(KorumaliDizin.Kok, "logs");
+                    logYolu = null;
                     log.Clear();
+                    // İlk/salt okur tarama hazırlık hatasında logsuz sürer; onarım fail-closed.
+                    if (Hazirlik.Calistir(() =>
+                    {
+                        hazirlik = KorumaliDizin.Hazirla();
+                        Yollar.BaglantiEngelle(dizin);
+                        Directory.CreateDirectory(dizin);
+                    }, secim.Length > 0, uyari => { Kaydet(uyari); lock (bildirim) bildirim.Add(uyari); }))
+                        logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
+                    foreach (var satir in hazirlik) Kaydet(satir);
                     if (secim.Length == 0) Yenile();
                     else
                     {
@@ -316,13 +327,6 @@ namespace DeneyapOnar
                 var buton = new Button { Text = "Onar", Dock = DockStyle.Fill, Enabled = Onarilabilir(kontrol) };
                 buton.Click += async (s, e) => await Calistir(new[] { kontrol });
                 liste.Controls.Add(buton, 3, satir);
-                if (kontrol is SurucuKontrol)
-                {
-                    const string neden = "Sürücü paketi henüz pinlenmedi (#2)";
-                    ipucu.SetToolTip(liste.GetControlFromPosition(2, satir), neden);
-                    ipucu.SetToolTip(buton, neden);
-                    buton.AccessibleDescription = neden;
-                }
             }
         }
 

@@ -20,18 +20,16 @@ namespace DeneyapOnar
             Hedef = hedef;
         }
 
-        public bool SurucuVar(string ad)
+        public IEnumerable<string> SurucuSurumleri(string ad)
         {
             var kimlikler = manifest.SurucuKimlikleri(ad);
             var inf = Path.Combine(GetFolderPath(SpecialFolder.Windows), "INF");
+            // pnputil eski oemNN.inf dosyasını silmez; hepsi döndürülür, değerlendirme en yeniye bakar.
             foreach (var yol in Directory.EnumerateFiles(inf, "oem*.inf"))
-                foreach (var satir in File.ReadLines(yol))
-                {
-                    var icerik = satir.Split(';')[0];
-                    if (kimlikler.Any(id => icerik.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0))
-                        return true;
-                }
-            return false;
+            {
+                var surum = Surucu.Surum(File.ReadLines(yol), kimlikler, out var eslesti);
+                if (eslesti) yield return surum;
+            }
         }
 
         private static string SurecAdi(int pid)
