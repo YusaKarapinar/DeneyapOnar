@@ -17,6 +17,7 @@ namespace KartOnar
         internal static string LogDizini => Path.Combine(Kok, "logs");
         public static readonly string Kok = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "KartOnar");
+        internal static readonly string EskiKok = Path.Combine(Path.GetDirectoryName(Kok), AdGecisi.EskiAd);
         private static readonly string[] altlar = { "surucu", "cache", "kuyruk", "logs", "yedek" };
         // Yükseltilmiş kodun çalıştırdığı veya kurduğu içerik; ağacın tamamı denetlenir.
         // logs ve yedek yalnız dizin düzeyinde denetlenir: yedek, öğrenci profilinden taşınan
@@ -170,6 +171,9 @@ namespace KartOnar
             var log = new List<string>();
             Yollar.BaglantiEngelle(Path.GetDirectoryName(Kok));
             if (Directory.Exists(Kok) && (Bagli(Kok) || !SahipGuvenilir(Kok))) Ayir(Kok, log);
+            // Güvenilmeyen yeni kök önce ayrılır; öğrenci yeni adı önceden oluşturup geçişi engelleyemez.
+            // Taşıma hatası yukarı iletilir ve yeni kök oluşturulmaz; geçiş sonraki açılışta yinelenir.
+            AdGecisi.VeriDizini(new GecisDizini(log), EskiKok, Kok, log.Add);
             Directory.CreateDirectory(Kok);
             // Kökün ACL'i değişince miras alınan Users/CREATOR OWNER izinleri alt öğelerden de kalkar.
             if (!KokKorumali()) AclUygula(Kok);
@@ -185,6 +189,29 @@ namespace KartOnar
                 if (!DizinGuvenilir(Path.Combine(Kok, ad)))
                     throw new UnauthorizedAccessException("Dizin izinleri doğrulanamadı: " + Path.Combine(Kok, ad));
             return log;
+        }
+
+        private sealed class GecisDizini : IGecisDizini
+        {
+            private readonly List<string> log;
+            public GecisDizini(List<string> log) { this.log = log; }
+
+            public bool Var(string yol)
+            {
+                try { return (File.GetAttributes(yol) & FileAttributes.Directory) != 0; }
+                catch (FileNotFoundException) { return false; }
+                catch (DirectoryNotFoundException) { return false; }
+            }
+
+            public bool Guvenilir(string yol) => !Bagli(yol) && SahipGuvenilir(yol);
+            public void Ayir(string yol) => KorumaliDizin.Ayir(yol, log);
+
+            public void Tasi(string kaynak, string hedef)
+            {
+                Yollar.BaglantiEngelle(kaynak);
+                Yollar.BaglantiEngelle(hedef);
+                Directory.Move(kaynak, hedef);
+            }
         }
 
         /// <summary>Kurulum öncesi: yol bağlantı değil ve yalnız Yöneticiler/SYSTEM yazabilir.</summary>

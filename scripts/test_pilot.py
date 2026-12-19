@@ -23,3 +23,9 @@ class PilotTest(unittest.TestCase):
         for yol in ("scripts/pilot-ssh-ac.ps1", "src/Core/UzakDestek.cs", "src/Destek/kapat.ps1"):
             self.assertEqual(set(re.findall(r"\bKartOnar-SSH[\w-]*", oku(yol))),
                              {"KartOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}, yol)
+
+    def test_eski_adlar_temizlenir(self):
+        # Ad geçişi: eski adlı kurallar ve görevler her kapatma yolunda bilinmeli.
+        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Core/UzakDestek.cs", "src/Destek/kapat.ps1"):
+            self.assertEqual(set(re.findall(r"\bDeneyapOnar-SSH[\w-]*", oku(yol))),
+                             {"DeneyapOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}, yol)

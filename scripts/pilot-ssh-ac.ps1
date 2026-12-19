@@ -153,6 +153,9 @@ try {
     }
 
     Write-Host '[5/6] Firewall yalniz yerel aga aciliyor...'
+    # Eski adli (DeneyapOnar) kurallar ve gorevler artik kullanilmaz.
+    foreach ($ad in 'DeneyapOnar-SSH', 'DeneyapOnar-SSH-Hazirlik') { Remove-NetFirewallRule -Name $ad -ErrorAction SilentlyContinue }
+    foreach ($ad in 'DeneyapOnar-SSH-Sure', 'DeneyapOnar-SSH-Acilis') { Unregister-ScheduledTask -TaskName $ad -Confirm:$false -ErrorAction SilentlyContinue }
     Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -eq '22' } | Get-NetFirewallRule |
         Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Name -ne 'KartOnar-SSH' } | Disable-NetFirewallRule
     Remove-NetFirewallRule -Name 'KartOnar-SSH' -ErrorAction SilentlyContinue

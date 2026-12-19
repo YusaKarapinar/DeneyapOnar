@@ -66,6 +66,16 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 
 Yeni exe korumalı önbelleğe indirilir. Aynı yayındaki SHA256 dosyası aktarım bütünlüğünü denetler, yayımlayanın kimliğini kanıtlamaz. Yeni exe 10 saniye içinde `--surum` ile beklenen sürümü döndürmelidir. Ardından exe yanındaki `.yeni` kopyası da doğrulanır. Çalışan dosya `.old` adına taşınır. Yeni kopya yerine taşınamazsa veya arayüz yeniden başlatılamazsa eski dosya geri yüklenir. Sonraki arayüz açılışında eski kopya temizlenir.
 
+### 4.1 Ad değişikliği (DeneyapOnar → KartOnar)
+
+Karar tarihi 2026-12-20’dir (issue #37). Ad kullanım izni olmadığından uygulama, exe, veri dizini, görevler, kurallar ve depo KartOnar adını alır. Yalnız işlevsel teknik kimlikler kalır: `deneyap:esp32` paket kimliği, paket dizini URL’si ve kart model adları.
+
+- `KorumaliDizin.Hazirla` önce güvenilmeyen yeni kökü ayırır, sonra `AdGecisi.VeriDizini` ile eski kökü tek bir `Directory.Move` çağrısıyla taşır. Taşıma atomiktir, bu nedenle yarım kalmış bir durum oluşmaz. Hata yeni kökü oluşturmadan yukarı iletilir ve sonraki açılışta yinelenir. Taşınan ağaç her açılıştaki sertleştirme denetiminden geçer.
+- Eski kök bağlantıysa veya sahibi güvenilmiyorsa taşınmaz, `Ayir` ile ayrılır. Öğrenci eski adı önceden oluşturarak verisini yükseltilmiş köke sokamaz.
+- SSH geçişi klasöre bağlı değildir, çünkü pilot betiği aynı adları klasör olmadan da oluşturur. Yeni `kapat.ps1` yazılır. Eski kurallar yeni ada taşınır. Eski görevler aynı tetikleyiciyle ve yeni betik yoluyla yeniden kaydedilir, ardından silinir. Hata olursa destek kapatılır. Geçiş veya kapatma tamamlanınca korumalı kökte `ad-gecisi-ssh.tamam` işareti yazılır.
+- Güncelleyici çalışan dosyanın yolunu değiştirmez. `DeneyapOnar.exe` adıyla çalışan yeni sürüm `KartOnar.exe` varlığını indirip aynı dosyanın yerine koyar. Kısayollar bozulmaz.
+- Sürümlerde `DeneyapOnar.exe` kopya varlığı yayımlanmaz. v0.3.0 ve öncesinde güncelleyici yoktur, bu nedenle bu adı arayan bir istemci yoktur.
+
 ## 5. Kullanıcı akışı
 
 1. Exe açılınca otomatik teşhis yapar.

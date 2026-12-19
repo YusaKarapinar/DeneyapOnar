@@ -14,6 +14,14 @@ start https://yusakarapinar.github.io/KartOnar/i
 
 Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [KartOnar.exe’yi indir](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
 
+Uygulamanın eski adı DeneyapOnar idi. Eski `yusakarapinar.github.io/DeneyapOnar/…` adresleri, `ac.txt` dahil, artık çalışmaz; GitHub Pages eski adresi yönlendirmez. Yer imlerini ve `SSH-AC.cmd` kopyalarını yeni adresle değiştirin. v0.3.0 ve öncesinde güncelleyici yoktur; bu sürümlerdeki exe’yi yeni adresten elle indirin.
+
+## Eski addan geçiş
+
+KartOnar ilk açılışta `C:\ProgramData\DeneyapOnar` dizinini `C:\ProgramData\KartOnar` adına taşır. Eski dizin bağlantıysa veya sahibi Yöneticiler, SYSTEM ya da çalışan hesap değilse taşınmaz; korumalı dizinlerdeki gibi `.bak` adıyla ayrılır. Yeni dizin zaten varsa iki dizin birleştirilmez ve eski dizin olduğu gibi kalır. Taşıma başarısız olursa yeni dizin oluşturulmaz ve geçiş sonraki açılışta yinelenir.
+
+Eski adlı `DeneyapOnar-SSH` güvenlik duvarı kuralları yeni ada taşınır. `DeneyapOnar-SSH-Acilis` ve `DeneyapOnar-SSH-Sure` görevleri yeni kapatma betiğiyle ve aynı tetikleyiciyle yeniden kaydedilir. Böylece açık destek oturumu kesilmez ve iki saatlik süre korunur. Bu adım başarısız olursa destek kapatılır. Adım tamamlanınca `ad-gecisi-ssh.tamam` işareti yazılır ve adım bir daha çalışmaz. Kapatma betiği eski adları da temizler.
+
 ## Linux üzerinde derleme
 
 .NET 10 SDK, Python 3 ve ilk kurulumda NuGet ile GitHub erişimi gerekir. İlk derlemeden önce hazırlama betiğini çalıştırın. Betik manifestteki OpenSSH MSI paketini indirir ve SHA256 değerini doğrular. Windows üzerinde python3 yerine python kullanın. Yerel kopya Git tarafından yok sayılır. Her derleme dosyayı indirmeden denetler. Yerel MSI eksikse doğrulanmış ortak önbellekten kopyalanır. Geçerli kopya yoksa veya yerel dosya bozuksa derleme durur. .NET Framework 4.8 başvuru derlemeleri NuGet üzerinden gelir.

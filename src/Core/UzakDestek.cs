@@ -241,17 +241,68 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
             return exe;
         }
 
+        private static string GorevOrtak(string betik) =>
+            @"$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
+                betik.Replace("'", "''") + @"""'
+$ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+$hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+";
+
         private void Gorevler(string betik)
         {
             string zaman = Bitis(saat()).UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
             ortam.Ps(@"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
-$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
-                betik.Replace("'", "''") + @"""'
-$ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
-Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
 Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
         }
+
+        /// <summary>
+        /// Eski adlı (DeneyapOnar) kuralları yeni ada taşır ve görevleri yeni kapatma betiğiyle yeniden kaydeder.
+        /// Süre görevinin tetikleyicisi korunur; açık destek oturumu kesilmez. Betik tekrar çalıştırılabilir.
+        /// Hata olursa destek kapatılır. Geçiş veya kapatma tamamlandıysa true döner.
+        /// </summary>
+        public bool EskiAdlariGecir()
+        {
+            try
+            {
+                Adim("Eski adlı SSH görevlerini ve kurallarını taşı", () =>
+                {
+                    var betik = ortam.KapatBetigiHazirla();
+                    ortam.Ps(GecisBetigi(betik));
+                });
+                return true;
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    Kapat();
+                    return true;
+                }
+                catch (Exception hata)
+                {
+                    log(GunlukSatiri.KapatmaHatasi(hata.Message));
+                    return false;
+                }
+            }
+        }
+
+        internal static string GecisBetigi(string betik) => GorevOrtak(betik) + @"foreach ($k in @(@('DeneyapOnar-SSH', 'KartOnar-SSH', 'KartOnar SSH'), @('DeneyapOnar-SSH-Hazirlik', 'KartOnar-SSH-Hazirlik', 'KartOnar-SSH-Hazirlik'))) {
+    if (Get-NetFirewallRule -Name $k[0] -ErrorAction SilentlyContinue) {
+        if (Get-NetFirewallRule -Name $k[1] -ErrorAction SilentlyContinue) { Remove-NetFirewallRule -Name $k[0] }
+        else {
+            Set-NetFirewallRule -Name $k[0] -NewDisplayName $k[2]
+            Rename-NetFirewallRule -Name $k[0] -NewName $k[1]
+        }
+    }
+}
+foreach ($k in @(@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis'), @('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure'))) {
+    $gorev = Get-ScheduledTask -TaskPath '\' -TaskName $k[0] -ErrorAction SilentlyContinue
+    if ($gorev) {
+        Register-ScheduledTask -TaskName $k[1] -Trigger $gorev.Triggers -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+        Unregister-ScheduledTask -TaskPath '\' -TaskName $k[0] -Confirm:$false
+    }
+}";
 
         public void Kapat()
         {
