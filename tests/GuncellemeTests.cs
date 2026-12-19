@@ -8,13 +8,13 @@ using System.Text.Json;
 using System.Threading;
 using Xunit;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public class GuncellemeTests : IDisposable, IGuncellemeOrtami
     {
         private readonly string kok = Directory.CreateTempSubdirectory().FullName;
-        private const string Dosya = "DeneyapOnar.exe";
-        private const string Adres = "https://github.com/YusaKarapinar/DeneyapOnar/releases/download/";
+        private const string Dosya = "KartOnar.exe";
+        private const string Adres = "https://github.com/YusaKarapinar/KartOnar/releases/download/";
         private static readonly byte[] Yeni = Encoding.UTF8.GetBytes("yeni");
         private static readonly string Sha = Convert.ToHexString(SHA256.HashData(Yeni));
         private string hata;

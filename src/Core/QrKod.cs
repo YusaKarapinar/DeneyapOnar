@@ -6,7 +6,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public enum QrEcc { L, M }
 

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Linq;
 using System.Runtime.Serialization.Json;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     // CLI farklı bir checksum görürse staging arşivini silip yeniden indirebilir.
     public sealed class KartDizini

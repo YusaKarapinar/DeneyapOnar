@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public readonly struct IndirmeDurumu
     {

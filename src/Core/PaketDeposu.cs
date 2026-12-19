@@ -3,7 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class PaketDeposu
     {

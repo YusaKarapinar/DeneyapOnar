@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Microsoft.Win32;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static class WindowsProfil
     {

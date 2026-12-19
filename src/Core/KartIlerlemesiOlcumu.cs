@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class KartIlerlemesiOlcumu
     {

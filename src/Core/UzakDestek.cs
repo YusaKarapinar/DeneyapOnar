@@ -8,7 +8,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class SshDurumAnlik
     {
@@ -70,7 +70,7 @@ namespace DeneyapOnar
 
     public sealed class UzakDestek
     {
-        public const string Anahtar = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ deneyap-egitmen";
+        public const string Anahtar = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ kartonar-egitmen";
         public const string Yoneticiler = "S-1-5-32-544";
         public const string Sistem = "S-1-5-18";
         public const string BekleyenKurulum = "Windows bekleyen bir OpenSSH kurulumunu tamamlamak için yeniden başlatılmalı.";
@@ -249,8 +249,8 @@ $eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -
                 betik.Replace("'", "''") + @"""'
 $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
-Register-ScheduledTask -TaskName DeneyapOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
+Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
         }
 
         public void Kapat()
@@ -264,7 +264,7 @@ Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTas
             Adim("OpenSSH kurulum durumunu denetle", OnKontrol);
             string betik = null;
             Adim("Kapatma betiğini hazırla", () => betik = ortam.KapatBetigiHazirla());
-            const string engel = "DeneyapOnar-SSH-Hazirlik";
+            const string engel = "KartOnar-SSH-Hazirlik";
             try
             {
                 Adim("İlk başlatma sırasında TCP 22 erişimini engelle", () => ortam.Ps(
@@ -286,14 +286,14 @@ Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Objec
     $f = $_ | Get-NetFirewallPortFilter
     $f.Protocol -in 'TCP','6','Any' -and $f.LocalPort -contains '22'
 } | Disable-NetFirewallRule | Out-Null
-Get-NetFirewallRule -Name DeneyapOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -Name DeneyapOnar-SSH -DisplayName 'DeneyapOnar SSH' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalPort 22 -RemoteAddress LocalSubnet | Out-Null"));
+Get-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -Name KartOnar-SSH -DisplayName 'KartOnar SSH' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalPort 22 -RemoteAddress LocalSubnet | Out-Null"));
                 Adim("Açılış ve süre görevlerini kaydet", () => Gorevler(betik));
                 Adim("SSH hizmetini yeniden başlat", () => ortam.Ps("Set-Service sshd -StartupType Manual; Restart-Service sshd"));
                 Adim("Yerel ağ erişimini aç", () => ortam.Ps(@"
 if ((Get-Service sshd).Status -ne 'Running') { throw 'sshd baslatilamadi' }
 if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object Enabled -ne 'True') { throw 'Windows Guvenlik Duvari kapali' }
-$kural = Get-NetFirewallRule -Name DeneyapOnar-SSH -PolicyStore ActiveStore
+$kural = Get-NetFirewallRule -Name KartOnar-SSH -PolicyStore ActiveStore
 if ($kural.Enabled -ne 'True' -or ($kural | Get-NetFirewallAddressFilter).RemoteAddress -notcontains 'LocalSubnet') {
     throw 'Yerel ag kurali dogrulanamadi'
 }

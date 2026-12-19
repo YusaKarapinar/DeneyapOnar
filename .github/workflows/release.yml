@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       tam_paket:
-        description: 'DeneyapOnar-Tam.zip (exe + payload, ~2 GiB indirme) de üretilsin'
+        description: 'KartOnar-Tam.zip (exe + payload, ~2 GiB indirme) de üretilsin'
         required: false
         default: false
         type: boolean
@@ -62,8 +62,8 @@ jobs:
             gh release create "$TAG" --verify-tag --generate-notes "${flags[@]}"
           fi
           cd src/bin/Release/net48
-          sha256sum DeneyapOnar.exe > DeneyapOnar.exe.sha256
-          gh release upload "$TAG" DeneyapOnar.exe DeneyapOnar.exe.sha256 --clobber
+          sha256sum KartOnar.exe > KartOnar.exe.sha256
+          gh release upload "$TAG" KartOnar.exe KartOnar.exe.sha256 --clobber
       # Büyük paket yalnız elle istenince üretilir; etiket akışı küçük kalır.
       - name: Flaş paketini hazırla
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.tam_paket }}
@@ -74,10 +74,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          boyut=$(stat -c %s dist/DeneyapOnar-Tam.zip)
+          boyut=$(stat -c %s dist/KartOnar-Tam.zip)
           sinir=$((195 * 1024 * 1024 * 1024 / 100))
           if [ "$boyut" -ge "$sinir" ]; then
-            echo "::error::DeneyapOnar-Tam.zip $boyut bayt; 1.95 GiB ($sinir bayt) yükleme sınırını aşıyor. Zip yüklenmedi, yerelde hazırlayıp flaşa kopyalayın."
+            echo "::error::KartOnar-Tam.zip $boyut bayt; 1.95 GiB ($sinir bayt) yükleme sınırını aşıyor. Zip yüklenmedi, yerelde hazırlayıp flaşa kopyalayın."
             exit 1
           fi
-          gh release upload "$TAG" dist/DeneyapOnar-Tam.zip --clobber
+          gh release upload "$TAG" dist/KartOnar-Tam.zip --clobber

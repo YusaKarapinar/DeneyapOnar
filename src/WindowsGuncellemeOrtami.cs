@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class WindowsGuncellemeOrtami : IGuncellemeOrtami
     {
@@ -40,7 +40,7 @@ namespace DeneyapOnar
             if (protokol != SecurityProtocolType.SystemDefault)
                 ServicePointManager.SecurityProtocol = Guncelleme.GuvenliProtokol(protokol);
             var istek = (HttpWebRequest)WebRequest.Create(url);
-            istek.UserAgent = "DeneyapOnar/" + MevcutSurum;
+            istek.UserAgent = "KartOnar/" + MevcutSurum;
             istek.AllowAutoRedirect = false;
             istek.Timeout = istek.ReadWriteTimeout = 10000;
             try

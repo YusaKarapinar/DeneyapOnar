@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class DestekTests
@@ -235,7 +235,7 @@ public class DestekTests
         {
             Sira.Add("betik");
             if (KokGuvenilmez) throw new UnauthorizedAccessException();
-            return @"C:\DeneyapOnar\kapat.ps1";
+            return @"C:\KartOnar\kapat.ps1";
         }
 
         public void KapatBetigiCalistir()
@@ -270,12 +270,12 @@ public class DestekTests
         Assert.Contains("-Direction Inbound -Protocol TCP -LocalPort 22", engel);
         var gorev = Assert.Single(ortam.Betikler, b => b.Contains("Register-ScheduledTask"));
         Assert.Contains("2026-12-19T22:45:00.0000000Z", gorev);
-        Assert.Contains("DeneyapOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
-        Assert.Contains("DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
+        Assert.Contains("KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
+        Assert.Contains("KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
         var son = ortam.Betikler[^1];
         Assert.Contains("ActiveStore", son);
         Assert.Contains("RemoteAddress -notcontains 'LocalSubnet'", son);
-        Assert.EndsWith("Remove-NetFirewallRule -Name DeneyapOnar-SSH-Hazirlik", son);
+        Assert.EndsWith("Remove-NetFirewallRule -Name KartOnar-SSH-Hazirlik", son);
 
         simdi = simdi.AddMinutes(30);
         ortam.Sira.Clear();

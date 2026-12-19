@@ -7,7 +7,7 @@ using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class LogPaketi
     {

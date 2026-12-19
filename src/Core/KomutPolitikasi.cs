@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public enum KomutAraci
     {

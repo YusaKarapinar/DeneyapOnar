@@ -6,7 +6,7 @@ using System.Text;
 using System.Linq;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public interface IOnarimOrtami
     {

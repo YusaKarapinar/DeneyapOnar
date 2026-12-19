@@ -89,7 +89,7 @@ class PayloadTests(unittest.TestCase):
              "archiveFileName": "sd-1.10.0-64.zip", "sha256": sha(b"sd")}]}
         self.manifest_yolu = self.kok / "manifest.json"
         self.manifest_yolu.write_text(json.dumps(self.manifest), encoding="utf-8")
-        self.exe = self.kok / "DeneyapOnar.exe"
+        self.exe = self.kok / "KartOnar.exe"
         self.exe.write_bytes(b"MZ")
         self.cikti = self.kok / "dist"
 
@@ -106,10 +106,10 @@ class PayloadTests(unittest.TestCase):
     def test_tam_paket_duzeni(self):
         kod, cikti = self.calistir()
         self.assertEqual(kod, 0, cikti)
-        with zipfile.ZipFile(self.cikti / "DeneyapOnar-Tam.zip") as z:
+        with zipfile.ZipFile(self.cikti / "KartOnar-Tam.zip") as z:
             adlar = set(z.namelist())
         self.assertEqual(adlar, {
-            "DeneyapOnar.exe",
+            "KartOnar.exe",
             "payload/ide_2.msi",
             "payload/kart-1.0.0.zip",
             "payload/Arduino15/package_kart_index.json",
@@ -133,7 +133,7 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(kod, 1)
         self.assertIn("SHA256 tutmadı", cikti)
         self.assertFalse((self.cikti / "payload" / "ide_2.msi").exists())
-        self.assertFalse((self.cikti / "DeneyapOnar-Tam.zip").exists())
+        self.assertFalse((self.cikti / "KartOnar-Tam.zip").exists())
         self.assertEqual(list((self.cikti / ".indirme").glob("*")) if (self.cikti / ".indirme").exists() else [], [])
 
     def test_bozuk_arac_staging_disinda_kalir(self):
@@ -187,7 +187,7 @@ class PayloadTests(unittest.TestCase):
         kod, cikti = self.calistir()
         self.assertEqual(kod, 1)
         self.assertIn("builtin:serial-discovery pini", cikti)
-        self.assertFalse((self.cikti / "DeneyapOnar-Tam.zip").exists())
+        self.assertFalse((self.cikti / "KartOnar-Tam.zip").exists())
 
     def test_surum_sirasi_ve_host(self):
         surumler = ["1.4.3", "1.10.0", "5.8-arduino11", "5.8-arduino12", "5.8", "0.12.0-esp32-20260424"]
@@ -226,7 +226,7 @@ class PayloadTests(unittest.TestCase):
         except ph.HazirlamaHatasi as hata:
             kod_hata = str(hata)
         self.assertIn("Sembolik bağlantı", str(kod_hata))
-        self.assertFalse((self.cikti / "DeneyapOnar-Tam.zip").exists())
+        self.assertFalse((self.cikti / "KartOnar-Tam.zip").exists())
         (self.cikti / "payload" / "baglanti.txt").unlink()
         exe_baglanti = self.kok / "baglanti.exe"
         exe_baglanti.symlink_to(self.exe)

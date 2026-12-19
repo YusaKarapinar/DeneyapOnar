@@ -7,7 +7,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class WindowsOnarimOrtami : IOnarimOrtami
     {

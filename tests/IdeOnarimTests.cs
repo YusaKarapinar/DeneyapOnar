@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public sealed class IdeOnarimTests

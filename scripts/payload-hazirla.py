@@ -1,4 +1,4 @@
-"""Flaş paketini (DeneyapOnar-Tam.zip) manifest.json'dan hazırlar.
+"""Flaş paketini (KartOnar-Tam.zip) manifest.json'dan hazırlar.
 
 Düzen exe'nin okuduğu yollarla birebir aynıdır (src/Core/Onarim.cs PaketDeposu.Al,
 src/Core/Onarim.cs OnarimMotoru.CevrimdisiHazirla):
@@ -58,7 +58,7 @@ def dosya_adi(url):
 
 def indir(url, hedef):
     """URL'yi hedef dosyaya yazar. Testler bu fonksiyonu değiştirir."""
-    istek = urllib.request.Request(url, headers={"User-Agent": "DeneyapOnar-payload"})
+    istek = urllib.request.Request(url, headers={"User-Agent": "KartOnar-payload"})
     with urllib.request.urlopen(istek, timeout=120) as kaynak, open(hedef, "xb") as cikti:
         shutil.copyfileobj(kaynak, cikti, 1 << 20)
 
@@ -232,7 +232,7 @@ def boyut_yaz(n):
 def calistir(argv=None, yaz=print):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", type=Path, default=ROOT / "manifest.json")
-    ap.add_argument("--exe", type=Path, default=ROOT / "src" / "bin" / "Release" / "net48" / "DeneyapOnar.exe")
+    ap.add_argument("--exe", type=Path, default=ROOT / "src" / "bin" / "Release" / "net48" / "KartOnar.exe")
     ap.add_argument("--cikti", type=Path, default=ROOT / "dist", help="payload ve zip burada oluşur")
     ap.add_argument("--dry-run", action="store_true", help="indirmeden planı yazar")
     args = ap.parse_args(argv)
@@ -240,7 +240,7 @@ def calistir(argv=None, yaz=print):
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     plan, atlanan = ana_plan(manifest)
     payload = args.cikti / "payload"
-    zip_yolu = args.cikti / "DeneyapOnar-Tam.zip"
+    zip_yolu = args.cikti / "KartOnar-Tam.zip"
 
     yaz("Plan (payload\\ düzeni):")
     for g in plan:
@@ -269,7 +269,7 @@ def calistir(argv=None, yaz=print):
             for b in manifest.get("builtinTools", []):
                 g = builtin_girdisi(b)
                 yaz(f"  payload/{g.goreli.as_posix():52} {g.kimlik}")
-        yaz(f"Zip: {zip_yolu} (DeneyapOnar.exe + payload\\). --dry-run: hiçbir dosya yazılmadı.")
+        yaz(f"Zip: {zip_yolu} (KartOnar.exe + payload\\). --dry-run: hiçbir dosya yazılmadı.")
         return 0
 
     if not args.exe.is_file():
@@ -323,7 +323,7 @@ def calistir(argv=None, yaz=print):
         if yol.is_symlink():
             raise HazirlamaHatasi(f"Sembolik bağlantı reddedildi: {yol}")
     with zipfile.ZipFile(gecici_zip, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-        z.write(args.exe, "DeneyapOnar.exe")
+        z.write(args.exe, "KartOnar.exe")
         for yol in sorted(payload.rglob("*")):
             ad = Path("payload", yol.relative_to(payload)).as_posix()
             if yol.is_file():

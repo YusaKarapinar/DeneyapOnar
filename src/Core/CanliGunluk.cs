@@ -3,7 +3,7 @@ using System.Text;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     // Dosya G/Ç'si ve UI çağrıları bu kilidin dışında kalır.
     public sealed class CanliGunluk

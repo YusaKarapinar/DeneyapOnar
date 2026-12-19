@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class OturumTests
@@ -12,7 +12,7 @@ public class OturumTests
     {
         public string MakineAdi => "ATOLYE-01";
         public string UygulamaSurumu => "0.1.0";
-        public string LogDizini => "/tmp/deneyap-logs";
+        public string LogDizini => "/tmp/kartonar-logs";
         public DateTime Zaman = new DateTime(2026, 12, 19, 10, 0, 0);
         public Profil Profil;
         public Func<Profil> ProfilSec;

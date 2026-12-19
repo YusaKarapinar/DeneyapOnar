@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Net;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public sealed class LogGonderimiTests : IDisposable, ILogAktarici

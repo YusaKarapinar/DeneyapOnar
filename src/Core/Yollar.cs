@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public static class Yollar
     {

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public enum KontrolBolumu { Kurulum, Sistem }
     public enum SacDurumu { Bilinmiyor = -1, Kapali, Acik, Degerlendirme }

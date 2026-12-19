@@ -3,7 +3,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public class CanliGunlukTests
     {

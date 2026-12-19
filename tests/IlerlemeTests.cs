@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class IlerlemeTests

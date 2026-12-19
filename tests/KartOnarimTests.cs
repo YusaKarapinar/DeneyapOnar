@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Security.Cryptography;
 using System.Threading;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public sealed class KartOnarimTests

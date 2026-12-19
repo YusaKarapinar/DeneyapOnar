@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class WindowsOturumOrtami : IOturumOrtami
     {

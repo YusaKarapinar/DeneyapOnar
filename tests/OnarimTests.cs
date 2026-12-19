@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public sealed class OnarimTests : IDisposable

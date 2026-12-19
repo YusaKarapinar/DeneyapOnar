@@ -1,18 +1,18 @@
-# DeneyapOnar
+# KartOnar
 
-Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
+Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, `deneyap:esp32` ve `arduino:avr` kart paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
 
 ## Windows’ta indir
 
-Tarayıcının adres çubuğuna **[yusakarapinar.github.io/DeneyapOnar/i](https://yusakarapinar.github.io/DeneyapOnar/i)** yazıp Enter’a basın. `DeneyapOnar` adındaki büyük harflere dikkat edin.
+Tarayıcının adres çubuğuna **[yusakarapinar.github.io/KartOnar/i](https://yusakarapinar.github.io/KartOnar/i)** yazıp Enter’a basın. `KartOnar` adındaki büyük harflere dikkat edin.
 
 PowerShell’den de aynı adresi açabilirsiniz.
 
 ```powershell
-start https://yusakarapinar.github.io/DeneyapOnar/i
+start https://yusakarapinar.github.io/KartOnar/i
 ```
 
-Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [DeneyapOnar.exe’yi indir](https://github.com/YusaKarapinar/DeneyapOnar/releases/latest/download/DeneyapOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
+Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [KartOnar.exe’yi indir](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
 
 ## Linux üzerinde derleme
 
@@ -24,13 +24,13 @@ dotnet build -c Release
 dotnet test
 ```
 
-Çıktı `src/bin/Release/net48/DeneyapOnar.exe` dosyasıdır. Testler aynı çekirdek kaynaklarını .NET 10 ile derler ve Windows erişimini taklit eder. [Manifest](manifest.json) derlemede exe içine gömülür. [Kaynaklar ve doğrulama sınırları](docs/KAYNAKLAR.md) ayrı belgelenmiştir.
+Çıktı `src/bin/Release/net48/KartOnar.exe` dosyasıdır. Testler aynı çekirdek kaynaklarını .NET 10 ile derler ve Windows erişimini taklit eder. [Manifest](manifest.json) derlemede exe içine gömülür. [Kaynaklar ve doğrulama sınırları](docs/KAYNAKLAR.md) ayrı belgelenmiştir.
 
 ## Onarım
 
 Önce çalışmalarınızı kaydedin. Hedef hesabı onay ekranından kontrol edin. “Hepsini onar” yalnız kırmızı ve desteklenen satırları çalıştırır. Farklı sürümleri ve sağlıklı görünen IDE’yi satır düğmesinden onarabilirsiniz. Pencere başlığı etkin adımı gösterir (ör. `Adım 2/3 · Arduino IDE`). Her ara teşhiste kalan onarımlara göre toplam güncellenir. Uygulamanın doğrudan indirdiği dosyalar için pencere ve CLI aktarılan miktarı ve ortalama hızı gösterir. Sunucu boyutu bildirirse yüzde de görünür. 100 ms’den kısa indirmelerde hız gösterilmez. İptal etkin kurucunun bitmesini bekler.
 
-IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\DeneyapOnar\yedek\yyyyMMdd-HHmmss-fff-GUID altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız Deneyap URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
+IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\KartOnar\yedek\yyyyMMdd-HHmmss-fff-GUID altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız `deneyap:esp32` paket dizini URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
 
 ## Çevrimdışı içerik
 
@@ -49,17 +49,17 @@ Gövdede bilgisayar adı, exe sürümü, Windows build, teşhis satırları ve l
 Komut satırında linki yazdırmak için aşağıdaki komutu kullanın. Bu komut tarayıcı açmaz.
 
 ~~~powershell
-.\DeneyapOnar.exe --bildir | Out-Host
+.\KartOnar.exe --bildir | Out-Host
 ~~~
 
 ## Flaş paketi hazırlama
 
-DeneyapOnar-Tam.zip exe ile payload klasörünü birlikte taşır ve internetsiz çalışır. Hazırlama betiği manifest.json’daki her paketi indirir ve SHA256 değerini doğrular. Sürücü CAB dosyaları da URL’deki adıyla payload köküne konur. Özeti tutmayan dosya silinir, betik hata verir ve zip üretilmez. Mevcut manifestte tüm paketlerin SHA256 değeri tanımlıdır. Betik özeti tanımsız paketleri atlar ve listeler. Kart araçları paket dizinlerinden Windows için seçilir. arduino-cli her başlangıçta builtin keşif araçlarının en yeni sürümünü kurar. Bu araçlar manifestteki builtinTools listesine pinlidir ve staging\packages altına konur. Pin dizindeki en yeni sürümle uyuşmazsa betik hata verir.
+KartOnar-Tam.zip exe ile payload klasörünü birlikte taşır ve internetsiz çalışır. Hazırlama betiği manifest.json’daki her paketi indirir ve SHA256 değerini doğrular. Sürücü CAB dosyaları da URL’deki adıyla payload köküne konur. Özeti tutmayan dosya silinir, betik hata verir ve zip üretilmez. Mevcut manifestte tüm paketlerin SHA256 değeri tanımlıdır. Betik özeti tanımsız paketleri atlar ve listeler. Kart araçları paket dizinlerinden Windows için seçilir. arduino-cli her başlangıçta builtin keşif araçlarının en yeni sürümünü kurar. Bu araçlar manifestteki builtinTools listesine pinlidir ve staging\packages altına konur. Pin dizindeki en yeni sürümle uyuşmazsa betik hata verir.
 
 ~~~sh
 dotnet build -c Release
 python3 scripts/payload-hazirla.py --dry-run   # yalnız plan
-python3 scripts/payload-hazirla.py             # dist/DeneyapOnar-Tam.zip
+python3 scripts/payload-hazirla.py             # dist/KartOnar-Tam.zip
 python3 -m unittest discover -s scripts         # ağsız betik testleri
 ~~~
 
@@ -92,15 +92,15 @@ Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramDa
 Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki gibi bir boru hattı kullanın.
 
 ~~~powershell
-.\DeneyapOnar.exe --surum | Out-Host
-.\DeneyapOnar.exe --guncelle --kontrol | Out-Host
-.\DeneyapOnar.exe --guncelle | Out-Host
-.\DeneyapOnar.exe --teshis | Out-Host
-.\DeneyapOnar.exe --teshis --json | ConvertFrom-Json
-.\DeneyapOnar.exe --onar arduino:avr | Out-Host
-.\DeneyapOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
-.\DeneyapOnar.exe --uzak-destek durum | Out-Host
-Start-Process .\DeneyapOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandardOutput log-sonuc.txt
+.\KartOnar.exe --surum | Out-Host
+.\KartOnar.exe --guncelle --kontrol | Out-Host
+.\KartOnar.exe --guncelle | Out-Host
+.\KartOnar.exe --teshis | Out-Host
+.\KartOnar.exe --teshis --json | ConvertFrom-Json
+.\KartOnar.exe --onar arduino:avr | Out-Host
+.\KartOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
+.\KartOnar.exe --uzak-destek durum | Out-Host
+Start-Process .\KartOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandardOutput log-sonuc.txt
 ~~~
 
 `--surum` yalnız sürüm numarasını yazdırır. `--guncelle [--kontrol] [--on-surum]` GitHub Releases üzerinden çalışır. `--kontrol` dosya değiştirmeden `Güncel: 0.2.0` veya `Yeni sürüm var: 0.3.0` yazdırır. `--on-surum` ön sürümleri de değerlendirir. Kontrol bayrağı olmadan yeni sürüm varsa SHA256 ve çalışabilirlik doğrulanır, exe değiştirilir ve pencere açılmadan `Güncellendi: 0.2.0 → 0.3.0` yazdırılır. Ağ, özet veya çalıştırma hatasında çıkış kodu 1 olur.
@@ -115,6 +115,6 @@ Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve in
 
 Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı `id`, `durum` ve `mesaj` alanlarını içeren bir dizidir. Sistem bölümündeki `disk`, `cakisim` ve `sistem` satırları onarım hedefi değildir. `sistem` satırının `Bilgi` durumu çıkış kodunu etkilemez. Bu satırda ayrıca `windows`, `build`, `sac` (0 kapalı, 1 açık, 2 değerlendirme, -1 bilinmiyor) ve okunabildiğinde `ramToplamMb`, `ramBosMb` bulunur.
 
-Onarım öncesinde profil ve sistem sürücülerinin boş alanı seçilen hedeflerin tahmini ihtiyacıyla karşılaştırılır. Yetersiz alan onarımı durdurur. Gereken alanın 1,3 katından az yer kaldığında uyarıyla devam edilir. Loglar ProgramData\DeneyapOnar\logs altındadır.
+Onarım öncesinde profil ve sistem sürücülerinin boş alanı seçilen hedeflerin tahmini ihtiyacıyla karşılaştırılır. Yetersiz alan onarımı durdurur. Gereken alanın 1,3 katından az yer kaldığında uyarıyla devam edilir. Loglar ProgramData\KartOnar\logs altındadır.
 
 Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Flaş belleği çıkardıktan sonra da iki görevin çalıştığını doğrulayın.

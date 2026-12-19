@@ -5,10 +5,10 @@ using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     /// <summary>
-    /// C:\ProgramData\DeneyapOnar ve alt dizinlerini yalnız Yöneticiler ve SYSTEM yazabilir.
+    /// C:\ProgramData\KartOnar ve alt dizinlerini yalnız Yöneticiler ve SYSTEM yazabilir.
     /// ProgramData mirası Users'a dizin oluşturma, CREATOR OWNER'a tam yetki verir; öğrenci
     /// dizini önceden oluşturup yükseltilmiş işlemin kullandığı dosyaları değiştirebilir.
     /// </summary>
@@ -16,7 +16,7 @@ namespace DeneyapOnar
     {
         internal static string LogDizini => Path.Combine(Kok, "logs");
         public static readonly string Kok = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "KartOnar");
         private static readonly string[] altlar = { "surucu", "cache", "kuyruk", "logs", "yedek" };
         // Yükseltilmiş kodun çalıştırdığı veya kurduğu içerik; ağacın tamamı denetlenir.
         // logs ve yedek yalnız dizin düzeyinde denetlenir: yedek, öğrenci profilinden taşınan

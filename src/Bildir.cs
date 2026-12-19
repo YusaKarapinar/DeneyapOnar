@@ -8,7 +8,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static class Bildir
     {

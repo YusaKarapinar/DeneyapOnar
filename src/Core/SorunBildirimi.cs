@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class BildirimBilgisi
     {
@@ -17,7 +17,7 @@ namespace DeneyapOnar
     /// <summary>Token kullanmadan doldurulmuş GitHub issue linki üretir.</summary>
     public static class SorunBildirimi
     {
-        public const string Adres = "https://github.com/YusaKarapinar/DeneyapOnar/issues/new";
+        public const string Adres = "https://github.com/YusaKarapinar/KartOnar/issues/new";
         /// <summary>"Linki kopyala" ile verilen tam link.</summary>
         public const int UrlSiniri = 7000;
         /// <summary>ShellExecute URL yolu ~2048 karakterde kırılabilir; tarayıcıya verilen link.</summary>
@@ -116,7 +116,7 @@ namespace DeneyapOnar
             var govde = new StringBuilder();
             if (b.LogKodu != null) govde.Append("Log: ").Append(b.LogKodu).Append(" ").AppendLine(b.LogUrl);
             govde.Append("**Bilgisayar:** ").Append(Kod(Gizli(b.Bilgisayar))).Append('\n')
-                .Append("**DeneyapOnar:** ").Append(Kod(Gizli(b.Surum))).Append('\n')
+                .Append("**KartOnar:** ").Append(Kod(Gizli(b.Surum))).Append('\n')
                 .Append("**Windows:** ").Append(Kod(Gizli(b.Windows))).Append("\n\n### Teşhis\n");
             var ust = govde.ToString();
             if (Uzunluk(ust) > butce) throw new ArgumentException("URL sınırı başlık bilgisine yetmiyor.");

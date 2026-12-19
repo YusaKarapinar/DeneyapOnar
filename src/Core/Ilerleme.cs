@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class IlerlemeHesabi
     {
