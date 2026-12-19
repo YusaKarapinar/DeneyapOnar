@@ -36,17 +36,21 @@
     },
     {
       "id": "CP210x",
-      "version": "11.6.0",
-      "url": "https://www.silabs.com/documents/public/software/CP210x_Universal_Windows_Driver.zip",
-      "sha256": null,
-      "dogrulanmadi": "Üreticinin sunucusu Access Denied döndürdü."
+      "version": "11.3.0.176",
+      "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2023/07/c3243804-72b1-4759-be92-419e1d136cfe_4219fddfce9ffd061ba3ac85e809b08e3db667a8.cab",
+      "sha256": "2a9fd8f7ceb5a704ece04838d17a5034025f6dec9226b657d0715c2c9a650a5c",
+      "size": 204352,
+      "inf": "silabser.inf",
+      "usb": ["10C4:EA60", "10C4:EA63", "10C4:EA70", "10C4:EA71", "10C4:EA7A", "10C4:EA7B"]
     },
     {
       "id": "CH340",
-      "version": "4.0",
-      "url": "https://www.wch-ic.com/api/official/website/common/downloadFile?fileName=CH341SER.ZIP",
-      "sha256": null,
-      "dogrulanmadi": "Resmi indirme sayfasında özet yok. İndirme uç noktası ZIP yerine sayfayı yenileme uyarısı döndürdü."
+      "version": "3.9.2024.09",
+      "url": "https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2024/12/d148221c-a849-4521-adab-75fe4eeaae9f_a88ef9d328c06688d2addaac6e1a501465c88326.cab",
+      "sha256": "e0ad5d1fbca18e20b3a7a6befacabdc7238c95a6adbffa53e1b24614f2674929",
+      "size": 189899,
+      "inf": "CH341SER.INF",
+      "usb": ["1A86:5523", "1A86:7522", "1A86:7523", "1A86:E523"]
     }
   ],
   "otherCandidates": [

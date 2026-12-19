@@ -13,18 +13,18 @@ namespace DeneyapOnar
 {
     internal static class Bildir
     {
-        internal static string LogDizini => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar", "logs");
+        internal static string LogDizini => Path.Combine(KorumaliDizin.Kok, "logs");
 
         internal static BildirimBilgisi Topla(IEnumerable<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> satirlar,
-            Profil profil, string guncelLog, string haricLog)
+            Profil profil, string guncelLog, string haricLog, bool logDizini)
         {
             var bilgi = new BildirimBilgisi
             {
                 Bilgisayar = Environment.MachineName,
                 Surum = FileVersionInfo.GetVersionInfo(typeof(Bildir).Assembly.Location).ProductVersion,
                 Windows = WindowsSurumu(),
-                Log = OncekiLog(haricLog) + guncelLog,
+                // Log dizini KorumaliDizin.Hazirla ile doğrulanmadıysa yalnız oturum belleği kullanılır.
+                Log = (logDizini ? OncekiLog(haricLog) : "") + guncelLog,
             };
             foreach (var s in satirlar ?? Enumerable.Empty<(string, Sonuc, IKontrol)>())
                 bilgi.Satirlar.Add((s.Ad, s.Sonuc.Durum.ToString(), s.Sonuc.Mesaj));

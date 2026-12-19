@@ -85,6 +85,34 @@ namespace DeneyapOnar
         }
     }
 
+    /// <summary>
+    /// ProgramData dizin hazırlığının hata politikası. Salt okur ve acil yollar (teşhis, SSH kapatma/durum)
+    /// hazırlık başarısız olsa da log dosyası olmadan sürer. Yazan/kuran yollar hiçbir şey yapmaz.
+    /// </summary>
+    public static class Hazirlik
+    {
+        public static bool Yazan(Secenekler s) =>
+            s.Islem == "--onar" || (s.Islem == "--uzak-destek" && s.Hedef == "ac");
+
+        /// <summary>true: güvenli dizin ve log dizini hazır. false: salt okur yol, log dosyası yok.</summary>
+        public static bool Calistir(Action hazirla, bool yazan, Action<string> uyar)
+        {
+            try
+            {
+                hazirla();
+                return true;
+            }
+            catch (Exception hata) when (!(hata is OperationCanceledException))
+            {
+                if (yazan)
+                    throw new InvalidOperationException(
+                        "Güvenli çalışma dizini hazırlanamadı; işlem yapılmadı. " + hata.Message, hata);
+                uyar("Uyarı: Güvenli çalışma dizini hazırlanamadı. Log dosyasına yazılmayacak. " + hata.Message);
+                return false;
+            }
+        }
+    }
+
     public sealed class Secenekler
     {
         public string Islem, Hedef;
@@ -125,7 +153,7 @@ namespace DeneyapOnar
                 if (Hedef == "hepsi")
                 {
                     var guncel = liste().FirstOrDefault(s => s.Ad == satir.Ad).Sonuc;
-                    if (kontrol is SurucuKontrol || guncel?.Durum != Durum.Hata) continue;
+                    if (guncel?.Durum != Durum.Hata) continue;
                     if (guncel.KartTakiliDegil)
                     {
                         yaz("Bilgi: Kart takılı değil. Port onarımı atlandı.");

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -21,6 +22,20 @@ namespace DeneyapOnar
 
         public void Calistir(string arac, string exe, string arg, bool kullanici)
         {
+            var kod = Kod(arac, exe, arg, kullanici);
+            if (arac == "msiexec" && arg.StartsWith("/x ", StringComparison.Ordinal) && kod == 1605)
+            {
+                log("MSI zaten kaldırılmış.");
+                return;
+            }
+            YenidenBaslat |= Onarim.Cikis(arac, kod);
+        }
+
+        public void YenidenBaslatIste() => YenidenBaslat = true;
+
+        /// <summary>Komutu çalıştırır ve çıkış kodunu yorumlamadan döndürür.</summary>
+        public int Kod(string arac, string exe, string arg, bool kullanici)
+        {
             log(exe + " " + arg);
             var saat = Stopwatch.StartNew();
             int? kod = null;
@@ -31,24 +46,21 @@ namespace DeneyapOnar
                 sinir.Token.ThrowIfCancellationRequested();
                 kod = kullanici && !profil.YoneticiyeDonuldu
                     ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
-                    : Dogrudan(exe, arg, sinir.Token);
-                if (arac == "msiexec" && arg.StartsWith("/x ", StringComparison.Ordinal) && kod == 1605)
-                {
-                    log("MSI zaten kaldırılmış.");
-                    return;
-                }
-                YenidenBaslat |= Onarim.Cikis(arac, kod.Value);
+                    : Dogrudan(exe, arg, sinir.Token, arac == "pnputil" || arac == "expand"
+                        ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) : null);
+                return kod.Value;
             }
             catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
             { throw new TimeoutException(arac + " 30 dakika içinde tamamlanmadı."); }
             finally { log($"{arac} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
         }
 
-        private int Dogrudan(string exe, string arg, CancellationToken token)
+        private int Dogrudan(string exe, string arg, CancellationToken token, Encoding kodlama = null)
         {
             using (var surec = Process.Start(new ProcessStartInfo(exe, arg) {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory,
-                RedirectStandardOutput = true, RedirectStandardError = true
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = kodlama, StandardErrorEncoding = kodlama
             }))
             {
                 var cikti = surec.StandardOutput.ReadToEndAsync();

@@ -16,8 +16,18 @@ public class TeshisTests
         foreach (var id in new[] { "arduino-ide", "arduino-cli", "Win32-OpenSSH", "arduino:avr", "deneyap:esp32" })
             Assert.Equal(64, m.Bul(id).sha256.Length);
         Assert.StartsWith("https://", m.Bul("deneyap:esp32").index);
-        Assert.Equal("11.6.0", m.Bul("CP210x").version);
-        Assert.Equal("4.0", m.Bul("CH340").version);
+        foreach (var id in new[] { "CP210x", "CH340" })
+        {
+            Assert.Equal(64, m.Bul(id).sha256.Length);
+            Assert.StartsWith("https://catalog.s.download.windowsupdate.com/", m.Bul(id).url);
+            Assert.EndsWith(".cab", m.Bul(id).url);
+        }
+        Assert.Equal("11.3.0.176", m.Bul("CP210x").version);
+        Assert.Equal("silabser.inf", m.Bul("CP210x").inf);
+        Assert.Equal(204352, m.Bul("CP210x").size);
+        Assert.Equal("3.9.2024.09", m.Bul("CH340").version);
+        Assert.Equal("CH341SER.INF", m.Bul("CH340").inf);
+        Assert.Contains("1A86:7523", m.Bul("CH340").usb);
     }
 
     [Theory]
@@ -62,7 +72,8 @@ public class TeshisTests
         public Profil Hedef => new Profil("test", "SID", Path.GetTempPath());
         public Port[] Aygitlar;
         public string[] Surumler;
-        public bool SurucuVar(string ad) => Kurulu && ad == "CP210x";
+        public IEnumerable<string> SurucuSurumleri(string ad) =>
+            Kurulu && ad == "CP210x" ? new[] { "11.3.0.176" } : new string[0];
         public IEnumerable<string> PaketSurumleri(Paket paket) => Surumler ??
             (Kurulu && paket.id == "arduino:avr" ? new[] { "1.8.8" } : new string[0]);
         public IEnumerable<string> IdeSurumleri() => Kurulu ? new[] { "2.1.0" } : new string[0];
@@ -87,7 +98,7 @@ public class TeshisTests
     {
         var s = new Sahte();
         Assert.Equal(Durum.Hata, new PortKontrol(s, m).Calistir().Durum);
-        Assert.Equal(Durum.Hata, new SurucuKontrol(s, "CH340").Calistir().Durum);
+        Assert.Equal(Durum.Hata, new SurucuKontrol(s, m.Bul("CH340")).Calistir().Durum);
         Assert.Equal(Durum.Hata, new PaketKontrol(s, m.Bul("deneyap:esp32")).Calistir().Durum);
         Assert.Equal(Durum.Hata, new IdeKontrol(s, "2.3.11").Calistir().Durum);
     }
@@ -96,7 +107,7 @@ public class TeshisTests
     public void KuruluBilesenler()
     {
         var s = new Sahte { Kurulu = true };
-        Assert.Equal(Durum.Tamam, new SurucuKontrol(s, "CP210x").Calistir().Durum);
+        Assert.Equal(Durum.Tamam, new SurucuKontrol(s, m.Bul("CP210x")).Calistir().Durum);
         Assert.Equal(Durum.Tamam, new PaketKontrol(s, m.Bul("arduino:avr")).Calistir().Durum);
         Assert.Equal(Durum.Uyari, new IdeKontrol(s, "2.3.11").Calistir().Durum);
         Assert.Equal(Durum.Tamam, new IdeKontrol(s, "2.1.0").Calistir().Durum);
@@ -140,10 +151,12 @@ public class TeshisTests
     [Fact]
     public void KimliklerManifesttenGelir()
     {
-        Assert.Single(m.SurucuKimlikleri("CP210x"));
-        m.boards[0].usb = new[] { "1234:ABCD" };
-        Assert.Contains(@"USB\VID_1234&PID_ABCD", m.SurucuKimlikleri("CP210x"));
+        Assert.Equal(6, m.SurucuKimlikleri("CP210x").Length);
+        Assert.Contains(@"USB\VID_10C4&PID_EA63", m.SurucuKimlikleri("CP210x"));
+        m.Bul("CP210x").usb = new[] { "1234:ABCD" };
+        Assert.Equal(new[] { @"USB\VID_1234&PID_ABCD" }, m.SurucuKimlikleri("CP210x"));
         Assert.Throws<InvalidDataException>(() => m.SurucuKimlikleri("yok"));
+        Assert.Throws<InvalidDataException>(() => m.SurucuKimlikleri("arduino-ide"));
     }
 
     [Fact]
@@ -233,5 +246,82 @@ public class TeshisTests
         Assert.Contains("1.8.6, 1.8.7", sonuc.Mesaj);
         s.Surumler = new[] { "1.8.7", "1.8.8" };
         Assert.Equal(Durum.Tamam, kontrol.Calistir().Durum);
+    }
+
+    [Theory]
+    [InlineData("\"silabser.inf\"", "\"..\\\\silabser.inf\"")]
+    [InlineData("\"silabser.inf\"", "\"silabser.exe\"")]
+    [InlineData("\"10C4:EA63\"", "\"10C4:EA6\"")]
+    [InlineData("\"usb\": [\"10C4:EA60\", ", "\"usb\": [")]
+    [InlineData("204352", "0")]
+    public void GecersizSurucuGirdisi(string eski, string yeni)
+    {
+        using var kaynak = new StreamReader(typeof(Manifest).Assembly.GetManifestResourceStream("manifest.json"));
+        var json = kaynak.ReadToEnd();
+        Assert.Contains(eski, json);
+        using var veri = new MemoryStream(Encoding.UTF8.GetBytes(json.Replace(eski, yeni)));
+        Assert.Throws<InvalidDataException>(() => Manifest.Ayristir(veri));
+    }
+
+    [Theory]
+    [InlineData(new string[0], Durum.Hata)]
+    [InlineData(new[] { "3.5.2019.1" }, Durum.Uyari)]
+    [InlineData(new[] { "3.9.2024.09" }, Durum.Tamam)]
+    [InlineData(new[] { "3.9.2024.9" }, Durum.Tamam)]
+    [InlineData(new[] { "3.10.2025.1" }, Durum.Tamam)]
+    [InlineData(new[] { "3.5.2019.1", "3.9.2024.09" }, Durum.Tamam)]
+    [InlineData(new[] { "Bilinmiyor" }, Durum.Tamam)]
+    public void SurucuSurumu(string[] kurulu, Durum beklenen)
+    {
+        var sonuc = SurucuKontrol.Degerlendir(kurulu, "3.9.2024.09");
+        Assert.Equal(beklenen, sonuc.Durum);
+        if (beklenen == Durum.Uyari) Assert.Contains("eski", sonuc.Mesaj);
+    }
+
+    [Fact]
+    public void InfSurumuOkunur()
+    {
+        var ch = new[] { "[Version]", "Signature = \"$Chicago$\"", "DriverVer   = 09/16/2024, 3.9.2024.09",
+            "[Mfg.NTamd64]", "%CH340SER.DeviceDesc% = CH341SER_Install, USB\\VID_1A86&PID_7523" };
+        Assert.Equal("3.9.2024.09", Surucu.Surum(ch, m.SurucuKimlikleri("CH340"), out var eslesti));
+        Assert.True(eslesti);
+        Assert.Null(Surucu.Surum(ch, m.SurucuKimlikleri("CP210x"), out eslesti));
+        Assert.False(eslesti);
+        var yorum = new[] { "DriverVer=04/13/2023,11.3.0.176", "; USB\\VID_10C4&PID_EA60" };
+        Assert.Null(Surucu.Surum(yorum, m.SurucuKimlikleri("CP210x"), out eslesti));
+        var surumsuz = new[] { "x = y, usb\\vid_10c4&pid_ea60" };
+        Assert.Equal("Bilinmiyor", Surucu.Surum(surumsuz, m.SurucuKimlikleri("CP210x"), out eslesti));
+        Assert.Equal(Durum.Uyari, new SurucuKontrol(new Sabit("3.5.2019.1"), m.Bul("CH340")).Calistir().Durum);
+    }
+
+    private sealed class Sabit : ISistem
+    {
+        private readonly string surum;
+        public Sabit(string surum) => this.surum = surum;
+        public Profil Hedef => null;
+        public IEnumerable<string> SurucuSurumleri(string ad) => new[] { surum };
+        public IEnumerable<Port> Portlar() => new Port[0];
+        public IEnumerable<string> IdeSurumleri() => new string[0];
+        public IEnumerable<string> PaketSurumleri(Paket paket) => new string[0];
+    }
+
+    [Fact]
+    public void TurkceKulturdeSurucu()
+    {
+        var eski = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            var t = Manifest.Oku();
+            Assert.Equal("CH341SER.INF", t.Bul("CH340").inf);
+            Assert.Equal(Path.Combine("d", "CH341SER.INF"), Surucu.InfYolu("d", t.Bul("CH340")));
+            Assert.Equal(Path.Combine("d", "silabser.inf"), Surucu.InfYolu("d", t.Bul("CP210x")));
+            var satirlar = new[] { "DRIVERVER = 09/16/2024, 3.9.2024.09", "x = USB\\VID_1A86&PID_7523" };
+            Assert.Equal("3.9.2024.09", Surucu.Surum(satirlar, t.SurucuKimlikleri("CH340"), out var eslesti));
+            Assert.True(eslesti);
+            Assert.Equal("3.5.2019.1", Surucu.Surum(new[] { "driverver=01/01/2019,3.5.2019.1", "usb\\vid_1a86&pid_7523" },
+                t.SurucuKimlikleri("CH340"), out _));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = eski; }
     }
 }

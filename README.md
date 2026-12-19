@@ -1,6 +1,6 @@
 # DeneyapOnar
 
-Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. Sürücü kurulumu #2 sonuçlanana kadar kapalıdır.
+Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
 
 ## Linux üzerinde derleme
 
@@ -78,7 +78,7 @@ Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki
 .\DeneyapOnar.exe --uzak-destek durum | Out-Host
 ~~~
 
-Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr ve hepsi değerleridir. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
 
 Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı id, durum ve mesaj alanlarını içerir. Loglar ProgramData\DeneyapOnar\logs altındadır.
 

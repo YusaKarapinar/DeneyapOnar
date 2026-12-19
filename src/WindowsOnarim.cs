@@ -26,7 +26,7 @@ namespace DeneyapOnar
         private readonly PaketDeposu depo;
         private readonly Komut komut;
         private readonly string payload = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload");
-        private readonly string kok = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
+        private readonly string kok = KorumaliDizin.Kok;
         private static readonly string genel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Arduino IDE");
         public bool YenidenBaslat => komut.YenidenBaslat;
 
@@ -303,6 +303,44 @@ namespace DeneyapOnar
                 if (ozetler.Length != 1) throw new InvalidDataException("Araç özeti belirsiz veya eksik: " + ad);
                 Kopyala(dosya, Path.Combine(staging, ad), ozetler[0], islem);
             }
+        }
+
+        public string SurucuHazirla(Paket paket)
+        {
+            var cab = depo.Al(paket);
+            log("SHA256 doğrulandı " + cab);
+            return cab;
+        }
+
+        private static string SistemAraci(string ad)
+        {
+            // 32 bit süreçte System32 yönlendirilir; pnputil SysWOW64'te yoktur.
+            var klasor = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32";
+            var yol = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), klasor, ad);
+            if (!File.Exists(yol)) throw new FileNotFoundException("Sistem aracı bulunamadı: " + yol);
+            return yol;
+        }
+
+        public void SurucuKur(Paket paket, string cab)
+        {
+            // surucu\ açılışta KorumaliDizin.Hazirla ile yalnız Yöneticiler/SYSTEM yazabilir hâle getirildi.
+            var ust = Path.Combine(kok, "surucu");
+            KorumaliDizin.Dogrula(ust);
+            var gecici = Path.Combine(ust, Guid.NewGuid().ToString("N"));
+            // Doğrulama ile açma arasında CAB değiştirilemesin.
+            using (File.Open(cab, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                PaketDeposu.Dogrula(cab, paket.sha256);
+                var araclar = new Dictionary<string, string> {
+                    { "expand", SistemAraci("expand.exe") }, { "pnputil", SistemAraci("pnputil.exe") } };
+                var yenidenBaslat = Surucu.Kur(paket, cab, gecici, (arac, arg) => komut.Kod(arac, araclar[arac], arg, false),
+                    log, KorumaliDizin.Dogrula);
+                if (yenidenBaslat) komut.YenidenBaslatIste();
+                // 259 sessiz eksik kurulumu gizlemesin: INF sürücü deposunda görünmeli.
+                else if (!sistem.SurucuSurumleri(paket.id).Any())
+                    throw new IOException(paket.id + " sürücüsü kurulduktan sonra bulunamadı.");
+            }
+            log(paket.id + " sürücüsü " + paket.version + " kuruldu.");
         }
 
         public void KartKur(Paket paket)

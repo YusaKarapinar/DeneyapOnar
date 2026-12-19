@@ -152,4 +152,54 @@ public class DestekTests
         Assert.Equal(!yok, adimlar.Contains("port"));
         Assert.Equal("arduino:avr", adimlar[adimlar.Count - 1]);
     }
+
+    [Theory]
+    [InlineData("hepsi", new[] { "CP210x" })]
+    [InlineData("CH340", new[] { "CH340" })]
+    public void SurucuOnarimiSecilir(string hedef, string[] beklenen)
+    {
+        var m = Manifest.Oku();
+        var liste = new System.Collections.Generic.List<(string, Sonuc, IKontrol)> {
+            ("CP210x", new Sonuc(Durum.Hata, "yok"), new SurucuKontrol(null, m.Bul("CP210x"))),
+            ("CH340", new Sonuc(Durum.Uyari, "eski"), new SurucuKontrol(null, m.Bul("CH340")))
+        };
+        var adimlar = new System.Collections.Generic.List<string>();
+        var secim = Secenekler.Oku(new[] { "--onar", hedef });
+        Assert.False(secim.Onar(() => liste, k => adimlar.Add(k.Ad), () => true, _ => { }));
+        Assert.Equal(beklenen, adimlar);
+    }
+
+    [Theory]
+    [InlineData("--teshis", false)]
+    [InlineData("--teshis --json", false)]
+    [InlineData("--uzak-destek kapat", false)]
+    [InlineData("--uzak-destek durum", false)]
+    [InlineData("--bildir", false)]
+    [InlineData("--uzak-destek ac", true)]
+    [InlineData("--onar CH340", true)]
+    [InlineData("--onar hepsi --zorla", true)]
+    public void HazirlikHatasiYolaGore(string komut, bool yazan)
+    {
+        var secim = Secenekler.Oku(komut.Split(' '));
+        Assert.Equal(yazan, Hazirlik.Yazan(secim));
+        var uyarilar = new System.Collections.Generic.List<string>();
+        void Hata() => throw new UnauthorizedAccessException("ACL");
+        if (yazan)
+        {
+            var hata = Assert.Throws<InvalidOperationException>(() => Hazirlik.Calistir(Hata, true, uyarilar.Add));
+            Assert.Contains("işlem yapılmadı", hata.Message);
+            Assert.Empty(uyarilar);
+        }
+        else
+        {
+            Assert.False(Hazirlik.Calistir(Hata, false, uyarilar.Add));
+            Assert.Contains("ACL", Assert.Single(uyarilar));
+        }
+        Assert.True(Hazirlik.Calistir(() => { }, yazan, uyarilar.Add));
+    }
+
+    [Fact]
+    public void HazirlikIptaliYutulmaz() =>
+        Assert.Throws<OperationCanceledException>(() =>
+            Hazirlik.Calistir(() => throw new OperationCanceledException(), false, _ => { }));
 }
