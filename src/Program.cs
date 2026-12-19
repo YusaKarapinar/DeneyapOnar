@@ -51,7 +51,7 @@ namespace DeneyapOnar
             Text = "DeneyapOnar • Kurulum teşhisi";
             ArayuzuKur();
             hepsi.Click += async (s, e) => await Calistir(satirlar
-                .Where(x => x.Sonuc.Durum == Durum.Hata && Onarilabilir(x.Kontrol))
+                .Where(x => TopluOnarim.Uygun(x.Kontrol, x.Sonuc))
                 .Select(x => x.Kontrol).ToArray());
             iptal.Click += (s, e) =>
             {
@@ -172,7 +172,7 @@ namespace DeneyapOnar
             }
         }
 
-        private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol || k is SurucuKontrol;
+        private static bool Onarilabilir(IKontrol k) => TopluOnarim.Onarilabilir(k);
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
@@ -268,7 +268,7 @@ namespace DeneyapOnar
                     }
                 });
                 if (IsDisposed) return;
-                hepsi.Enabled = satirlar.Any(x => Onarilabilir(x.Kontrol) && x.Sonuc.Durum == Durum.Hata);
+                hepsi.Enabled = satirlar.Any(x => TopluOnarim.Uygun(x.Kontrol, x.Sonuc));
                 bilgi.Text = dur.IsCancellationRequested ? "Onarım durduruldu." :
                     secim.Length == 0 ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
                 bilgi.Text += logYolu == null ? " Log yazılamadı. Logu kopyalayın." : " Log kaydedildi.";

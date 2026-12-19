@@ -276,4 +276,15 @@ public class DestekTests
     public void HazirlikIptaliYutulmaz() =>
         Assert.Throws<OperationCanceledException>(() =>
             Hazirlik.Calistir(() => throw new OperationCanceledException(), false, _ => { }));
+    [Fact]
+    public void HepsiniOnarKartTakiliDegilkenPortuAtlar()
+    {
+        var m = Manifest.Oku();
+        var port = new PortKontrol(null, m);
+        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "kart yok", kartTakiliDegil: true)));
+        Assert.True(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "port meşgul")));
+        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Uyari, "eski")));
+        Assert.False(TopluOnarim.Uygun(port, null));
+        Assert.True(TopluOnarim.Uygun(new IdeKontrol(null, "2"), new Sonuc(Durum.Hata, "ide")));
+    }
 }
