@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Management;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using static System.Environment;
+
+namespace DeneyapOnar
+{
+    internal sealed class WindowsSistem : ISistem
+    {
+        private readonly Manifest manifest;
+        public Profil Hedef { get; }
+        public WindowsSistem(Manifest manifest, Profil hedef)
+        {
+            this.manifest = manifest;
+            Hedef = hedef;
+        }
+
+        public bool SurucuVar(string ad)
+        {
+            var kimlikler = manifest.SurucuKimlikleri(ad);
+            var inf = Path.Combine(GetFolderPath(SpecialFolder.Windows), "INF");
+            foreach (var yol in Directory.EnumerateFiles(inf, "oem*.inf"))
+                foreach (var satir in File.ReadLines(yol))
+                {
+                    var icerik = satir.Split(';')[0];
+                    if (kimlikler.Any(id => icerik.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0))
+                        return true;
+                }
+            return false;
+        }
+
+        public IEnumerable<Port> Portlar()
+        {
+            using (var sorgu = new ManagementObjectSearcher(
+                @"SELECT PNPDeviceID, ConfigManagerErrorCode FROM Win32_PnPEntity
+                  WHERE Present=True AND PNPDeviceID LIKE 'USB\\VID[_]%'"))
+            using (var sonuc = sorgu.Get())
+            {
+                foreach (ManagementObject aygit in sonuc)
+                using (aygit)
+                {
+                    var id = (string)aygit["PNPDeviceID"];
+                    if (manifest.Eslesmeler(id).Length == 0) continue;
+                    var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
+                    using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
+                    using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                    {
+                        var ad = anahtar?.GetValue("PortName") as string;
+                        yield return new Port {
+                            Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null,
+                            Kapsayici = dugum?.GetValue("ContainerID") as string,
+                            Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint?
+                        };
+                    }
+                }
+            }
+        }
+
+        private static string IdeSurumu(string dizin, string surum = null)
+        {
+            try
+            {
+                if (!Path.IsPathRooted(dizin)) return null;
+                var exe = Path.Combine(dizin, "Arduino IDE.exe");
+                if (!File.Exists(exe)) return null;
+                if (string.IsNullOrWhiteSpace(surum))
+                    surum = FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+                return string.IsNullOrWhiteSpace(surum) ? "Bilinmiyor" : surum;
+            }
+            catch (Exception hata) when (hata is ArgumentException || hata is IOException ||
+                hata is NotSupportedException || hata is UnauthorizedAccessException)
+            {
+                // Geçersiz veya artık erişilemeyen bir kurulum diğerlerini gizlemesin.
+                return null;
+            }
+        }
+
+        public IEnumerable<string> IdeSurumleri()
+        {
+            foreach (var dizin in new[] { Path.Combine(GetFolderPath(SpecialFolder.ProgramFiles), "Arduino IDE"),
+                Hedef.IdeKurulum })
+            {
+                var surum = IdeSurumu(dizin);
+                if (surum != null) yield return surum;
+            }
+            foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
+            {
+                var onEk = hive == RegistryHive.Users ? Hedef.Sid + @"\" : "";
+                using (var kok = RegistryKey.OpenBaseKey(hive, gorunum))
+                using (var liste = kok.OpenSubKey(onEk + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                {
+                    if (liste == null) continue;
+                    foreach (var id in liste.GetSubKeyNames())
+                    using (var kayit = liste.OpenSubKey(id))
+                    {
+                        var ad = kayit?.GetValue("DisplayName") as string;
+                        if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$",
+                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
+                        var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
+                        var surum = kayit.GetValue("DisplayVersion") as string;
+                        if (!string.IsNullOrWhiteSpace(dizin))
+                            surum = IdeSurumu(dizin, surum);
+                        if (!string.IsNullOrWhiteSpace(surum)) yield return surum;
+                    }
+                }
+            }
+        }
+
+        public IEnumerable<string> PaketSurumleri(Paket paket)
+        {
+            var ad = paket.id.Split(':');
+            var kok = Path.Combine(Hedef.Arduino15, "packages", ad[0], "hardware", ad[1]);
+            if (!Directory.Exists(kok)) yield break;
+            foreach (var dizin in Directory.EnumerateDirectories(kok))
+                if (File.Exists(Path.Combine(dizin, "platform.txt")) && File.Exists(Path.Combine(dizin, "boards.txt")))
+                    yield return Path.GetFileName(dizin);
+        }
+    }
+}

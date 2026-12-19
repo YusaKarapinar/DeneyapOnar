@@ -1,0 +1,226 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using DeneyapOnar;
+using Xunit;
+
+public class TeshisTests
+{
+    private readonly Manifest m = Manifest.Oku();
+
+    [Fact]
+    public void GomuluManifest()
+    {
+        Assert.Equal(7, m.packages.Length);
+        Assert.Equal(5, m.boards.Length);
+        foreach (var id in new[] { "arduino-ide", "arduino-cli", "Win32-OpenSSH", "arduino:avr", "deneyap:esp32" })
+            Assert.Equal(64, m.Bul(id).sha256.Length);
+        Assert.StartsWith("https://", m.Bul("deneyap:esp32").index);
+        Assert.Equal("11.6.0", m.Bul("CP210x").version);
+        Assert.Equal("4.0", m.Bul("CH340").version);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"abcd\"")]
+    public void AciklamasizVeyaBozukHashReddedilir(string hash)
+    {
+        using var kaynak = new StreamReader(typeof(Manifest).Assembly.GetManifestResourceStream("manifest.json"));
+        var json = kaynak.ReadToEnd().Replace("\"" + m.packages[0].sha256 + "\"", hash);
+        using var veri = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        Assert.Throws<InvalidDataException>(() => Manifest.Ayristir(veri));
+    }
+
+    [Theory]
+    [InlineData("2.3.11", true)]
+    [InlineData("2.3.11.0", true)]
+    [InlineData("2.3.11.1", false)]
+    [InlineData("2.3.1", false)]
+    [InlineData("2.3.11-beta", false)]
+    [InlineData(null, false)]
+    public void Surum(string v, bool beklenen) => Assert.Equal(beklenen, IdeKontrol.Uyumlu(v, "2.3.11"));
+
+    [Theory]
+    [InlineData(@"USB\VID_303A&PID_8147&MI_00\1", "Deneyap Kart 1A v2")]
+    [InlineData(@"usb\vid_1a86&pid_7523\x", "Arduino Uno klon")]
+    [InlineData(@"USB\VID_2341&PID_0043", "Arduino Uno R3")]
+    [InlineData(@"USB\VID_2A03&PID_0043", "Arduino Uno R3")]
+    [InlineData(@"USB\VID_2341&PID_0001", "Arduino Uno R3")]
+    [InlineData(@"USB\VID_2341&PID_0243", "Arduino Uno R3")]
+    [InlineData(@"USB\VID_2341&PID_006A", "Arduino Uno R3")]
+    public void KartKimligi(string id, string ad) => Assert.Equal(ad, Assert.Single(m.Eslesmeler(id)).name);
+
+    [Theory]
+    [InlineData(@"USB\VID_2341&PID_00430")]
+    [InlineData(@"USB\VID_2341&PID_7523")]
+    [InlineData(@"PCI\VID_2341&PID_0043")]
+    public void YanlisEslesmeYok(string id) => Assert.Empty(m.Eslesmeler(id));
+
+    private sealed class Sahte : ISistem
+    {
+        public bool Kurulu;
+        public Profil Hedef => new Profil("test", "SID", Path.GetTempPath());
+        public Port[] Aygitlar;
+        public string[] Surumler;
+        public bool SurucuVar(string ad) => Kurulu && ad == "CP210x";
+        public IEnumerable<string> PaketSurumleri(Paket paket) => Surumler ??
+            (Kurulu && paket.id == "arduino:avr" ? new[] { "1.8.8" } : new string[0]);
+        public IEnumerable<string> IdeSurumleri() => Kurulu ? new[] { "2.1.0" } : new string[0];
+        public IEnumerable<Port> Portlar()
+        {
+            if (Aygitlar != null) foreach (var aygit in Aygitlar) yield return aygit;
+            if (Kurulu) yield return new Port { Kod = 0, Ad = "COM8", Kimlik = @"USB\VID_10C4&PID_EA60\abc" };
+        }
+    }
+
+    [Fact]
+    public void OrtakKimlikModeliKesinlestirmez()
+    {
+        var sonuc = new PortKontrol(new Sahte { Kurulu = true }, m).Calistir();
+        Assert.Equal(Durum.Tamam, sonuc.Durum);
+        Assert.Contains("COM8", sonuc.Mesaj);
+        Assert.Contains("Deneyap Kart / Deneyap Kart 1A", sonuc.Mesaj);
+    }
+
+    [Fact]
+    public void Eksikler()
+    {
+        var s = new Sahte();
+        Assert.Equal(Durum.Hata, new PortKontrol(s, m).Calistir().Durum);
+        Assert.Equal(Durum.Hata, new SurucuKontrol(s, "CH340").Calistir().Durum);
+        Assert.Equal(Durum.Hata, new PaketKontrol(s, m.Bul("deneyap:esp32")).Calistir().Durum);
+        Assert.Equal(Durum.Hata, new IdeKontrol(s, "2.3.11").Calistir().Durum);
+    }
+
+    [Fact]
+    public void KuruluBilesenler()
+    {
+        var s = new Sahte { Kurulu = true };
+        Assert.Equal(Durum.Tamam, new SurucuKontrol(s, "CP210x").Calistir().Durum);
+        Assert.Equal(Durum.Tamam, new PaketKontrol(s, m.Bul("arduino:avr")).Calistir().Durum);
+        Assert.Equal(Durum.Uyari, new IdeKontrol(s, "2.3.11").Calistir().Durum);
+        Assert.Equal(Durum.Tamam, new IdeKontrol(s, "2.1.0").Calistir().Durum);
+    }
+
+    [Fact]
+    public void Esp32OrtakKimligi()
+    {
+        var kartlar = m.Eslesmeler(@"USB\VID_303A&PID_1001");
+        Assert.True(kartlar.Length > 1);
+        Assert.Contains(kartlar, k => k.name == "Deneyap Kart 1A v2");
+    }
+
+    [Theory]
+    [InlineData("2341:0043", "2341:00430")]
+    [InlineData("arduino-cli", "arduino-ide")]
+    [InlineData("https://github.com/", "http://github.com/")]
+    [InlineData("https://raw.githubusercontent.com/", "http://raw.githubusercontent.com/")]
+    [InlineData("CH340", "CH341")]
+    public void GecersizManifest(string eski, string yeni)
+    {
+        using var kaynak = new StreamReader(typeof(Manifest).Assembly.GetManifestResourceStream("manifest.json"));
+        using var veri = new MemoryStream(Encoding.UTF8.GetBytes(kaynak.ReadToEnd().Replace(eski, yeni)));
+        var hata = Assert.Throws<InvalidDataException>(() => Manifest.Ayristir(veri));
+        if (yeni == "CH341") Assert.Contains("CH341", hata.Message);
+    }
+
+    [Fact]
+    public void TurkceKulturdeUsb()
+    {
+        var eski = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            Assert.Single(m.Eslesmeler(@"usb\vid_2341&pid_006a"));
+            Assert.Empty(m.Eslesmeler(@"USB\VİD_2341&PıD_006A"));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = eski; }
+    }
+
+    [Fact]
+    public void KimliklerManifesttenGelir()
+    {
+        Assert.Single(m.SurucuKimlikleri("CP210x"));
+        m.boards[0].usb = new[] { "1234:ABCD" };
+        Assert.Contains(@"USB\VID_1234&PID_ABCD", m.SurucuKimlikleri("CP210x"));
+        Assert.Throws<InvalidDataException>(() => m.SurucuKimlikleri("yok"));
+    }
+
+    [Fact]
+    public void KonsolProfiliOncelikli()
+    {
+        var kok = Path.Combine(Path.GetTempPath(), "öğrenci");
+        var konsol = new Profil("öğrenci", "S1", kok);
+        var yonetici = new Profil("admin", "S2", Path.GetTempPath());
+        var hedef = Profil.Sec(konsol, yonetici);
+        Assert.Same(konsol, hedef);
+        Assert.False(hedef.YoneticiyeDonuldu);
+        Assert.Equal(Path.Combine(kok, "AppData", "Local", "Arduino15"), hedef.Arduino15);
+        Assert.Equal(Path.Combine(kok, "AppData", "Roaming", "arduino-ide"), hedef.IdeAyar);
+        Assert.Equal(Path.Combine(kok, "AppData", "Local", "Programs", "Arduino IDE"), hedef.IdeKurulum);
+        foreach (var eksik in new[] { null, new Profil("öğrenci", "S1", ""), new Profil("öğrenci", null, kok) })
+        {
+            var geri = Profil.Sec(eksik, yonetici);
+            Assert.True(geri.YoneticiyeDonuldu);
+            Assert.Equal(yonetici.Kok, geri.Kok);
+            Assert.Equal(yonetici.Sid, geri.Sid);
+        }
+    }
+
+    [Theory]
+    [InlineData(28, null)]
+    [InlineData(10, "COM8")]
+    [InlineData(0, null)]
+    public void TakiliAmaPortYok(int kod, string ad)
+    {
+        var s = new Sahte { Aygitlar = new[] { new Port {
+            Kimlik = @"USB\VID_2341&PID_0043", Kod = (uint)kod, Ad = ad } } };
+        var sonuc = new PortKontrol(s, m).Calistir();
+        Assert.Equal(Durum.Hata, sonuc.Durum);
+        Assert.Contains("kod " + kod, sonuc.Mesaj);
+        Assert.Contains("takılı değil", new PortKontrol(new Sahte(), m).Calistir().Mesaj);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("COM7")]
+    public void BilinmeyenKodTaramayiKesmez(string ad)
+    {
+        var sistem = new Sahte { Aygitlar = new[] {
+            new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = null, Ad = ad },
+            new Port { Kimlik = @"USB\VID_10C4&PID_EA60", Kod = 0, Ad = "COM8" }
+        } };
+        var sonuc = new PortKontrol(sistem, m).Calistir();
+        Assert.Equal(Durum.Hata, sonuc.Durum);
+        Assert.Contains("hata kodu bilinmiyor", sonuc.Mesaj);
+        Assert.Contains("COM8", sonuc.Mesaj);
+    }
+
+    [Fact]
+    public void BilesikAygit()
+    {
+        var s = new Sahte { Aygitlar = new[] {
+            new Port { Kimlik = @"USB\VID_303A&PID_1001", Kod = 0, Kapsayici = "A" },
+            new Port { Kimlik = @"USB\VID_303A&PID_1001&MI_00", Kod = 0, Kapsayici = "a", Ad = "COM5" }
+        } };
+        var kontrol = new PortKontrol(s, m);
+        Assert.Equal(Durum.Tamam, kontrol.Calistir().Durum);
+        s.Aygitlar[1].Ad = "";
+        Assert.Equal(2, kontrol.Calistir().Mesaj.Split("kod 0").Length - 1);
+        s.Aygitlar[1].Ad = "COM5";
+        s.Aygitlar[0].Kapsayici = "B";
+        Assert.Equal(Durum.Hata, kontrol.Calistir().Durum);
+    }
+
+    [Fact]
+    public void TumPaketSurumleri()
+    {
+        var s = new Sahte { Surumler = new[] { "1.8.7", "1.8.6" } };
+        var kontrol = new PaketKontrol(s, m.Bul("arduino:avr"));
+        var sonuc = kontrol.Calistir();
+        Assert.Equal(Durum.Uyari, sonuc.Durum);
+        Assert.Contains("1.8.6, 1.8.7", sonuc.Mesaj);
+        s.Surumler = new[] { "1.8.7", "1.8.8" };
+        Assert.Equal(Durum.Tamam, kontrol.Calistir().Durum);
+    }
+}

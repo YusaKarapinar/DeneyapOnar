@@ -1,0 +1,11 @@
+bin/
+obj/
+TestResults/
+payload/
+downloads/
+*.exe
+*.msi
+*.zip
+*.tar.*
+*.dll
+.vs/

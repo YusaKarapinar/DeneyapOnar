@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DeneyapOnar
+{
+    public interface ISistem
+    {
+        Profil Hedef { get; }
+        bool SurucuVar(string ad);
+        IEnumerable<Port> Portlar();
+        IEnumerable<string> IdeSurumleri();
+        IEnumerable<string> PaketSurumleri(Paket paket);
+    }
+
+    public sealed class Port
+    {
+        public string Ad, Kimlik, Kapsayici;
+        public uint? Kod;
+    }
+
+    public enum Durum { Tamam, Hata, Uyari }
+
+    public sealed class Sonuc
+    {
+        public Durum Durum { get; }
+        public string Mesaj { get; }
+        public Sonuc(Durum durum, string mesaj) { Durum = durum; Mesaj = mesaj; }
+    }
+
+    public interface IKontrol
+    {
+        string Ad { get; }
+        Sonuc Calistir();
+    }
+
+    public sealed class SurucuKontrol : IKontrol
+    {
+        private readonly ISistem sistem;
+        public string Ad { get; }
+        public SurucuKontrol(ISistem sistem, string ad) { this.sistem = sistem; Ad = ad; }
+        public Sonuc Calistir() => sistem.SurucuVar(Ad)
+            ? new Sonuc(Durum.Tamam, "Sürücü kurulu.")
+            : new Sonuc(Durum.Hata, "Sürücü bulunamadı.");
+    }
+
+    public sealed class PortKontrol : IKontrol
+    {
+        private readonly ISistem sistem;
+        private readonly Manifest manifest;
+        public string Ad => "COM portu";
+        public PortKontrol(ISistem sistem, Manifest manifest)
+        {
+            this.sistem = sistem;
+            this.manifest = manifest;
+        }
+
+        public Sonuc Calistir()
+        {
+            var liste = new List<string>();
+            bool hata = false;
+            var aygitlar = sistem.Portlar().ToArray();
+            foreach (var port in aygitlar)
+            {
+                var kartlar = manifest.Eslesmeler(port.Kimlik);
+                if (kartlar.Length == 0) continue;
+                var adaylar = string.Join(" / ", kartlar.Select(k => k.name));
+                if (port.Kod == 0 && !string.IsNullOrEmpty(port.Ad))
+                    liste.Add(port.Ad + " • " + adaylar);
+                else
+                {
+                    // Bileşik USB aygıtının üst düğümü ve JTAG arayüzü COM açmaz.
+                    if (port.Kod == 0 && !string.IsNullOrEmpty(port.Kapsayici) &&
+                        aygitlar.Any(a => a.Kod == 0 && !string.IsNullOrEmpty(a.Ad) &&
+                            string.Equals(a.Kapsayici, port.Kapsayici, StringComparison.OrdinalIgnoreCase))) continue;
+                    hata = true;
+                    if (!port.Kod.HasValue)
+                    {
+                        liste.Add($"Takılı, hata kodu bilinmiyor • {adaylar}");
+                        continue;
+                    }
+                    liste.Add(port.Kod == 0
+                        ? $"Takılı, COM portu bulunamadı (kod 0) • {adaylar}"
+                        : $"Takılı, sürücü eksik veya aygıt hatalı (kod {port.Kod}) • {adaylar}");
+                }
+            }
+            return liste.Count == 0
+                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.")
+                : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
+        }
+    }
+
+    public sealed class IdeKontrol : IKontrol
+    {
+        private readonly ISistem sistem;
+        private readonly string hedef;
+        public string Ad => "Arduino IDE";
+        public IdeKontrol(ISistem sistem, string hedef) { this.sistem = sistem; this.hedef = hedef; }
+
+        public static bool Uyumlu(string mevcut, string hedef)
+        {
+            return Version.TryParse(mevcut, out var a) && Version.TryParse(hedef, out var b)
+                && a.Major == b.Major && a.Minor == b.Minor && a.Build == b.Build
+                && Math.Max(0, a.Revision) == Math.Max(0, b.Revision);
+        }
+
+        public Sonuc Calistir() => Degerlendir(sistem.IdeSurumleri(), hedef);
+
+        internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
+        {
+            var bulunan = surumler.Distinct().OrderBy(v => v, StringComparer.Ordinal).ToArray();
+            if (bulunan.Length == 0) return new Sonuc(Durum.Hata, "Kurulum bulunamadı.");
+            return new Sonuc(bulunan.Any(v => Uyumlu(v, hedef)) ? Durum.Tamam : Durum.Uyari,
+                "Kurulu: " + string.Join(", ", bulunan) + " • Hedef: " + hedef);
+        }
+    }
+
+    public sealed class PaketKontrol : IKontrol
+    {
+        private readonly ISistem sistem;
+        private readonly Paket paket;
+        public string Ad => paket.id;
+        public PaketKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; this.paket = paket; }
+        public Sonuc Calistir() => IdeKontrol.Degerlendir(sistem.PaketSurumleri(paket), paket.version);
+    }
+}
