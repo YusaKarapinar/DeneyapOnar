@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace DeneyapOnar
 {
@@ -67,7 +68,7 @@ namespace DeneyapOnar
         /// <summary>Çıkış kodunu yorumlamadan ham sonuç döndürür.</summary>
         KomutSonucu HamCalistir(KomutIstegi istek);
 
-        /// <summary>HamCalistir + KomutPolitikasi.Degerlendir; bilgi varsa loglar, hata varsa fırlatır.</summary>
+        /// <summary>HamCalistir + KomutPolitikasi.Uygula; bilgi varsa loglar, hata varsa fırlatır.</summary>
         KomutSonucu Calistir(KomutIstegi istek);
     }
 
@@ -115,15 +116,15 @@ namespace DeneyapOnar
             {
                 case KomutAraci.MsiKur:
                     MsiMesgulKontrol(kod);
-                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true, "Windows yeniden başlatılmalı.");
+                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true);
                     throw HataOlustur(arac, kod, hata);
                 case KomutAraci.MsiKaldir:
                     MsiMesgulKontrol(kod);
                     if (kod == 1605) return new CikisKarari(false, "MSI zaten kaldırılmış.");
-                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true, "Windows yeniden başlatılmalı.");
+                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true);
                     throw HataOlustur(arac, kod, hata);
                 case KomutAraci.Nsis:
-                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true, "Windows yeniden başlatılmalı.");
+                    if (MsiYenidenBaslat(kod)) return new CikisKarari(true);
                     throw HataOlustur(arac, kod, hata);
                 case KomutAraci.Pnputil:
                     if (kod == 259)
@@ -134,10 +135,53 @@ namespace DeneyapOnar
                     throw HataOlustur(arac, kod, hata);
                 case KomutAraci.PowerShell:
                     if (kod == 1072) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
-                    throw HataOlustur(arac, kod, hata);
+                    throw KisaHataOlustur(kod, hata);
+                case KomutAraci.Varsayilan:
+                case KomutAraci.Takeown:
+                case KomutAraci.Netsh:
+                    throw KisaHataOlustur(kod, hata);
                 default:
                     throw HataOlustur(arac, kod, hata);
             }
+        }
+
+        /// <summary>Ham komut sonucuna çıkış politikasını uygular; CiktiyiLogla=true iken stderr iletiye eklenmez.</summary>
+        public static KomutSonucu Uygula(KomutIstegi istek, KomutSonucu ham, Action<string> log)
+        {
+            var karar = Degerlendir(istek.Arac, ham.Kod, istek.CiktiyiLogla ? null : ham.Hata);
+            if (karar.Bilgi != null) log?.Invoke(karar.Bilgi);
+            return new KomutSonucu(ham.Kod, ham.Cikti, ham.Hata, karar.YenidenBaslat);
+        }
+
+        /// <summary>KorumaliDizin sahiplik devri: 60 sn, yalnız hatada stderr loglanır, tüm arızalar UnauthorizedAccessException olur.</summary>
+        public static void Sahiplen(IKomut komut, Func<string, string> sistemAraci, string yol, Action<string> log)
+        {
+            // /R yok: özyineleme bağlantıları izleyip dizin dışındaki dosyaların sahipliğini alabilir.
+            var arg = "/A /F \"" + yol + "\"";
+            try
+            {
+                var sonuc = komut.HamCalistir(new KomutIstegi(KomutAraci.Takeown, sistemAraci("takeown.exe"), arg)
+                {
+                    LogMetni = "takeown " + arg,
+                    SureSiniri = TimeSpan.FromSeconds(60),
+                    CiktiyiLogla = false
+                });
+                if (sonuc.Kod != 0)
+                {
+                    if (!string.IsNullOrWhiteSpace(sonuc.Hata)) log?.Invoke(sonuc.Hata.Trim());
+                    throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol);
+                }
+            }
+            catch (Exception hata) when (hata is TimeoutException || hata is FileNotFoundException)
+            {
+                throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol, hata);
+            }
+        }
+
+        private static InvalidOperationException KisaHataOlustur(int kod, string hata)
+        {
+            var detay = string.IsNullOrWhiteSpace(hata) ? "" : " • " + hata.Trim();
+            return new InvalidOperationException("Çıkış " + kod + detay);
         }
 
         private static InvalidOperationException HataOlustur(KomutAraci arac, int kod, string hata)

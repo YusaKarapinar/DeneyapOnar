@@ -74,7 +74,7 @@ public class DestekTests
         var hata = Assert.Throws<InvalidOperationException>(() =>
             DestekPlani.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
         Assert.Equal(adim, adet);
-        Assert.Contains(kod == 1618 ? "başka bir kurulum" : "1603", hata.Message);
+        Assert.Equal(kod == 1618 ? KomutPolitikasi.MsiMesgul : "OpenSSH kurulumu başarısız. Çıkış kodu 1603", hata.Message);
     }
 
     [Fact]

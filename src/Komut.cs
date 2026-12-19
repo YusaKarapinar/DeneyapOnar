@@ -30,13 +30,8 @@ namespace DeneyapOnar
             return yol;
         }
 
-        public KomutSonucu Calistir(KomutIstegi istek)
-        {
-            var sonuc = HamCalistir(istek);
-            var karar = KomutPolitikasi.Degerlendir(istek.Arac, sonuc.Kod, sonuc.Hata);
-            if (karar.Bilgi != null) log(karar.Bilgi);
-            return new KomutSonucu(sonuc.Kod, sonuc.Cikti, sonuc.Hata, karar.YenidenBaslat);
-        }
+        public KomutSonucu Calistir(KomutIstegi istek) =>
+            KomutPolitikasi.Uygula(istek, HamCalistir(istek), log);
 
         public KomutSonucu HamCalistir(KomutIstegi istek)
         {

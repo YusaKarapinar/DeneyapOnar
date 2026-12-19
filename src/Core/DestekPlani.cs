@@ -93,7 +93,10 @@ namespace DeneyapOnar
             int kaldir = msi("/x");
             KomutPolitikasi.MsiMesgulKontrol(kaldir);
             int son = msi("/i");
-            var karar = KomutPolitikasi.Degerlendir(KomutAraci.MsiKur, son);
+            CikisKarari karar;
+            try { karar = KomutPolitikasi.Degerlendir(KomutAraci.MsiKur, son); }
+            catch (InvalidOperationException hata) when (son != 1618)
+            { throw new InvalidOperationException("OpenSSH kurulumu başarısız. Çıkış kodu " + son, hata); }
             bool yenidenBaslat = KomutPolitikasi.MsiYenidenBaslat(onar) ||
                 KomutPolitikasi.MsiYenidenBaslat(kaldir) || karar.YenidenBaslat;
             if (hizmetVar()) return yenidenBaslat;
