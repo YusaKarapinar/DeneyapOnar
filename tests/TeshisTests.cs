@@ -304,4 +304,24 @@ public class TeshisTests
         public IEnumerable<string> IdeSurumleri() => new string[0];
         public IEnumerable<string> PaketSurumleri(Paket paket) => new string[0];
     }
+
+    [Fact]
+    public void TurkceKulturdeSurucu()
+    {
+        var eski = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            var t = Manifest.Oku();
+            Assert.Equal("CH341SER.INF", t.Bul("CH340").inf);
+            Assert.Equal(Path.Combine("d", "CH341SER.INF"), Surucu.InfYolu("d", t.Bul("CH340")));
+            Assert.Equal(Path.Combine("d", "silabser.inf"), Surucu.InfYolu("d", t.Bul("CP210x")));
+            var satirlar = new[] { "DRIVERVER = 09/16/2024, 3.9.2024.09", "x = USB\\VID_1A86&PID_7523" };
+            Assert.Equal("3.9.2024.09", Surucu.Surum(satirlar, t.SurucuKimlikleri("CH340"), out var eslesti));
+            Assert.True(eslesti);
+            Assert.Equal("3.5.2019.1", Surucu.Surum(new[] { "driverver=01/01/2019,3.5.2019.1", "usb\\vid_1a86&pid_7523" },
+                t.SurucuKimlikleri("CH340"), out _));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = eski; }
+    }
 }

@@ -26,7 +26,7 @@ namespace DeneyapOnar
         private readonly PaketDeposu depo;
         private readonly Komut komut;
         private readonly string payload = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload");
-        private readonly string kok = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
+        private readonly string kok = KorumaliDizin.Kok;
         private static readonly string genel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Arduino IDE");
         public bool YenidenBaslat => komut.YenidenBaslat;
 
@@ -323,17 +323,22 @@ namespace DeneyapOnar
 
         public void SurucuKur(Paket paket, string cab)
         {
-            var gecici = Path.Combine(kok, "surucu", Guid.NewGuid().ToString("N"));
-            Yollar.BaglantiEngelle(gecici);
-            Directory.CreateDirectory(Path.GetDirectoryName(gecici));
+            // surucu\ açılışta KorumaliDizin.Hazirla ile yalnız Yöneticiler/SYSTEM yazabilir hâle getirildi.
+            var ust = Path.Combine(kok, "surucu");
+            KorumaliDizin.Dogrula(ust);
+            var gecici = Path.Combine(ust, Guid.NewGuid().ToString("N"));
             // Doğrulama ile açma arasında CAB değiştirilemesin.
             using (File.Open(cab, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 PaketDeposu.Dogrula(cab, paket.sha256);
                 var araclar = new Dictionary<string, string> {
                     { "expand", SistemAraci("expand.exe") }, { "pnputil", SistemAraci("pnputil.exe") } };
-                if (Surucu.Kur(paket, cab, gecici, (arac, arg) => komut.Kod(arac, araclar[arac], arg, false), log))
-                    komut.YenidenBaslatIste();
+                var yenidenBaslat = Surucu.Kur(paket, cab, gecici, (arac, arg) => komut.Kod(arac, araclar[arac], arg, false),
+                    log, KorumaliDizin.Dogrula);
+                if (yenidenBaslat) komut.YenidenBaslatIste();
+                // 259 sessiz eksik kurulumu gizlemesin: INF sürücü deposunda görünmeli.
+                else if (!sistem.SurucuSurumleri(paket.id).Any())
+                    throw new IOException(paket.id + " sürücüsü kurulduktan sonra bulunamadı.");
             }
             log(paket.id + " sürücüsü " + paket.version + " kuruldu.");
         }

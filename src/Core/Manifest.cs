@@ -44,7 +44,7 @@ namespace DeneyapOnar
                     (p.index != null && (!Uri.TryCreate(p.index, UriKind.Absolute, out var index) || index.Scheme != "https" ||
                         !Regex.IsMatch(p.indexSha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))) ||
                     !Regex.IsMatch(p.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z") || p.size <= 0 ||
-                    (p.inf != null && (!Regex.IsMatch(p.inf, @"\A[A-Za-z0-9_.-]+\.inf\z", RegexOptions.IgnoreCase) ||
+                    (p.inf != null && (!Regex.IsMatch(p.inf, @"\A[A-Za-z0-9_.-]+\.inf\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
                         p.usb == null || p.usb.Length == 0 || p.usb.Any(x => !UsbGecerli(x)))))
                     throw new InvalidDataException("Geçersiz paket: " + p.id);
 

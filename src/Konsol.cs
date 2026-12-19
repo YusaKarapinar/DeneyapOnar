@@ -37,7 +37,7 @@ namespace DeneyapOnar
             if (handle == IntPtr.Zero || handle == new IntPtr(-1)) AttachConsole(uint.MaxValue);
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
             var secim = Secenekler.Oku(args);
-            var dizin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar", "logs");
+            var dizin = Path.Combine(KorumaliDizin.Kok, "logs");
             var yol = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
             void Log(string satir)
             {
@@ -48,8 +48,10 @@ namespace DeneyapOnar
 
             try
             {
+                var hazirlik = KorumaliDizin.Hazirla();
                 Yollar.BaglantiEngelle(dizin);
                 Directory.CreateDirectory(dizin);
+                foreach (var satir in hazirlik) Log(satir);
                 if (secim == null)
                 {
                     Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");

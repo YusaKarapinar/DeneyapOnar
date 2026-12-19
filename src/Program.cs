@@ -213,12 +213,13 @@ namespace DeneyapOnar
             {
                 await Task.Run(() =>
                 {
-                    var dizin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                        "DeneyapOnar", "logs");
+                    var hazirlik = KorumaliDizin.Hazirla();
+                    var dizin = Path.Combine(KorumaliDizin.Kok, "logs");
                     Yollar.BaglantiEngelle(dizin);
                     Directory.CreateDirectory(dizin);
                     logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
                     log.Clear();
+                    foreach (var satir in hazirlik) Kaydet(satir);
                     if (secim.Length == 0) Yenile();
                     else
                     {

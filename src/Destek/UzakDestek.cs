@@ -89,16 +89,7 @@ namespace DeneyapOnar
             return acl;
         }
 
-        private static bool Guvenilir(FileSystemSecurity acl)
-        {
-            var tanim = new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0);
-            if (tanim.DiscretionaryAcl == null) return false;
-            var yazabilenler = acl.GetAccessRules(true, true, typeof(SecurityIdentifier))
-                .Cast<FileSystemAccessRule>().Where(k => k.AccessControlType == AccessControlType.Allow &&
-                    DestekPlani.Acl.Degistirebilir((int)k.FileSystemRights))
-                .Select(k => k.IdentityReference.Value);
-            return DestekPlani.Acl.Guvenilir(acl.GetOwner(typeof(SecurityIdentifier)).Value, yazabilenler);
-        }
+        private static bool Guvenilir(FileSystemSecurity acl) => KorumaliDizin.Guvenilir(acl);
 
         private void Durdur() => Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");
 
@@ -166,25 +157,9 @@ namespace DeneyapOnar
             if (!DestekPlani.Acl.TamYetkili.Contains(sahip) && sahip != ben)
                 throw new UnauthorizedAccessException("Dizin sahibi güvenilir değil: " + yol);
             // SYSTEM görevinin çalıştıracağı dosyanın üst dizininde silme/değiştirme hakkı bırakma.
-            var yeni = new DirectorySecurity();
-            yeni.SetOwner(new SecurityIdentifier(DestekPlani.Yoneticiler));
-            yeni.SetAccessRuleProtection(true, false);
-            foreach (var sid in DestekPlani.Acl.TamYetkili)
-                yeni.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.FullControl,
-                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-            yeni.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
-                    FileSystemRights.ReadAndExecute, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
-            dizin.SetAccessControl(yeni);
+            KorumaliDizin.AclUygula(yol);
             if (yol == ssh) return;
-            // Öğrenci oturumunda çalışan CLI önbelleği okuyup çalıştırabilmeli.
-            var cache = Path.Combine(yol, "cache");
-            Yollar.BaglantiEngelle(cache);
-            var depo = Directory.CreateDirectory(cache);
-            var izin = depo.GetAccessControl();
-            izin.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
-                FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
-                PropagationFlags.None, AccessControlType.Allow));
-            depo.SetAccessControl(izin);
+            KorumaliDizin.CacheOkunur(Path.Combine(yol, "cache"));
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

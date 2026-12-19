@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -45,7 +46,8 @@ namespace DeneyapOnar
                 sinir.Token.ThrowIfCancellationRequested();
                 kod = kullanici && !profil.YoneticiyeDonuldu
                     ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
-                    : Dogrudan(exe, arg, sinir.Token);
+                    : Dogrudan(exe, arg, sinir.Token, arac == "pnputil" || arac == "expand"
+                        ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) : null);
                 return kod.Value;
             }
             catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
@@ -53,11 +55,12 @@ namespace DeneyapOnar
             finally { log($"{arac} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
         }
 
-        private int Dogrudan(string exe, string arg, CancellationToken token)
+        private int Dogrudan(string exe, string arg, CancellationToken token, Encoding kodlama = null)
         {
             using (var surec = Process.Start(new ProcessStartInfo(exe, arg) {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory,
-                RedirectStandardOutput = true, RedirectStandardError = true
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = kodlama, StandardErrorEncoding = kodlama
             }))
             {
                 var cikti = surec.StandardOutput.ReadToEndAsync();

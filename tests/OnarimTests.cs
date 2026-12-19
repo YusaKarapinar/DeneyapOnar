@@ -242,6 +242,28 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Fact]
+    public void DogrulamaReddederseKurulumYok()
+    {
+        var gecici = Path.Combine(kok, "tmp");
+        var cagrilar = new List<string>();
+        int Calistir(string arac, string arg)
+        {
+            cagrilar.Add(arac);
+            File.WriteAllText(Path.Combine(gecici, "CH341SER.INF"), "x");
+            return 0;
+        }
+        var dogrulanan = new List<string>();
+        Assert.Throws<UnauthorizedAccessException>(() => Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }, yol =>
+        {
+            dogrulanan.Add(yol);
+            if (yol.EndsWith(".INF")) throw new UnauthorizedAccessException();
+        }));
+        Assert.Equal(new[] { gecici, Path.Combine(gecici, "CH341SER.INF") }, dogrulanan);
+        Assert.Equal(new[] { "expand" }, cagrilar);
+        Assert.False(Directory.Exists(gecici));
+    }
+
+    [Fact]
     public void InfYoksaPnputilYok()
     {
         var gecici = Path.Combine(kok, "tmp");
