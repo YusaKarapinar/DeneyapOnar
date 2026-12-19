@@ -7,6 +7,16 @@ namespace DeneyapOnar
 {
     public class OturumKomutuTests
     {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(17762)]
+        public void EskiVeyaBilinmeyenSurumdePowerShellGizliBaslar(int build)
+        {
+            var komut = OturumKomutu.Hazirla("sys", "cli", "list", "log", build);
+            Assert.Equal(Path.Combine("sys", @"WindowsPowerShell\v1.0\powershell.exe"), komut.Yol);
+            Assert.StartsWith("-WindowStyle Hidden -NoProfile -NonInteractive -EncodedCommand ", komut.Argumanlar);
+        }
+
         [Fact]
         public void CikisKoduEksikVeyaGecersizseBasariDonmez()
         {
@@ -26,7 +36,7 @@ namespace DeneyapOnar
         public void KonsolsuzOturumCiktilariVeCikisKodunuKorur()
         {
             const string sistem = @"C:\Windows Test\System32";
-            var komut = OturumKomutu.Hazirla(sistem, @"C:\Ali'nin yolu\cli.exe", "core list", @"C:\Özel Alan\sonuç");
+            var komut = OturumKomutu.Hazirla(sistem, @"C:\Ali'nin yolu\cli.exe", "core list", @"C:\Özel Alan\sonuç", 17763);
             Assert.Equal(Path.Combine(sistem, "conhost.exe"), komut.Yol);
             var ps = Path.Combine(sistem, @"WindowsPowerShell\v1.0\powershell.exe");
             var bas = "--headless \"" + ps + "\" -NoProfile -NonInteractive -EncodedCommand ";

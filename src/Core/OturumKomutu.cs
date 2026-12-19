@@ -16,7 +16,7 @@ namespace DeneyapOnar
             return kod;
         }
 
-        public static (string Yol, string Argumanlar) Hazirla(string sistem, string exe, string arg, string cikti)
+        public static (string Yol, string Argumanlar) Hazirla(string sistem, string exe, string arg, string cikti, int build)
         {
             // Görev Zamanlayıcı stdout/stderr döndürmez. Yönlendirmeyi sınırlı oturum yapar.
             string betik = "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath " + Deger(exe) +
@@ -24,9 +24,10 @@ namespace DeneyapOnar
                 Deger(cikti + ".out") + " -RedirectStandardError " + Deger(cikti + ".err") +
                 "; Set-Content -LiteralPath " + Deger(cikti + ".kod") + " -Encoding ASCII -Value $p.ExitCode; exit $p.ExitCode";
             var ps = Path.Combine(sistem, @"WindowsPowerShell\v1.0\powershell.exe");
-            return (Path.Combine(sistem, "conhost.exe"),
-                "--headless \"" + ps + "\" -NoProfile -NonInteractive -EncodedCommand " +
-                Convert.ToBase64String(Encoding.Unicode.GetBytes(betik)));
+            string argumanlar = "-NoProfile -NonInteractive -EncodedCommand " +
+                Convert.ToBase64String(Encoding.Unicode.GetBytes(betik));
+            if (build < 17763) return (ps, "-WindowStyle Hidden " + argumanlar);
+            return (Path.Combine(sistem, "conhost.exe"), "--headless \"" + ps + "\" " + argumanlar);
         }
     }
 }
