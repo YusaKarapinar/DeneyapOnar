@@ -75,7 +75,8 @@ public class OturumTests
         public DateTime Simdi() => Zaman;
         public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return new List<string>(); }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
-        public Manifest ManifestOku() => Manifest.Oku();
+        public bool ManifestHatasi;
+        public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Manifest.Oku();
         public ISistem SistemOlustur(Manifest manifest, Profil profil) { Sistem.Hedef = profil; return Sistem; }
         public (IOnarim Islem, Func<bool> YenidenBaslat) OnarimOlustur(
             Profil profil, Manifest manifest, Func<string, bool> sor,
@@ -236,6 +237,26 @@ public class OturumTests
         Assert.True(r2.HataVar);
         Assert.Empty(ortam2.Onarim.Calisan);
         Assert.Contains(r2.Bildirimler, b => b.Contains("Konsol kullanıcısı değişti"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdimSonrasiProfilVeyaManifestKaybiHataBildirir(bool manifest)
+    {
+        var ortam = new SahteOrtam();
+        ortam.Onarim.OnarimSonrasi = _ =>
+        {
+            if (manifest) ortam.ManifestHatasi = true;
+            else ortam.Profil = new Profil("yeni", "S-2", "/yeni");
+        };
+        var mesajlar = new List<string>();
+        var sonuc = new Oturum(ortam).Onar(OnarimHedefi.Tumu(), _ => true, false,
+            CancellationToken.None, mesaj: mesajlar.Add);
+        Assert.True(sonuc.HataVar);
+        Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
+        Assert.Equal("Konsol kullanıcısı değişti.", Assert.Single(sonuc.Bildirimler));
+        Assert.Contains("Konsol kullanıcısı değişti.", mesajlar);
     }
 
     [Fact]

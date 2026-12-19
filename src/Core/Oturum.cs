@@ -322,6 +322,17 @@ namespace DeneyapOnar
                 SonTeshis = sonraki.Teshis;
                 yenidenBaslat = kurulum.YenidenBaslat();
                 bool profilDegisti = sonraki.Teshis.Profil?.Sid != sid || sonraki.Teshis.Manifest == null;
+                if (profilDegisti)
+                {
+                    hataVar = true;
+                    const string uyari = "Konsol kullanıcısı değişti.";
+                    if (!bildirimler.Any(b => b.EndsWith(uyari, StringComparison.Ordinal)))
+                    {
+                        Kaydet(uyari, onarimHatasi: true);
+                        mesaj?.Invoke(uyari);
+                        bildirimler.Add(uyari);
+                    }
+                }
                 bool kalanVar = false;
                 if (hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !profilDegisti)
                 {
