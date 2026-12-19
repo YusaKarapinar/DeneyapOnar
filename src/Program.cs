@@ -130,7 +130,7 @@ namespace DeneyapOnar
             hepsi.Enabled = ac.Enabled = kapat.Enabled = bildir.Enabled = false;
             ilerleme.Visible = true;
             geriBildirim.Text = "";
-            bilgi.Text = baslat ? "Uzak destek açılıyor…" : "Uzak destek kapatılıyor…";
+            bilgi.Text = GunlukSatiri.DestekBasladi(baslat);
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
             try
             {
@@ -145,10 +145,10 @@ namespace DeneyapOnar
                     // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
                     oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
                     if (baslat) islem.Ac(); else islem.Kapat();
-                    oturum.Kaydet(baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.");
+                    oturum.Kaydet(GunlukSatiri.DestekBitti(baslat));
                 });
-                bilgi.Text = baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
-                if (islem.YenidenBaslat) MessageBox.Show(this, "Windows yeniden başlatılmalı.", Text);
+                bilgi.Text = GunlukSatiri.DestekBitti(baslat);
+                if (islem.YenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
@@ -215,7 +215,7 @@ namespace DeneyapOnar
                 });
                 if (IsDisposed) return;
                 hepsi.Enabled = oturum.SonTeshis?.TopluOnarilabilir == true;
-                bilgi.Text = dur.IsCancellationRequested ? "Onarım durduruldu." :
+                bilgi.Text = dur.IsCancellationRequested ? GunlukSatiri.Durduruldu :
                     hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
                 bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Logu kopyalayın." : " Log kaydedildi.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);

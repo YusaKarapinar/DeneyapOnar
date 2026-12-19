@@ -38,7 +38,7 @@ namespace DeneyapOnar
             if (istek == null) throw new ArgumentNullException(nameof(istek));
             if (istek.KullaniciOturumu && profil == null)
                 throw new InvalidOperationException("Kullanıcı oturumu için hedef profil gerekli.");
-            var logSatiri = istek.LogMetni ?? (istek.Exe + " " + istek.Arguman).TrimEnd();
+            var logSatiri = KomutPolitikasi.BaslangicLogu(istek);
             if (logSatiri.Length > 0) log(logSatiri);
             var saat = Stopwatch.StartNew();
             int? kod = null;
