@@ -34,7 +34,10 @@ namespace DeneyapOnar
             log($"{ad} • çıkış 0 • {saat.ElapsedMilliseconds} ms");
         }
 
-        private string Komut(string exe, string arg, bool kurucu = false, Encoding kodlama = null)
+        private string Komut(string exe, string arg, Encoding kodlama = null) =>
+            Calistir(exe, arg, false, kodlama).Cikti;
+
+        private (string Cikti, int Kod) Calistir(string exe, string arg, bool kurucu, Encoding kodlama = null)
         {
             var saat = Stopwatch.StartNew();
             if (exe == ps && arg.Contains("-File")) log(exe + " " + arg);
@@ -62,12 +65,11 @@ namespace DeneyapOnar
                 log($"{Path.GetFileName(exe)} • çıkış {kod} • {saat.ElapsedMilliseconds} ms");
                 if (kurucu)
                 {
-                    DestekPlani.MsiKontrol(kod);
                     if (kod == 3010) { YenidenBaslat = true; log("Windows yeniden başlatılmalı."); }
                 }
                 else if (exe == ps && kod == 1072) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
                 else if (kod != 0) throw new InvalidOperationException($"Çıkış {kod} • {hata.Result.Trim()}");
-                return sonuc.Result.Trim();
+                return (sonuc.Result.Trim(), kod);
             }
         }
 
@@ -216,7 +218,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                 (int?)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\sshd", "DeleteFlag", 0) == 1)
                 throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
             if (!HizmetVar() && durum == "Installed")
-                throw new InvalidOperationException("Windows OpenSSH kurulu ancak sshd hizmeti bulunamadı.");
+                log("Windows OpenSSH kurulu ancak sshd hizmeti eksik. Gömülü MSI kullanılacak.");
         }
 
         private void Kur()
@@ -229,9 +231,12 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                 using (var kilit = File.OpenRead(dosya))
                 {
                     PaketDeposu.Dogrula(dosya, Manifest.Oku().Bul("Win32-OpenSSH").sha256);
-                    var arg = "/i \"" + dosya + "\" /qn /norestart";
-                    log("msiexec " + arg);
-                    Komut(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), arg, true);
+                    DestekPlani.SshdKur(HizmetVar, kip =>
+                    {
+                        var arg = kip + " \"" + dosya + "\" /qn /norestart";
+                        log("msiexec " + arg);
+                        return Calistir(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), arg, true).Kod;
+                    });
                 }
             }
             finally { File.Delete(dosya); }

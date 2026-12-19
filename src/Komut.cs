@@ -86,8 +86,6 @@ namespace DeneyapOnar
             }
         }
 
-        private static string Deger(string s) => "'" + s.Replace("'", "''") + "'";
-
         private int Oturumda(string exe, string arg, bool cli, CancellationToken token)
         {
             dynamic servis = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
@@ -105,13 +103,12 @@ namespace DeneyapOnar
             string cikti = Path.Combine(profil.Arduino15, ad);
             if (cli)
             {
-                // Görev Zamanlayıcı stdout/stderr döndürmez. Yönlendirmeyi sınırlı oturum yapar.
-                string betik = "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath " + Deger(exe) +
-                    " -ArgumentList " + Deger(arg) + " -NoNewWindow -Wait -PassThru -RedirectStandardOutput " +
-                    Deger(cikti + ".out") + " -RedirectStandardError " + Deger(cikti + ".err") + "; exit $p.ExitCode";
-                eylem.Path = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-                eylem.Arguments = "-NoProfile -NonInteractive -EncodedCommand " +
-                    Convert.ToBase64String(Encoding.Unicode.GetBytes(betik));
+                var surum = Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", null);
+                int.TryParse(surum?.ToString(), out int build);
+                var komut = OturumKomutu.Hazirla(Environment.SystemDirectory, exe, arg, cikti, build);
+                eylem.Path = komut.Yol;
+                eylem.Arguments = komut.Argumanlar;
             }
             else { eylem.Path = exe; eylem.Arguments = arg; }
             eylem.WorkingDirectory = Path.GetDirectoryName(exe);
@@ -123,7 +120,11 @@ namespace DeneyapOnar
                 {
                     gorev = kok.GetTask(ad);
                     int kod = gorev.LastTaskResult;
-                    if (Onarim.GorevBitti((int)gorev.State, kod)) return kod;
+                    if (!Onarim.GorevBitti((int)gorev.State, kod)) continue;
+                    if (!cli) return kod;
+                    log($"Görev sonucu {kod}");
+                    Yollar.Yazilabilir(profil, cikti + ".kod");
+                    return OturumKomutu.KodOku(cikti + ".kod");
                 }
                 try { gorev.Stop(0); }
                 catch (Exception hata) { log(hata.Message); calisan.Stop(); }
@@ -133,12 +134,12 @@ namespace DeneyapOnar
             {
                 try { kok.DeleteTask(ad, 0); } catch (Exception hata) { log(hata.Message); }
                 if (cli)
-                    foreach (var yol in new[] { cikti + ".out", cikti + ".err" })
+                    foreach (var yol in new[] { cikti + ".out", cikti + ".err", cikti + ".kod" })
                         try
                         {
                             Yollar.Yazilabilir(profil, yol);
                             if (!File.Exists(yol)) continue;
-                            log(File.ReadAllText(yol));
+                            if (yol != cikti + ".kod") log(File.ReadAllText(yol));
                             File.Delete(yol);
                         }
                         catch (Exception hata) { log("Çıktı okunamadı: " + hata.Message); }

@@ -152,4 +152,13 @@ namespace DeneyapOnar
         public PaketKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; this.paket = paket; }
         public Sonuc Calistir() => IdeKontrol.Degerlendir(sistem.PaketSurumleri(paket), paket.version);
     }
+    public static class TopluOnarim
+    {
+        public static bool Onarilabilir(IKontrol kontrol) =>
+            kontrol is IdeKontrol || kontrol is PaketKontrol || kontrol is PortKontrol || kontrol is SurucuKontrol;
+
+        /// <summary>"Hepsini onar" bu satırı onarır mı? Kart takılı değilken port onarımı atlanır (CLI ile aynı kural).</summary>
+        public static bool Uygun(IKontrol kontrol, Sonuc sonuc) =>
+            Onarilabilir(kontrol) && sonuc != null && sonuc.Durum == Durum.Hata && !sonuc.KartTakiliDegil;
+    }
 }

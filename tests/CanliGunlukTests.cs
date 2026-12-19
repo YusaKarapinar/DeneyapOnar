@@ -1,0 +1,128 @@
+using System;
+using System.Text;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace DeneyapOnar
+{
+    public class CanliGunlukTests
+    {
+        [Theory]
+        [InlineData(DestekPlani.BekleyenKurulum, true)]
+        [InlineData(DestekPlani.BekleyenKurulum, false)]
+        [InlineData("Uzak destek işlemi başarısız. " + DestekPlani.BekleyenKurulum, false)]
+        [InlineData("Hata Windows başka bir kurulum yapıyor, yeniden başlatın.", false)]
+        [InlineData("Kurulum tamamlanamadı. Bilgisayarı yeniden başlatın.", false)]
+        public void YenidenBaslatmaOnerisiDestekHatasiniGizlemez(string mesaj, bool hata)
+        {
+            var log = new CanliGunluk();
+            log.Ekle("Uzak destek açılıyor…");
+            log.Ekle(mesaj, hata);
+            var ozet = log.YeniOzet();
+            Assert.Contains("✕", ozet);
+            Assert.Contains("yeniden başlatın", ozet);
+            Assert.DoesNotContain("⟳", ozet);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TekKayittakiCokSatirliHataBirKezOzetlenir(bool onarimHatasi)
+        {
+            var log = new CanliGunluk();
+            const string mesaj = "Hata • CLI başarısız\r\nException: ayrıntı\nUSB | Hata | bağlantı yok";
+            log.Ekle(mesaj, onarimHatasi);
+            Assert.Equal(1, log.YeniOzet().Split('✕').Length - 1);
+            Assert.Equal(mesaj + Environment.NewLine, log.ToString());
+            log.Ekle("Hata ikinci kayıt");
+            Assert.Equal(2, log.YeniOzet().Split('✕').Length - 1);
+        }
+
+        [Fact]
+        public void PaketlerBagimsizBirlesirVeHamVeriKorunur()
+        {
+            var log = new CanliGunluk();
+            var ilk = "2026-01-01T10:20:01 İndiriliyor https://ornek/CH340.cab?x=1";
+            log.Ekle(ilk);
+            log.Sonraki(3);
+            log.Ekle("İndiriliyor https://site/CP210x.cab");
+            log.Ekle(@"2026-01-01T10:20:04 SHA256 doğrulandı C:\cache\CH340.cab");
+            var ozet = log.YeniOzet();
+            Assert.Contains("10:20  ✓ CH340 sürücüsü indirildi ve doğrulandı  ·  3 sn", ozet);
+            Assert.Contains("⟳ CP210x sürücüsü indiriliyor", ozet);
+            Assert.DoesNotContain("CH340 sürücüsü indiriliyor", ozet);
+            Assert.StartsWith(ilk + Environment.NewLine, log.ToString());
+            Assert.Null(log.YeniOzet());
+        }
+
+        [Fact]
+        public void KurulumYalnizDogrulanincaBiter()
+        {
+            var log = new CanliGunluk(Manifest.Oku());
+            var paket = Manifest.Oku().Bul("CH340");
+            log.Ekle("İndiriliyor " + paket.url);
+            log.Ekle("SHA256 doğrulandı " + paket.url);
+            log.Ekle(@"C:\Windows\System32\expand.exe -F:* x");
+            Assert.Contains("CH340 sürücüsü hazırlanıyor", log.YeniOzet());
+            log.Ekle(@"C:\Windows\System32\pnputil.exe /add-driver x");
+            log.Ekle("pnputil çıkış 0 • 45 ms");
+            var ara = log.YeniOzet();
+            Assert.Contains("⟳ CH340 sürücüsü Windows’a kuruluyor", ara);
+            Assert.DoesNotContain("hazırlanıyor", ara);
+            log.Ekle("CH340 sürücüsü 3.8 kuruldu.");
+            var son = log.YeniOzet();
+            Assert.Contains("✓ CH340 sürücüsü kuruldu", son);
+            Assert.DoesNotContain("⟳", son);
+        }
+
+        [Fact]
+        public void CokSatirliTeshisVeHatalarOneriIcerir()
+        {
+            var log = new CanliGunluk();
+            log.Ekle("2026-01-01T09:01:00 PC\\profil\r\nIDE | Tamam | yol\r\nUSB | Uyari | Kart takılı değil.");
+            log.Ekle("FileNotFoundException: Arduino IDE.exe");
+            var ozet = log.YeniOzet();
+            Assert.Contains("09:01  ✓ IDE hazır", ozet);
+            Assert.Contains("⚠ USB", ozet);
+            Assert.Contains("yeniden bağlayın", ozet);
+            Assert.Contains("✕", ozet);
+            Assert.Contains("Arduino IDE’yi yükleyip", ozet);
+            Assert.DoesNotContain("profil", ozet);
+        }
+
+        [Fact]
+        public async Task EszamanliYazilanUzunKayitlarEksiksizAktarilir()
+        {
+            var log = new CanliGunluk();
+            var satir = new string('x', 8191) + "🔧";
+            var yazma = Task.Run(() => Parallel.For(0, 32, i => log.Ekle(satir + i)));
+            var ekran = new StringBuilder();
+            do
+            {
+                ekran.Append(log.Sonraki(8192));
+                await Task.Yield();
+            } while (!yazma.IsCompleted);
+            await yazma;
+            string parca;
+            while ((parca = log.Sonraki(8192)).Length > 0) ekran.Append(parca);
+            Assert.Equal(log.ToString(), ekran.ToString());
+            var satirlar = ekran.ToString().Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(32, satirlar.Length);
+            for (int i = 0; i < 32; i++) Assert.Contains(satir + i, satirlar);
+        }
+
+        [Fact]
+        public void ParcalarSiraliVeTekilKopyaEksiksiz()
+        {
+            var log = new CanliGunluk();
+            log.Ekle("ab🔧cd\r\nef");
+            Assert.Equal("ab", log.Sonraki(3));
+            Assert.Equal("🔧cd", log.Sonraki(5));
+            Assert.Equal("\r\nef" + Environment.NewLine, log.Sonraki(100));
+            Assert.Empty(log.Sonraki(100));
+            log.Ekle("son");
+            Assert.Equal("son" + Environment.NewLine, log.Sonraki(100));
+            Assert.Equal("ab🔧cd\r\nef" + Environment.NewLine + "son" + Environment.NewLine, log.ToString());
+        }
+    }
+}

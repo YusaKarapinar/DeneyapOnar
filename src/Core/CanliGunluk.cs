@@ -1,0 +1,169 @@
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+namespace DeneyapOnar
+{
+    // Dosya G/Ç'si ve UI çağrıları bu kilidin dışında kalır.
+    public sealed class CanliGunluk
+    {
+        private readonly StringBuilder metin = new StringBuilder();
+        private int okunan;
+
+        private readonly List<string> ozet = new List<string>();
+        private readonly Dictionary<string, int> etkin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> paketler = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private string surucu = "Sürücü";
+        private bool degisti;
+        private readonly Dictionary<string, DateTime> baslangic = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private DateTime zaman;
+
+        public CanliGunluk(Manifest manifest = null)
+        {
+            if (manifest == null) return;
+            foreach (var p in manifest.packages)
+                paketler[Dosya(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
+        }
+
+        private static string Dosya(string yol)
+        {
+            yol = yol.Split('?', '#')[0].Trim('"');
+            return yol.Substring(Math.Max(yol.LastIndexOf('/'), yol.LastIndexOf('\\')) + 1);
+        }
+
+        public string YeniOzet()
+        {
+            lock (metin)
+            {
+                if (!degisti) return null;
+                degisti = false;
+                return string.Join(Environment.NewLine, ozet);
+            }
+        }
+
+        private void Adim(string metin, string anahtar = null, bool bitti = false)
+        {
+            if (anahtar != null && etkin.TryGetValue(anahtar, out int i))
+            {
+                if (bitti && zaman > baslangic[anahtar] && baslangic[anahtar] != default)
+                    metin += $"  ·  {(zaman - baslangic[anahtar]).TotalSeconds:0} sn";
+                ozet[i] = metin;
+                if (bitti) etkin.Remove(anahtar);
+            }
+            else
+            {
+                if (anahtar != null && !bitti)
+                {
+                    etkin[anahtar] = ozet.Count;
+                    baslangic[anahtar] = zaman;
+                }
+                ozet.Add(metin);
+            }
+            degisti = true;
+        }
+
+        private void Ozetle(string satir, ref string saat, bool onarimHatasi, ref bool hataYazildi)
+        {
+            if (satir.Length >= 20 && satir[10] == 'T' && satir[19] == ' ' &&
+                DateTime.TryParseExact(satir.Substring(0, 19), "s", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out zaman))
+            {
+                saat = satir.Substring(11, 5) + "  ";
+                satir = satir.Substring(20);
+            }
+            var sonuc = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
+            if (sonuc.Length == 3 && sonuc[1] == "Tamam")
+                Adim(saat + "✓ " + sonuc[0] + " hazır");
+            else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
+            {
+                bool hata = sonuc[1] == "Hata";
+                if (hata && hataYazildi) return;
+                hataYazildi |= hata;
+                var oneri = Regex.IsMatch(satir, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
+                    ? "USB kablosunu kontrol edip kartı yeniden bağlayın."
+                    : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
+                Adim(saat + (hata ? "✕ " : "⚠ ") + sonuc[0] + "  " + sonuc[2] + "  " + oneri);
+            }
+            else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı "))
+            {
+                bool indir = satir.StartsWith("İndiriliyor ");
+                string dosya = Dosya(satir.Substring(indir ? "İndiriliyor ".Length : "SHA256 doğrulandı ".Length));
+                if (!paketler.TryGetValue(dosya, out string ad))
+                    ad = dosya.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)
+                        ? dosya.Substring(0, dosya.Length - 4) + " sürücüsü" : dosya;
+                if (ad.EndsWith(" sürücüsü")) surucu = ad;
+                string durum = indir ? " indiriliyor…" : etkin.ContainsKey(dosya) ? " indirildi ve doğrulandı" : " doğrulandı";
+                Adim(saat + (indir ? "⟳ " : "✓ ") + ad + durum, dosya, !indir);
+            }
+            else if (satir.EndsWith(" sürücüsü kuruluyor") || Regex.IsMatch(satir, @"(^|[\\/])expand(\.exe)? ", RegexOptions.IgnoreCase))
+            {
+                if (satir.EndsWith(" sürücüsü kuruluyor")) surucu = satir.Substring(0, satir.LastIndexOf(' '));
+                Adim(saat + "⟳ " + surucu + " hazırlanıyor…", "kurulum");
+            }
+            else if (Regex.IsMatch(satir, @"(^|[\\/])pnputil(\.exe)? /add-driver", RegexOptions.IgnoreCase))
+                Adim(saat + "⟳ " + surucu + " Windows’a kuruluyor…", "kurulum");
+            else if (satir.Contains(" sürücüsü ") && satir.EndsWith(" kuruldu."))
+                Adim(saat + "✓ " + satir.Split(' ')[0] + " sürücüsü kuruldu", "kurulum", true);
+            else if (satir.StartsWith("Uzak destek açıldı") || satir.StartsWith("Uzak destek kapatıldı"))
+                Adim(saat + "✓ " + satir, "destek", true);
+            else if (satir.StartsWith("Uzak destek açılıyor") || satir.StartsWith("Uzak destek kapatılıyor"))
+                Adim(saat + "⟳ " + satir, "destek");
+            else if (satir == "Ports=[]")
+                Adim(saat + "⚠ Kart takılı değil. USB kablosunu kontrol edip kartı yeniden bağlayın.");
+            else if (satir.StartsWith("Uyarı") || satir.StartsWith("Log yazılamadı") || satir == "Onarım durduruldu.")
+                Adim(saat + "⚠ " + satir + " Logu kopyalayıp destek ekibiyle paylaşın.");
+            else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
+                satir.Contains("Exception:") || satir == DestekPlani.BekleyenKurulum || onarimHatasi)
+            {
+                if (hataYazildi) return;
+                hataYazildi = true;
+                var oneri = YenidenBaslatma(satir) ? "Bilgisayarı yeniden başlatın."
+                    : satir.Contains("Arduino IDE.exe") ? "Arduino IDE’yi yükleyip yeniden deneyin."
+                    : "Teknik detayı kontrol edin ve logu kopyalayıp destek ekibiyle paylaşın.";
+                string konu = satir.Contains(" • ") ? satir.Split('•')[0].Trim() : "İşlem";
+                Adim(saat + "✕ " + konu + " tamamlanamadı. " + oneri,
+                    etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
+            }
+            else if (YenidenBaslatma(satir))
+                Adim(saat + "⚠ Bilgisayarı yeniden başlatın.");
+        }
+
+        private static bool YenidenBaslatma(string satir) =>
+            satir.IndexOf("yeniden başlat", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        public void Ekle(string satir, bool onarimHatasi = false)
+        {
+            lock (metin)
+            {
+                metin.AppendLine(satir);
+                zaman = default;
+                string saat = "";
+                bool hataYazildi = false;
+                foreach (var parca in (satir ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    Ozetle(parca, ref saat, onarimHatasi, ref hataYazildi);
+            }
+        }
+
+        public string Sonraki(int sinir)
+        {
+            if (sinir < 2) throw new ArgumentOutOfRangeException(nameof(sinir));
+            lock (metin)
+            {
+                int adet = Math.Min(sinir, metin.Length - okunan);
+                if (adet == 0) return "";
+                // RichTextBox'a ayrı çağrılarda yarım karakter veya CR/LF göndermeyelim.
+                char son = metin[okunan + adet - 1];
+                if (okunan + adet < metin.Length && (char.IsHighSurrogate(son) || son == '\r')) adet--;
+                var parca = metin.ToString(okunan, adet);
+                okunan += adet;
+                return parca;
+            }
+        }
+
+        public override string ToString()
+        {
+            lock (metin) return metin.ToString();
+        }
+    }
+}

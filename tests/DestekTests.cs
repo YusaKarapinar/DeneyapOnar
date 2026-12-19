@@ -7,6 +7,80 @@ using Xunit;
 public class DestekTests
 {
     [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "/i")]
+    [InlineData(2, "/i /fa")]
+    [InlineData(4, "/i /fa /x /i")]
+    public void HizmetGorulunceMsiAdimlariDurur(int hazir, string beklenen)
+    {
+        var komutlar = new System.Collections.Generic.List<string>();
+        var sorgular = new System.Collections.Generic.List<int>();
+        DestekPlani.SshdKur(() =>
+        {
+            sorgular.Add(komutlar.Count);
+            return komutlar.Count == hazir;
+        }, kip =>
+        {
+            komutlar.Add(kip);
+            return 0;
+        });
+        Assert.Equal(beklenen, string.Join(" ", komutlar));
+        Assert.Equal(hazir, sorgular[sorgular.Count - 1]);
+        Assert.Single(sorgular, adim => adim == hazir);
+        Assert.DoesNotContain(3, sorgular);
+    }
+
+    [Theory]
+    [InlineData(1603, 1603, 1603)]
+    [InlineData(0, 3010, 1605)]
+    [InlineData(0, 1603, 3010)]
+    public void AraMsiHatalarindanSonraSonKurulumuDener(int ilk, int onar, int kaldir)
+    {
+        var kodlar = new[] { ilk, onar, kaldir, 0 };
+        var kipler = new System.Collections.Generic.List<string>();
+        DestekPlani.SshdKur(() => kipler.Count == 4, kip =>
+        {
+            kipler.Add(kip);
+            return kodlar[kipler.Count - 1];
+        });
+        Assert.Equal("/i /fa /x /i", string.Join(" ", kipler));
+    }
+
+    [Theory]
+    [InlineData(1, 1618)]
+    [InlineData(2, 1618)]
+    [InlineData(3, 1618)]
+    [InlineData(4, 1603)]
+    public void MesgulMsiVeyaSonKurulumHatasiDurdurur(int adim, int kod)
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
+        Assert.Equal(adim, adet);
+        Assert.Contains(kod == 1618 ? "başka bir kurulum" : "1603", hata.Message);
+    }
+
+    [Fact]
+    public void OnarimSonundaHizmetYoksaHataVerir()
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => false, kip => { adet++; return 0; }));
+        Assert.Equal(4, adet);
+        Assert.Contains("sshd", hata.Message);
+    }
+
+    [Fact]
+    public void YenidenBaslatmaBeklerkenTekrarKurmaz()
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => false, kip => { adet++; return 3010; }));
+        Assert.Equal(1, adet);
+        Assert.Equal(DestekPlani.BekleyenKurulum, hata.Message);
+    }
+
+    [Theory]
     [InlineData("Installed", 1072, true)]
     [InlineData("InstallPending", 0, true)]
     [InlineData("UninstallPending", 1060, true)]
@@ -202,4 +276,15 @@ public class DestekTests
     public void HazirlikIptaliYutulmaz() =>
         Assert.Throws<OperationCanceledException>(() =>
             Hazirlik.Calistir(() => throw new OperationCanceledException(), false, _ => { }));
+    [Fact]
+    public void HepsiniOnarKartTakiliDegilkenPortuAtlar()
+    {
+        var m = Manifest.Oku();
+        var port = new PortKontrol(null, m);
+        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "kart yok", kartTakiliDegil: true)));
+        Assert.True(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "port meşgul")));
+        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Uyari, "eski")));
+        Assert.False(TopluOnarim.Uygun(port, null));
+        Assert.True(TopluOnarim.Uygun(new IdeKontrol(null, "2"), new Sonuc(Durum.Hata, "ide")));
+    }
 }
