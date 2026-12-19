@@ -22,8 +22,8 @@ namespace DeneyapOnar
         private readonly IKomut komut;
         public WindowsSshOrtami(Action<string> log = null)
         {
-            this.log = log;
-            komut = new Komut(log);
+            this.log = log ?? (_ => { });
+            komut = new Komut(this.log);
         }
 
         public string Ps(string kod)

@@ -180,15 +180,15 @@ namespace DeneyapOnar
 
         private void Adim(string ad, Action yap)
         {
-            var saat = Stopwatch.StartNew();
+            var sureOlcer = Stopwatch.StartNew();
             log(ad);
             try { yap(); }
             catch (Exception hata)
             {
-                log(GunlukSatiri.DestekHatasi(ad, saat.ElapsedMilliseconds, hata.Message));
+                log(GunlukSatiri.DestekHatasi(ad, sureOlcer.ElapsedMilliseconds, hata.Message));
                 throw new InvalidOperationException(ad + " başarısız. " + hata.Message, hata);
             }
-            log($"{ad} • çıkış 0 • {saat.ElapsedMilliseconds} ms");
+            log($"{ad} • çıkış 0 • {sureOlcer.ElapsedMilliseconds} ms");
         }
 
         private void Durdur() => ortam.Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");

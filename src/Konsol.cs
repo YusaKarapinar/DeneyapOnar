@@ -36,8 +36,9 @@ namespace DeneyapOnar
                         destek.Kapat();
                     }
                     var durum = destek.DurumOku();
-                    Yaz(durum.Metin(DateTime.Now));
-                    return durum.CikisKodu(secim.Hedef, destek.YenidenBaslat, DateTime.Now);
+                    var simdi = DateTime.Now;
+                    Yaz(durum.Metin(simdi));
+                    return durum.CikisKodu(secim.Hedef, destek.YenidenBaslat, simdi);
                 }
 
                 var teshis = oturum.Tara();
