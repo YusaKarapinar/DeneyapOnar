@@ -256,6 +256,134 @@ public sealed class OnarimTests : IDisposable
         Assert.Equal("COM2", Assert.Single(o.PortAdlari));
     }
 
+    private static string DosyaAdi(string url) => Path.GetFileName(new Uri(url).AbsolutePath);
+    private static string Ozet(byte[] veri) => Convert.ToHexString(SHA256.HashData(veri));
+
+    private static void PayloadYaz(OnarimOrtami o, string hata = null)
+    {
+        var ek = Path.Combine(o.PayloadDizini, "Arduino15");
+        var araclar = Directory.CreateDirectory(Path.Combine(ek, "staging", "packages")).FullName;
+        foreach (var dosya in o.Dosyalar)
+            File.WriteAllBytes(Path.Combine(o.PayloadDizini, Path.GetFileName(dosya.Key.AbsolutePath)), dosya.Value);
+        byte[] arac = [1, 2, 3];
+        File.WriteAllBytes(Path.Combine(araclar, "arac.zip"), hata == "arac" ? [0] : arac);
+        File.WriteAllText(Path.Combine(araclar, "arac.zip.sha256"), "yan dosya");
+        foreach (var p in o.Liste.packages.Where(p => p.index != null))
+        {
+            var ozet = hata == "belirsiz" && p.id == "arduino:avr" ? Ozet([4]) : Ozet(arac);
+            var veri = OnarimOrtami.Dizin(p, ozet);
+            if (hata == "platform" && p.id == "deneyap:esp32")
+                veri = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(veri).Replace(p.sha256, Ozet([5])));
+            File.WriteAllBytes(Path.Combine(ek, DosyaAdi(p.index)), veri);
+            if (hata != "dizin" || p.id != "arduino:avr") p.indexSha256 = Ozet(veri);
+        }
+    }
+
+    private static void Kart(OnarimOrtami o) =>
+        o.Motor().Calistir(new PaketKontrol(o, o.Liste.Bul("deneyap:esp32")), default, o.Gunluk.Add);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KartKaynaklariYamlVeKurulumDogrulanir(bool cevrimdisi)
+    {
+        using var o = new OnarimOrtami();
+        var p = o.Liste.Bul("deneyap:esp32");
+        var veri = o.Hedef.Arduino15;
+        var staging = Path.Combine(veri, "staging", "packages");
+        var index = Path.Combine(veri, DosyaAdi(p.index));
+        var cli = Path.Combine(o.GenelIdeDizini, "resources", "app", "lib", "backend", "resources", "arduino-cli.exe");
+        if (cevrimdisi)
+        {
+            PayloadYaz(o);
+            o.Dosyalar.Clear();
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(cli));
+            File.WriteAllText(cli, "ide");
+        }
+
+        var izinler = new List<string>();
+        o.IzinKontrolu = izinler.Add;
+        o.Komutta = k =>
+        {
+            Assert.True(k.KullaniciOturumu);
+            Assert.Equal(KomutAraci.ArduinoCli, k.Arac);
+            if (cevrimdisi) Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(k.Exe));
+            else Assert.Equal(cli, k.Exe);
+            var yaml = Assert.Single(Directory.GetFiles(veri, "*.yaml"));
+            Assert.StartsWith("--config-file \"" + yaml + "\" core ", k.Arguman);
+            var metin = File.ReadAllText(yaml);
+            Assert.Contains("data: '" + veri.Replace("'", "''") + "'", metin);
+            Assert.Contains(cevrimdisi ? new Uri(index).AbsoluteUri.Replace("'", "''") : p.index, metin);
+            Assert.Equal(cevrimdisi, metin.Contains("proxy: 'http://127.0.0.1:1'"));
+        };
+        Kart(o);
+        if (cevrimdisi)
+        {
+            Assert.Single(o.Komutlar);
+            Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(staging, "arac.zip")));
+            Assert.False(File.Exists(Path.Combine(staging, "arac.zip.sha256")));
+            Assert.Equal(p.indexSha256, Ozet(File.ReadAllBytes(index)));
+        }
+        else
+        {
+            Assert.Equal(2, o.Komutlar.Count);
+            Assert.EndsWith("core update-index", o.Komutlar[0].Arguman);
+        }
+        Assert.EndsWith("core install --skip-pre-uninstall --skip-post-install " + p.id + "@" + p.version,
+            o.Komutlar.Last().Arguman);
+        Assert.Equal(p.sha256, Ozet(File.ReadAllBytes(Path.Combine(staging, DosyaAdi(p.url)))));
+        var hedef = Path.Combine(veri, "packages", "deneyap", "hardware", "esp32", p.version);
+        Assert.Equal(new[] { hedef, Path.Combine(hedef, "boards.txt") }, izinler);
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+    }
+
+    [Theory]
+    [InlineData("dizin", "SHA256 uyuşmuyor")]
+    [InlineData("arac", "SHA256 uyuşmuyor")]
+    [InlineData("belirsiz", "Araç özeti belirsiz")]
+    [InlineData("platform", "Kart dizini manifest ile uyuşmuyor")]
+    public void BozukPayloadKurulumuDurdururVeEskiDiziniGeriAlir(string hata, string mesaj)
+    {
+        using var o = new OnarimOrtami();
+        PayloadYaz(o, hata);
+        var veri = Directory.CreateDirectory(o.Hedef.Arduino15).FullName;
+        var index = Path.Combine(veri, DosyaAdi(o.Liste.Bul("deneyap:esp32").index));
+        File.WriteAllText(index, "eski");
+        Assert.StartsWith(mesaj, Assert.Throws<InvalidDataException>(() => Kart(o)).Message);
+        Assert.Empty(o.Komutlar);
+        Assert.Equal("eski", File.ReadAllText(index));
+        Assert.Contains("Geri yüklendi " + index, o.Gunluk);
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CliHatasindaDonanimGeriYuklenirVeGeciciYamlSilinir(bool cevrimdisi)
+    {
+        using var o = new OnarimOrtami();
+        if (cevrimdisi) PayloadYaz(o);
+        var veri = o.Hedef.Arduino15;
+        var eski = Path.Combine(veri, "packages", "deneyap", "hardware", "esp32", "1.0");
+        Directory.CreateDirectory(eski);
+        var platform = Path.Combine(eski, "platform.txt");
+        File.WriteAllText(platform, "eski sürüm");
+        o.Komutta = k =>
+        {
+            if (!k.Arguman.Contains("core install")) return;
+            Assert.False(Directory.Exists(eski));
+            Directory.CreateDirectory(eski);
+            File.WriteAllText(platform, "yarım");
+            throw new IOException("CLI hatası");
+        };
+        Assert.Equal("CLI hatası", Assert.Throws<IOException>(() => Kart(o)).Message);
+        Assert.Equal("eski sürüm", File.ReadAllText(platform));
+        Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
+    }
+
     private sealed class SurucuKomutu(Func<string, string, int> calistir) : IKomut
     {
         public KomutSonucu HamCalistir(KomutIstegi istek) =>
