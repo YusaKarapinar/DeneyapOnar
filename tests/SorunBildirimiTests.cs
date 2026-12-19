@@ -74,12 +74,14 @@ namespace DeneyapOnar.Tests
             Assert.DoesNotContain(" ", url);
             Assert.DoesNotContain("\n", url);
             var govde = Coz(url, "body");
-            Assert.Contains("**Bilgisayar:** ATOLYE-07", govde);
-            Assert.Contains("**DeneyapOnar:** 0.1.0", govde);
-            Assert.Contains("**Windows:** Windows 11 24H2 build 26200.7462", govde);
-            Assert.Contains("- CP210x • Hata • Sürücü bulunamadı.", govde);
-            Assert.Contains("- deneyap:esp32 • Tamam • Kurulu: 2.1.1", govde);
+            Assert.Contains("**Bilgisayar:** `ATOLYE-07`", govde);
+            Assert.Contains("**DeneyapOnar:** `0.1.0`", govde);
+            Assert.Contains("**Windows:** `Windows 11 24H2 build 26200.7462`", govde);
+            Assert.Contains("- **CP210x** • Hata • `Sürücü bulunamadı.`", govde);
+            Assert.Contains("- **deneyap:esp32** • Tamam • `Kurulu: 2.1.1", govde);
             Assert.Contains("IDE kuruluyor", govde);
+            Assert.Contains("- **Profil** • Uyari • `Yönetici profili kullanılıyor: <kullanici> • C:\\Users\\<kullanici>`", govde);
+            Assert.Contains(@"Profil: C:\Users\<kullanici>" + "\n", govde);
             Assert.DoesNotContain("deneyap |", govde);
             Assert.DoesNotContain(@"Users\deneyap", govde);
             Assert.DoesNotContain("CASPER", govde);
@@ -99,7 +101,7 @@ namespace DeneyapOnar.Tests
             Assert.DoesNotContain("satır 00001", govde);
             Assert.Matches(@"_Log kırpıldı: son \d+ / 5000 satır\._", govde);
             Assert.DoesNotContain(@"Users\ali", govde);
-            Assert.Contains("- CP210x • Hata", govde);
+            Assert.Contains("- **CP210x** • Hata", govde);
         }
 
         [Fact]

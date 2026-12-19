@@ -2,13 +2,29 @@ name: Windows sürümü
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Yüklenecek sürüm etiketi (ör. v0.2.0); etiket depoda olmalı'
+        required: true
+        type: string
+      tam_paket:
+        description: 'DeneyapOnar-Tam.zip (exe + payload, ~2 GiB indirme) de üretilsin'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # Etiket akışında GITHUB_REF_NAME etikettir; elle çalıştırmada girdiden gelir.
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -18,14 +34,26 @@ jobs:
       - name: OpenSSH MSI paketini hazırla ve doğrula
         run: python scripts/msi-hazirla.py
       - shell: bash
-        run: dotnet build -c Release "-p:Version=${GITHUB_REF_NAME#v}"
+        run: dotnet build -c Release "-p:Version=${TAG#v}"
       - run: dotnet test -c Release --no-build
+      - name: Betik testleri
+        run: python -m unittest discover -s scripts
       - name: Exe dosyasını yayımla
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          if ! gh release view "$TAG" >/dev/null; then
+            gh release create "$TAG" --verify-tag --generate-notes
           fi
-          gh release upload "$GITHUB_REF_NAME" src/bin/Release/net48/DeneyapOnar.exe --clobber
+          gh release upload "$TAG" src/bin/Release/net48/DeneyapOnar.exe --clobber
+      # Büyük paket yalnız elle istenince üretilir; etiket akışı küçük kalır.
+      - name: Flaş paketini hazırla
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tam_paket }}
+        run: python scripts/payload-hazirla.py --cikti dist
+      - name: Flaş paketini yayımla
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tam_paket }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "$TAG" dist/DeneyapOnar-Tam.zip --clobber

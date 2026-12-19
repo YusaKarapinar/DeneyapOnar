@@ -92,20 +92,22 @@ namespace DeneyapOnar
         public static string Url(BildirimBilgisi b, int sinir = UrlSiniri)
         {
             string Gizli(string s) => Gizle(Duz(s), b.Hesaplar, b.Yollar);
+            // Metin satır içi koda alınır; "<kullanici>" GitHub'da HTML etiketi sayılıp gizlenmez.
+            string Kod(string s) => "`" + s.Replace('`', '\'') + "`";
             var on = Adres + "?title=" + Kodla(Baslik(b)) + "&body=";
             int butce = sinir - on.Length;
 
             var govde = new StringBuilder();
-            govde.Append("**Bilgisayar:** ").Append(Gizli(b.Bilgisayar)).Append('\n')
-                .Append("**DeneyapOnar:** ").Append(Gizli(b.Surum)).Append('\n')
-                .Append("**Windows:** ").Append(Gizli(b.Windows)).Append("\n\n### Teşhis\n");
+            govde.Append("**Bilgisayar:** ").Append(Kod(Gizli(b.Bilgisayar))).Append('\n')
+                .Append("**DeneyapOnar:** ").Append(Kod(Gizli(b.Surum))).Append('\n')
+                .Append("**Windows:** ").Append(Kod(Gizli(b.Windows))).Append("\n\n### Teşhis\n");
             var ust = govde.ToString();
             if (Uzunluk(ust) > butce) throw new ArgumentException("URL sınırı başlık bilgisine yetmiyor.");
             butce -= Uzunluk(ust);
 
             // Teşhis satırları baştan eklenir; sığmayanlar sayıyla belirtilir.
-            var teshis = b.Satirlar.Select(s => "- " + Gizli(s.Ad) + " • " + Gizli(s.Durum) + " • " +
-                Kisalt(Gizli(s.Mesaj).Replace('\n', ' '), MesajSiniri) + "\n").ToList();
+            var teshis = b.Satirlar.Select(s => "- **" + Gizli(s.Ad).Replace("*", "") + "** • " + Gizli(s.Durum) + " • " +
+                Kod(Kisalt(Gizli(s.Mesaj).Replace('\n', ' '), MesajSiniri)) + "\n").ToList();
             const string logBasi = "\n### Log\n";
             int notPayi = Uzunluk("_Teşhis kırpıldı: 99999 satır sığmadı._\n");
             int eklenen = 0;

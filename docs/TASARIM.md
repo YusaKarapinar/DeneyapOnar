@@ -57,7 +57,8 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - İndirme kaynağı resmi sitelerdir (Arduino, Deneyap board index, sürücü üreticileri). Bu yol sürücü dağıtım lisansı sorununu önler.
 - Büyük sürümü hazırlayan betik aynı manifest'i kullanır.
 - Win32-OpenSSH MSI her iki dağıtımda da exe'ye gömülüdür, çünkü uzak destek internetsiz çalışmalıdır.
-- Repo public'tir. `v*` tag'i atılınca GitHub Actions küçük exe'yi ve büyük zip'i Releases'a yükler.
+- Repo public'tir. `v*` tag'i atılınca GitHub Actions yalnız küçük exe'yi Releases'a yükler. Büyük zip, iş akışı elle çalıştırılıp `tam_paket` seçilince aynı sürüme eklenir. Böylece her etiket yaklaşık 2 GiB indirme yapmaz.
+- Büyük paketi `scripts/payload-hazirla.py` hazırlar. Kart platformlarının Windows araç bağımlılıkları paket dizinlerinden çözülür ve `payload\Arduino15\staging\packages` altına konur.
 - Exe kendini güncellemez. Açılışta GitHub Releases'ta yeni sürüm görürse yalnız uyarı gösterir.
 
 ## 5. Kullanıcı akışı
@@ -114,6 +115,9 @@ Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `p
 - Gövde: PC adı, exe sürümü, teşhis özeti, log kesiti. URL uzunluk sınırı için log kırpılır.
 - Link tarayıcıda açılır ve ekranda QR kod olarak gösterilir. Eğitmen kendi telefonundan okutup gönderir.
 - Exe'de token yoktur. Çocuk GitHub hesabı açmaz.
+- Gövdedeki kullanıcı adı ve profil yolları `<kullanici>` veya `<profil>` ile maskelenir. PC adı görünür kalır.
+- Tarayıcı linki en çok 7000 karakterdir. QR kod ayrı ve daha kısa bir link taşır: sürüm 30, L düzeyi, en çok 1732 bayt. Tam log kesiti yalnız tarayıcı linkindedir.
+- Komut satırında `--bildir` linki yalnız yazdırır, tarayıcı açmaz.
 
 ## 8. Test ve yayın
 
