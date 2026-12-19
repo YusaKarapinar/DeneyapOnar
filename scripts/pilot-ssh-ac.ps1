@@ -104,10 +104,19 @@ try {
     $yeni = @('# DeneyapOnar', 'PasswordAuthentication no', 'PubkeyAuthentication yes', 'AuthenticationMethods publickey') + $kalan
     $aday = "$c.deneyap-aday"
     [IO.File]::WriteAllLines($aday, [string[]]$yeni, (New-Object Text.UTF8Encoding $false))
-    $t = & $sshdExe -t -f $aday 2>&1
-    if ($LASTEXITCODE -ne 0) { Remove-Item $aday -Force; throw "sshd_config dogrulanamadi: $t" }
-    Copy-Item -LiteralPath $c -Destination "$c.deneyap-yedek" -Force
-    Move-Item -LiteralPath $aday -Destination $c -Force
+    try {
+        # PS 5.1: 'Stop' altinda yerel exe'nin stderr'i sonlandirici hataya donusur; kararı cikis kodu verir.
+        $ErrorActionPreference = 'Continue'
+        $t = & $sshdExe -t -f $aday 2>&1
+        $kod = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($kod -ne 0) { throw "sshd_config dogrulanamadi: $t" }
+        Copy-Item -LiteralPath $c -Destination "$c.deneyap-yedek" -Force
+        Move-Item -LiteralPath $aday -Destination $c -Force
+    } finally {
+        $ErrorActionPreference = 'Stop'
+        Remove-Item -LiteralPath $aday -Force -ErrorAction SilentlyContinue
+    }
 
     Write-Host '[5/6] Firewall yalniz yerel aga aciliyor...'
     Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -eq '22' } | Get-NetFirewallRule |
