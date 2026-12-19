@@ -16,5 +16,7 @@ PowerShell 5.1'de önce `Install-Module PSScriptAnalyzer -Scope CurrentUser -For
 Depo kökünde aşağıdaki komutları kullanın.
 
 - `powershell.exe -NoProfile -File scripts/ps-kapi.ps1`
+- `dotnet test -c Release`
+- `python -m unittest discover -s scripts`
 - `dotnet format --verify-no-changes`
 - `ruff check scripts`

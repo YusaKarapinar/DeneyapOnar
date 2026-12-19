@@ -4,3 +4,10 @@ root = true
 indent_style = space
 indent_size = 4
 end_of_line = lf
+
+[*.{ps1,py,json,yml,md}]
+charset = utf-8
+end_of_line = lf
+
+[*.cmd]
+end_of_line = crlf

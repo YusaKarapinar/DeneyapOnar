@@ -3,7 +3,7 @@ name: Kisa SSH satiri (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['scripts/pilot-ssh-ac.ps1', '.github/workflows/pages.yml']
+    paths: ['scripts/pilot-ssh-ac.ps1', 'scripts/ps-kapi.ps1', 'scripts/test-pilot.ps1', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - shell: powershell
         run: ./scripts/ps-kapi.ps1 -SkipAnalyzer
+      - shell: powershell
+        run: ./scripts/test-pilot.ps1
   yayinla:
     needs: dogrula
     runs-on: ubuntu-latest

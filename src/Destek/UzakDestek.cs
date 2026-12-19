@@ -13,7 +13,7 @@ namespace DeneyapOnar
     internal sealed class UzakDestek
     {
         private static readonly string veri = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        private static readonly string kok = Path.Combine(veri, "DeneyapOnar");
+        private static readonly string kok = KorumaliDizin.Kok;
         private static readonly string ssh = Path.Combine(veri, "ssh");
         private static readonly string betik = Path.Combine(kok, "kapat.ps1");
         private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -85,13 +85,7 @@ namespace DeneyapOnar
                     // Eski sahibin yerleştirmiş olabileceği komutları ve anahtarları çalıştırma.
                     Durdur();
                     Yollar.BaglantiEngelle(ssh);
-                    var arg = "/A /F \"" + ssh + "\"";
-                    komut.Calistir(new KomutIstegi(KomutAraci.Takeown, Komut.SistemAraci("takeown.exe"), arg)
-                    {
-                        LogMetni = "takeown " + arg,
-                        SureSiniri = SureSiniri,
-                        CiktiyiLogla = false
-                    });
+                    komut.Calistir(KomutPolitikasi.SahiplenmeIstegi(Komut.SistemAraci, ssh, SureSiniri));
                     var yedek = ssh + "." + Guid.NewGuid().ToString("N") + ".bak";
                     GuvenliDizin(ssh);
                     Yollar.BaglantiEngelle(ssh);

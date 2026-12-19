@@ -21,6 +21,30 @@ $GorevSure = 'DeneyapOnar-SSH-Sure'
 $GorevAcilis = 'DeneyapOnar-SSH-Acilis'
 $Engel = 'DeneyapOnar-SSH-Hazirlik'
 
+function YeniSshAyari([string[]]$satirlar, [string]$grup) {
+    if ($grup -cnotmatch '\A[\p{L}\p{M}\p{N} _-]+\z') { throw 'Gecersiz yonetici grubu.' }
+    $izin = 'AllowGroups administrators'
+    if ($grup -cne 'administrators') { $izin += ' "' + $grup + '"' }
+    'PasswordAuthentication no'
+    'PubkeyAuthentication yes'
+    'AuthenticationMethods publickey'
+    'AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys'
+    $izin
+    foreach ($satir in $satirlar) {
+        $komut = ($satir.TrimStart() -split '[\s=]+', 2)[0].ToLowerInvariant()
+        if ($komut -in 'listenaddress', 'include', 'authorizedkeyscommand', 'trustedusercakeys') {
+            throw "Ozel SSH ayari degistirilemiyor: $komut"
+        }
+        if ($komut -eq 'allowgroups') {
+            if (-not [string]::Equals($satir, $izin, [StringComparison]::Ordinal)) { throw 'Ozel SSH grup kisitlamasi bulundu.' }
+            continue
+        }
+        if ($komut -eq 'port' -and $satir -notmatch '^\s*Port\s+22\s*(#.*)?$') { throw 'SSH portu 22 olmalidir.' }
+        if ($komut -in 'passwordauthentication', 'pubkeyauthentication', 'authenticationmethods', 'authorizedkeysfile') { continue }
+        $satir
+    }
+}
+
 function Bag([string]$yol) {
     $i = Get-Item -LiteralPath $yol -Force -ErrorAction SilentlyContinue
     return ($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
@@ -99,6 +123,9 @@ try {
     }
     Write-Host "      Servis: $sshdExe"
 
+    $grup = $Adm.Translate([Security.Principal.NTAccount]).Value.Split('\')[-1].ToLowerInvariant()
+    $yeni = YeniSshAyari ([IO.File]::ReadAllLines($c)) $grup
+
     Write-Host '[3/6] Egitmen anahtari yaziliyor...'
     $f = Join-Path $sshDir 'administrators_authorized_keys'
     Set-Content -LiteralPath $f -Encoding ascii -Value $AnahtarSatiri
@@ -109,10 +136,6 @@ try {
     Set-Acl -LiteralPath $f -AclObject $acl
 
     Write-Host '[4/6] Yalniz anahtarla giris ayarlaniyor...'
-    # Ayarlar dosyanin EN BASINA yazilir: tum Match bloklarindan once gelir ve genel gecerli olur.
-    $eski = [IO.File]::ReadAllLines($c)
-    $kalan = $eski | Where-Object { $_ -notmatch '^\s*#?\s*(PasswordAuthentication|PubkeyAuthentication|AuthenticationMethods)[\s=]' }
-    $yeni = @('# DeneyapOnar', 'PasswordAuthentication no', 'PubkeyAuthentication yes', 'AuthenticationMethods publickey') + $kalan
     $aday = "$c.deneyap-aday"
     [IO.File]::WriteAllLines($aday, [string[]]$yeni, (New-Object Text.UTF8Encoding $false))
     try {

@@ -14,6 +14,7 @@ namespace DeneyapOnar
     /// </summary>
     internal static class KorumaliDizin
     {
+        internal static string LogDizini => Path.Combine(Kok, "logs");
         public static readonly string Kok = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
         private static readonly string[] altlar = { "surucu", "cache", "logs", "yedek" };

@@ -11,3 +11,5 @@ downloads/
 .vs/
 dist/
 __pycache__/
+site/
+.ruff_cache/

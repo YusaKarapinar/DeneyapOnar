@@ -1,4 +1,4 @@
-# DeneyapOnar · M2 (onarım) ve M3 (SSH) için Windows olguları
+# Tarihsel araştırma · DeneyapOnar · M2 (onarım) ve M3 (SSH) için Windows olguları
 
 Tarih: 2026-12-19 · Rol: araştırmacı (salt okur) · Kaynak: birincil sayfalar, web-fetch ile okundu.
 
