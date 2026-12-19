@@ -17,12 +17,10 @@ namespace DeneyapOnar
             Application.Run(new AnaPencere());
         }
 
-        private readonly DataGridView liste = new DataGridView
+        private readonly TableLayoutPanel liste = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false, RowHeadersVisible = false, MultiSelect = false,
-            AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
-            DefaultCellStyle = new DataGridViewCellStyle { WrapMode = DataGridViewTriState.True }
+            Dock = DockStyle.Fill, AutoScroll = true, ColumnCount = 4, RowCount = 0,
+            CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
         };
         private readonly Button kopyala = new Button { Text = "Logu kopyala", AutoSize = true, Enabled = false };
         private readonly Label bilgi = new Label { Text = "Teşhis çalışıyor…", AutoSize = true, Padding = new Padding(6) };
@@ -34,22 +32,11 @@ namespace DeneyapOnar
             Font = SystemFonts.MessageBoxFont;
             MinimumSize = new Size(720, 340);
             Size = new Size(900, 420);
-            liste.Columns.Add("ad", "Kontrol");
-            liste.Columns.Add("durum", "Durum");
-            liste.Columns.Add("mesaj", "Açıklama");
-            liste.Columns[0].Width = 140;
-            liste.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            // DataGridViewButtonCell tek başına devre dışı bırakılamaz.
-            liste.Columns.Add("islem", "İşlem");
-            liste.CellPainting += (s, e) =>
-            {
-                if (e.RowIndex < 0 || e.ColumnIndex != 3) return;
-                e.PaintBackground(e.ClipBounds, false);
-                ButtonRenderer.DrawButton(e.Graphics, Rectangle.Inflate(e.CellBounds, -2, -2),
-                    "Onar", Font, false, System.Windows.Forms.VisualStyles.PushButtonState.Disabled);
-                e.Handled = true;
-            };
-            liste.RowTemplate.MinimumHeight = 38;
+            liste.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
+            liste.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            liste.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            liste.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
+            SatirEkle("Kontrol", "Durum", "Açıklama", SystemColors.Control, true);
             var alt = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
             alt.Controls.Add(new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true });
             alt.Controls.Add(kopyala);
@@ -70,12 +57,10 @@ namespace DeneyapOnar
                 {
                     var sonuc = satir.Value;
                     var durum = sonuc.Durum == Durum.Uyari ? "Uyarı" : sonuc.Durum.ToString();
-                    var i = liste.Rows.Add(satir.Key, durum, sonuc.Mesaj);
-                    liste.Rows[i].DefaultCellStyle.BackColor = sonuc.Durum == Durum.Tamam ? Color.Honeydew
-                        : sonuc.Durum == Durum.Hata ? Color.MistyRose : Color.LemonChiffon;
+                    SatirEkle(satir.Key, durum, sonuc.Mesaj, sonuc.Durum == Durum.Tamam ? Color.Honeydew
+                        : sonuc.Durum == Durum.Hata ? Color.MistyRose : Color.LemonChiffon);
                     metin.AppendLine($"{satir.Key} | {durum} | {sonuc.Mesaj}");
                 }
-                liste.ClearSelection();
                 log = metin.ToString();
                 kopyala.Enabled = true;
                 try
@@ -88,6 +73,25 @@ namespace DeneyapOnar
                 }
                 catch (Exception hata) { bilgi.Text = "Log yazılamadı."; MessageBox.Show(hata.Message, Text); }
             };
+        }
+
+        private void SatirEkle(string ad, string durum, string mesaj, Color renk, bool baslik = false)
+        {
+            int satir = liste.RowCount++;
+            liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var metinler = new[] { ad, durum, mesaj, "İşlem" };
+            for (int i = 0; i < (baslik ? 4 : 3); i++)
+            {
+                liste.Controls.Add(new Label
+                {
+                    Text = metinler[i], AutoSize = true, Dock = DockStyle.Fill,
+                    MinimumSize = new Size(0, 38), Margin = Padding.Empty,
+                    Padding = new Padding(6), BackColor = renk, UseMnemonic = false,
+                    TextAlign = ContentAlignment.MiddleLeft
+                }, i, satir);
+            }
+            if (!baslik)
+                liste.Controls.Add(new Button { Text = "Onar", Dock = DockStyle.Fill, Enabled = false }, 3, satir);
         }
 
         private static Dictionary<string, Sonuc> Teshis()

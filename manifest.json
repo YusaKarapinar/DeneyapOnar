@@ -42,9 +42,9 @@
     {
       "id": "CH340",
       "version": "4.0",
-      "url": "https://www.wch-ic.com/downloads/CH341SER_ZIP.html",
+      "url": "https://www.wch-ic.com/api/official/website/common/downloadFile?fileName=CH341SER.ZIP",
       "sha256": null,
-      "dogrulanmadi": "Resmi indirme sayfasında özet yok. ZIP dosyası alınamadı."
+      "dogrulanmadi": "Resmi indirme sayfasında özet yok. İndirme uç noktası ZIP yerine sayfayı yenileme uyarısı döndürdü."
     }
   ],
   "boards": [
