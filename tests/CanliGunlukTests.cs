@@ -8,6 +8,58 @@ namespace DeneyapOnar
     public class CanliGunlukTests
     {
         [Fact]
+        public void PaketlerBagimsizBirlesirVeHamVeriKorunur()
+        {
+            var log = new CanliGunluk();
+            var ilk = "2026-01-01T10:20:01 İndiriliyor https://ornek/CH340.cab?x=1";
+            log.Ekle(ilk);
+            log.Sonraki(3);
+            log.Ekle("İndiriliyor https://site/CP210x.cab");
+            log.Ekle(@"2026-01-01T10:20:04 SHA256 doğrulandı C:\cache\CH340.cab");
+            var ozet = log.YeniOzet();
+            Assert.Contains("10:20  ✓ CH340 sürücüsü indirildi ve doğrulandı  ·  3 sn", ozet);
+            Assert.Contains("⟳ CP210x sürücüsü indiriliyor", ozet);
+            Assert.DoesNotContain("CH340 sürücüsü indiriliyor", ozet);
+            Assert.StartsWith(ilk + Environment.NewLine, log.ToString());
+            Assert.Null(log.YeniOzet());
+        }
+
+        [Fact]
+        public void KurulumYalnizDogrulanincaBiter()
+        {
+            var log = new CanliGunluk(Manifest.Oku());
+            var paket = Manifest.Oku().Bul("CH340");
+            log.Ekle("İndiriliyor " + paket.url);
+            log.Ekle("SHA256 doğrulandı " + paket.url);
+            log.Ekle(@"C:\Windows\System32\expand.exe -F:* x");
+            Assert.Contains("CH340 sürücüsü hazırlanıyor", log.YeniOzet());
+            log.Ekle(@"C:\Windows\System32\pnputil.exe /add-driver x");
+            log.Ekle("pnputil çıkış 0 • 45 ms");
+            var ara = log.YeniOzet();
+            Assert.Contains("⟳ CH340 sürücüsü Windows’a kuruluyor", ara);
+            Assert.DoesNotContain("hazırlanıyor", ara);
+            log.Ekle("CH340 sürücüsü 3.8 kuruldu.");
+            var son = log.YeniOzet();
+            Assert.Contains("✓ CH340 sürücüsü kuruldu", son);
+            Assert.DoesNotContain("⟳", son);
+        }
+
+        [Fact]
+        public void CokSatirliTeshisVeHatalarOneriIcerir()
+        {
+            var log = new CanliGunluk();
+            log.Ekle("2026-01-01T09:01:00 PC\\profil\r\nIDE | Tamam | yol\r\nUSB | Uyari | Kart takılı değil.");
+            log.Ekle("FileNotFoundException: Arduino IDE.exe");
+            var ozet = log.YeniOzet();
+            Assert.Contains("09:01  ✓ IDE hazır", ozet);
+            Assert.Contains("⚠ USB", ozet);
+            Assert.Contains("yeniden bağlayın", ozet);
+            Assert.Contains("✕", ozet);
+            Assert.Contains("Arduino IDE’yi yükleyip", ozet);
+            Assert.DoesNotContain("profil", ozet);
+        }
+
+        [Fact]
         public async Task EszamanliYazilanUzunKayitlarEksiksizAktarilir()
         {
             var log = new CanliGunluk();

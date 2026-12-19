@@ -14,14 +14,16 @@ namespace DeneyapOnar
         private readonly Label geriBildirim = Etiket("");
         private readonly Button konum = new Button { AutoSize = true };
         private readonly SplitContainer bolme = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 8 };
-        private readonly RichTextBox gunluk = new RichTextBox
+        private readonly RichTextBox gunluk = GunlukKutusu("Teknik detay");
+        private readonly RichTextBox ozet = GunlukKutusu("İşlem özeti");
+        private static RichTextBox GunlukKutusu(string ad) => new RichTextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
             DetectUrls = false,
             BorderStyle = BorderStyle.None,
             BackColor = Color.White,
-            AccessibleName = "Canlı işlem günlüğü",
+            AccessibleName = ad,
             ScrollBars = RichTextBoxScrollBars.Vertical
         };
         private readonly Timer akit = new Timer { Interval = 75 };
@@ -48,6 +50,13 @@ namespace DeneyapOnar
 
         private void GunluguAkit()
         {
+            var yeni = log.YeniOzet();
+            if (yeni != null)
+            {
+                ozet.Text = yeni;
+                ozet.Select(ozet.TextLength, 0);
+                ozet.ScrollToCaret();
+            }
             var parca = log.Sonraki(8192);
             if (parca.Length == 0) return;
             gunluk.AppendText(parca);
@@ -164,10 +173,20 @@ namespace DeneyapOnar
                 bilgi.MaximumSize = new Size(Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal), 0);
             ilerleme.Dock = DockStyle.Top;
             ilerleme.Height = 7;
+            var detay = new Button { Text = "Teknik detay", AutoSize = true };
+            Bicim(detay);
+            gunluk.Visible = false;
+            detay.Click += (s, e) =>
+            {
+                gunluk.Visible = !gunluk.Visible;
+                ozet.Visible = !gunluk.Visible;
+                detay.Text = gunluk.Visible ? "Özet" : "Teknik detay";
+            };
+            panel.Controls.Add(ozet);
             panel.Controls.Add(gunluk);
             panel.Controls.Add(ilerleme);
             panel.Controls.Add(bilgi);
-            panel.Controls.Add(Serit(Baslik("İşlem günlüğü", null), konum));
+            panel.Controls.Add(Serit(Baslik("İşlem günlüğü", null), detay, konum));
             panel.Controls.Add(eylemler);
             akit.Tick += (s, e) => GunluguAkit();
             konum.Click += (s, e) => { altta = !altta; Yerlesim(true); };

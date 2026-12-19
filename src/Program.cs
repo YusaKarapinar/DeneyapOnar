@@ -178,10 +178,12 @@ namespace DeneyapOnar
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes));
 
-        private void Kaydet(string mesaj)
+        private void Kaydet(string mesaj) => Kaydet(mesaj, false);
+
+        private void Kaydet(string mesaj, bool onarimHatasi)
         {
             var satir = $"{DateTime.Now:s} {mesaj}";
-            log.Ekle(satir);
+            log.Ekle(satir, onarimHatasi);
             if (logYolu == null) return;
             try { File.AppendAllText(logYolu, satir + Environment.NewLine, Encoding.UTF8); }
             catch (Exception hata)
@@ -203,8 +205,9 @@ namespace DeneyapOnar
             ilerleme.Visible = true;
             iptal.Enabled = secim.Length > 0;
             var bildirim = new List<string>();
-            log = new CanliGunluk();
+            log = new CanliGunluk(manifest);
             gunluk.Clear();
+            ozet.Clear();
             kopyala.Enabled = false;
             geriBildirim.Text = "";
             bilgi.Text = secim.Length == 0 ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
@@ -249,7 +252,7 @@ namespace DeneyapOnar
                             catch (OperationCanceledException) { dur.Cancel(); }
                             catch (Exception hata)
                             {
-                                Kaydet(kontrol.Ad + " • " + hata.Message);
+                                Kaydet(kontrol.Ad + " • " + hata.Message, true);
                                 bildirim.Add(kontrol.Ad + " • " + hata.Message);
                             }
                             Yenile();
