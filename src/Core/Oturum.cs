@@ -164,7 +164,7 @@ namespace DeneyapOnar
             try
             {
                 var hazirlik = ortam.CalismaDiziniHazirla();
-                LogYolu = yeniLogDosyasi || oncekiYol == null
+                LogYolu = yeniLogDosyasi
                     ? Path.Combine(ortam.LogDizini, $"{ortam.Simdi():yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log")
                     : oncekiYol;
                 if (hazirlik != null)

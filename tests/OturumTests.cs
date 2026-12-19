@@ -111,6 +111,37 @@ public class OturumTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DestekHazirligiYeniLogAcmaz(bool oncekiLogVar)
+    {
+        var ortam = new SahteOrtam();
+        var oturum = new Oturum(ortam);
+        if (oncekiLogVar)
+        {
+            Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
+            Assert.NotNull(oturum.LogYolu);
+        }
+        var onceki = oturum.LogYolu;
+        Assert.True(oturum.CalismaDiziniHazirla(yazan: true, yeniLogDosyasi: false));
+        Assert.Equal(onceki, oturum.LogYolu);
+        oturum.Kaydet("destek");
+        if (oncekiLogVar) Assert.Equal(onceki, Assert.Single(ortam.Yazilanlar).Yol);
+        else Assert.Empty(ortam.Yazilanlar);
+    }
+
+    [Fact]
+    public void DestekAcilirkenLogDiziniHatasiIslemiEngeller()
+    {
+        var ortam = new SahteOrtam { HazirlaEylem = () => throw new IOException("logs") };
+        var oturum = new Oturum(ortam);
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            oturum.CalismaDiziniHazirla(yazan: true, yeniLogDosyasi: false));
+        Assert.Contains("logs", hata.Message);
+        Assert.Null(oturum.LogYolu);
+    }
+
     [Fact]
     public void CalismaDiziniIptaliYutulmaz()
     {
