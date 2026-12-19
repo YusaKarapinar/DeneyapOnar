@@ -150,4 +150,20 @@ public class DestekTests
         Assert.Equal(!yok, adimlar.Contains("port"));
         Assert.Equal("arduino:avr", adimlar[adimlar.Count - 1]);
     }
+
+    [Theory]
+    [InlineData("hepsi", new[] { "CP210x" })]
+    [InlineData("CH340", new[] { "CH340" })]
+    public void SurucuOnarimiSecilir(string hedef, string[] beklenen)
+    {
+        var m = Manifest.Oku();
+        var liste = new System.Collections.Generic.List<(string, Sonuc, IKontrol)> {
+            ("CP210x", new Sonuc(Durum.Hata, "yok"), new SurucuKontrol(null, m.Bul("CP210x"))),
+            ("CH340", new Sonuc(Durum.Uyari, "eski"), new SurucuKontrol(null, m.Bul("CH340")))
+        };
+        var adimlar = new System.Collections.Generic.List<string>();
+        var secim = Secenekler.Oku(new[] { "--onar", hedef });
+        Assert.False(secim.Onar(() => liste, k => adimlar.Add(k.Ad), () => true, _ => { }));
+        Assert.Equal(beklenen, adimlar);
+    }
 }

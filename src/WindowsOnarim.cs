@@ -305,6 +305,39 @@ namespace DeneyapOnar
             }
         }
 
+        public string SurucuHazirla(Paket paket)
+        {
+            var cab = depo.Al(paket);
+            log("SHA256 doğrulandı " + cab);
+            return cab;
+        }
+
+        private static string SistemAraci(string ad)
+        {
+            // 32 bit süreçte System32 yönlendirilir; pnputil SysWOW64'te yoktur.
+            var klasor = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32";
+            var yol = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), klasor, ad);
+            if (!File.Exists(yol)) throw new FileNotFoundException("Sistem aracı bulunamadı: " + yol);
+            return yol;
+        }
+
+        public void SurucuKur(Paket paket, string cab)
+        {
+            var gecici = Path.Combine(kok, "surucu", Guid.NewGuid().ToString("N"));
+            Yollar.BaglantiEngelle(gecici);
+            Directory.CreateDirectory(Path.GetDirectoryName(gecici));
+            // Doğrulama ile açma arasında CAB değiştirilemesin.
+            using (File.Open(cab, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                PaketDeposu.Dogrula(cab, paket.sha256);
+                var araclar = new Dictionary<string, string> {
+                    { "expand", SistemAraci("expand.exe") }, { "pnputil", SistemAraci("pnputil.exe") } };
+                if (Surucu.Kur(paket, cab, gecici, (arac, arg) => komut.Kod(arac, araclar[arac], arg, false), log))
+                    komut.YenidenBaslatIste();
+            }
+            log(paket.id + " sürücüsü " + paket.version + " kuruldu.");
+        }
+
         public void KartKur(Paket paket)
         {
             var islem = new YedekIslemi(profil, log);

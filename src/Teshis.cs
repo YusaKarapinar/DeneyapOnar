@@ -22,7 +22,7 @@ namespace DeneyapOnar
                 var m = manifest = Manifest.Oku();
                 var sistem = new WindowsSistem(m, profil);
                 var kontroller = new IKontrol[] {
-                    new SurucuKontrol(sistem, "CP210x"), new SurucuKontrol(sistem, "CH340"),
+                    new SurucuKontrol(sistem, m.Bul("CP210x")), new SurucuKontrol(sistem, m.Bul("CH340")),
                     new PortKontrol(sistem, m), new IdeKontrol(sistem, m.Bul("arduino-ide").version),
                     new PaketKontrol(sistem, m.Bul("deneyap:esp32")), new PaketKontrol(sistem, m.Bul("arduino:avr"))
                 };

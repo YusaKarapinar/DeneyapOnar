@@ -1,6 +1,6 @@
 # DeneyapOnar
 
-Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. Sürücü kurulumu #2 sonuçlanana kadar kapalıdır.
+Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
 
 ## Linux üzerinde derleme
 

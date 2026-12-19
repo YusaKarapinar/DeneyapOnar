@@ -123,7 +123,7 @@ namespace DeneyapOnar
                 if (Hedef == "hepsi")
                 {
                     var guncel = liste().FirstOrDefault(s => s.Ad == satir.Ad).Sonuc;
-                    if (kontrol is SurucuKontrol || guncel?.Durum != Durum.Hata) continue;
+                    if (guncel?.Durum != Durum.Hata) continue;
                     if (guncel.KartTakiliDegil)
                     {
                         yaz("Bilgi: Kart takılı değil. Port onarımı atlandı.");

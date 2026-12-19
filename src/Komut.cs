@@ -21,6 +21,20 @@ namespace DeneyapOnar
 
         public void Calistir(string arac, string exe, string arg, bool kullanici)
         {
+            var kod = Kod(arac, exe, arg, kullanici);
+            if (arac == "msiexec" && arg.StartsWith("/x ", StringComparison.Ordinal) && kod == 1605)
+            {
+                log("MSI zaten kaldırılmış.");
+                return;
+            }
+            YenidenBaslat |= Onarim.Cikis(arac, kod);
+        }
+
+        public void YenidenBaslatIste() => YenidenBaslat = true;
+
+        /// <summary>Komutu çalıştırır ve çıkış kodunu yorumlamadan döndürür.</summary>
+        public int Kod(string arac, string exe, string arg, bool kullanici)
+        {
             log(exe + " " + arg);
             var saat = Stopwatch.StartNew();
             int? kod = null;
@@ -32,12 +46,7 @@ namespace DeneyapOnar
                 kod = kullanici && !profil.YoneticiyeDonuldu
                     ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
                     : Dogrudan(exe, arg, sinir.Token);
-                if (arac == "msiexec" && arg.StartsWith("/x ", StringComparison.Ordinal) && kod == 1605)
-                {
-                    log("MSI zaten kaldırılmış.");
-                    return;
-                }
-                YenidenBaslat |= Onarim.Cikis(arac, kod.Value);
+                return kod.Value;
             }
             catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
             { throw new TimeoutException(arac + " 30 dakika içinde tamamlanmadı."); }

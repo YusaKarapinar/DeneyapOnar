@@ -31,7 +31,6 @@ namespace DeneyapOnar
         private readonly Button hepsi = new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true };
         private readonly Button iptal = new Button { Text = "İptal", Enabled = false, AutoSize = true };
         private readonly ProgressBar ilerleme = new ProgressBar { Style = ProgressBarStyle.Marquee };
-        private readonly ToolTip ipucu = new ToolTip();
         private readonly StringBuilder log = new StringBuilder();
         private CancellationTokenSource dur;
         private Profil profil;
@@ -178,7 +177,7 @@ namespace DeneyapOnar
             }
         }
 
-        private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol;
+        private static bool Onarilabilir(IKontrol k) => k is IdeKontrol || k is PaketKontrol || k is PortKontrol || k is SurucuKontrol;
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
@@ -316,13 +315,6 @@ namespace DeneyapOnar
                 var buton = new Button { Text = "Onar", Dock = DockStyle.Fill, Enabled = Onarilabilir(kontrol) };
                 buton.Click += async (s, e) => await Calistir(new[] { kontrol });
                 liste.Controls.Add(buton, 3, satir);
-                if (kontrol is SurucuKontrol)
-                {
-                    const string neden = "Sürücü paketi henüz pinlenmedi (#2)";
-                    ipucu.SetToolTip(liste.GetControlFromPosition(2, satir), neden);
-                    ipucu.SetToolTip(buton, neden);
-                    buton.AccessibleDescription = neden;
-                }
             }
         }
 
