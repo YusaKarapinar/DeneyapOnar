@@ -140,7 +140,7 @@ namespace DeneyapOnar
             MinimumSize = new Size(640, 580);
             ClientSize = new Size(1120, 700);
             Padding = new Padding(12, 0, 12, 0);
-            foreach (var b in new[] { ac, kapat, kopyala, iptal, bildir, konum }) Bicim(b);
+            foreach (var b in new[] { ac, kapat, guncelle, kopyala, iptal, bildir, konum }) Bicim(b);
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
             var ust = Serit(Baslik("DeneyapOnar", adres), guncelle, ac, kapat);

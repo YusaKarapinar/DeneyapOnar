@@ -36,26 +36,33 @@ namespace DeneyapOnar
         private void Aktar(Uri url, Stream hedef, Action<long, long?> ilerleme, CancellationToken iptal)
         {
             iptal.ThrowIfCancellationRequested();
+            var protokol = ServicePointManager.SecurityProtocol;
+            if (protokol != SecurityProtocolType.SystemDefault)
+                ServicePointManager.SecurityProtocol = Guncelleme.GuvenliProtokol(protokol);
             var istek = (HttpWebRequest)WebRequest.Create(url);
             istek.UserAgent = "DeneyapOnar/" + MevcutSurum;
             istek.AllowAutoRedirect = false;
             istek.Timeout = istek.ReadWriteTimeout = 10000;
-            using (iptal.Register(istek.Abort))
-            using (var yanit = (HttpWebResponse)istek.GetResponse())
+            try
             {
-                if (yanit.StatusCode == HttpStatusCode.Found &&
-                    Uri.TryCreate(yanit.Headers["Location"], UriKind.Absolute, out var cdn) &&
-                    Guncelleme.GuvenilirYonlendirme(url, cdn))
+                using (iptal.Register(istek.Abort))
+                using (var yanit = (HttpWebResponse)istek.GetResponse())
                 {
-                    Aktar(cdn, hedef, ilerleme, iptal);
-                    return;
+                    if (yanit.StatusCode == HttpStatusCode.Found &&
+                        Uri.TryCreate(yanit.Headers["Location"], UriKind.Absolute, out var cdn) &&
+                        Guncelleme.GuvenilirYonlendirme(url, cdn))
+                    {
+                        Aktar(cdn, hedef, ilerleme, iptal);
+                        return;
+                    }
+                    if (yanit.StatusCode != HttpStatusCode.OK)
+                        throw new InvalidDataException("Beklenmeyen GitHub yanıtı: " + (int)yanit.StatusCode);
+                    using (var kaynak = yanit.GetResponseStream())
+                        IndirmeDurumu.Kopyala(kaynak, hedef, yanit.ContentLength, iptal,
+                            d => ilerleme?.Invoke(d.Alinan, d.Toplam));
                 }
-                if (yanit.StatusCode != HttpStatusCode.OK)
-                    throw new InvalidDataException("Beklenmeyen GitHub yanıtı: " + (int)yanit.StatusCode);
-                using (var kaynak = yanit.GetResponseStream())
-                    IndirmeDurumu.Kopyala(kaynak, hedef, yanit.ContentLength, iptal,
-                        d => ilerleme?.Invoke(d.Alinan, d.Toplam));
             }
+            catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
         }
 
         public string SurumYokla(string exeYolu) =>

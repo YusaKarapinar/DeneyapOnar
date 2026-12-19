@@ -16,7 +16,7 @@ namespace DeneyapOnar
         {
             try
             {
-                await Task.Run(() => Guncelleme.EskiKopyayiTemizle(guncellemeOrtami.MevcutExeYolu, s => log.Ekle(s)));
+                await Task.Run(() => Guncelleme.EskiKopyayiTemizle(guncellemeOrtami.MevcutExeYolu, s => oturum.Kaydet(s)));
                 if (IsDisposed || guncellemeOrtami.Cevrimdisi) return;
                 using (var sure = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                 {
@@ -27,7 +27,7 @@ namespace DeneyapOnar
                     guncelle.Visible = true;
                 }
             }
-            catch (Exception hata) { log.Ekle("Güncelleme denetlenemedi. " + hata.Message); }
+            catch (Exception hata) { oturum.Kaydet("Güncelleme denetlenemedi. " + hata.Message); }
         }
 
         private async Task Guncelle()
@@ -53,7 +53,7 @@ namespace DeneyapOnar
             catch (Exception hata)
             {
                 bilgi.Text = "Güncelleme tamamlanamadı.";
-                log.Ekle(bilgi.Text + " " + hata.Message);
+                oturum.Kaydet(bilgi.Text + " " + hata.Message);
                 if (!dur.IsCancellationRequested) MessageBox.Show(this, hata.Message, Text);
                 return;
             }

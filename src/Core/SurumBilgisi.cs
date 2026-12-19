@@ -135,12 +135,23 @@ namespace DeneyapOnar
 
         private static SurumBilgisi Sec(string json, bool onSurumDahil, string mevcut)
         {
+            if (string.IsNullOrWhiteSpace(json)) throw new InvalidDataException("Sürüm yanıtı boş.");
             var yayinlar = onSurumDahil ? Oku<Yayin[]>(json) : new[] { Oku<Yayin>(json) };
+            if (yayinlar == null) throw new InvalidDataException("Sürüm listesi boş.");
             Yayin secilen = null;
             foreach (var yayin in yayinlar)
             {
-                if (yayin.draft || (!onSurumDahil && yayin.prerelease)) continue;
-                if (Parcalar(yayin.tag_name).Length > 3 && !onSurumDahil) continue;
+                if (yayin == null)
+                {
+                    if (onSurumDahil) continue;
+                    throw new InvalidDataException("Sürüm bilgisi boş.");
+                }
+                if (yayin.draft) continue;
+                try
+                {
+                    if ((Parcalar(yayin.tag_name).Length > 3 || yayin.prerelease) && !onSurumDahil) continue;
+                }
+                catch (InvalidDataException) when (onSurumDahil) { continue; }
                 if (secilen == null || SurumKarsilastir(yayin.tag_name, secilen.tag_name) > 0)
                     secilen = yayin;
             }
@@ -149,7 +160,7 @@ namespace DeneyapOnar
 
             Uri Adres(string ad)
             {
-                var varlik = secilen.assets?.SingleOrDefault(v => v.name == ad);
+                var varlik = secilen.assets?.SingleOrDefault(v => v?.name == ad);
                 var yol = IndirmeKoku + secilen.tag_name + "/" + ad;
                 if (varlik?.browser_download_url != yol &&
                     varlik?.browser_download_url != IndirmeKoku + Uri.EscapeDataString(secilen.tag_name) + "/" + ad)
@@ -158,7 +169,7 @@ namespace DeneyapOnar
             }
 
             return new SurumBilgisi(secilen.tag_name, secilen.prerelease, Adres(Dosya),
-                Adres(Dosya + ".sha256"), secilen.assets.Single(v => v.name == Dosya).size);
+                Adres(Dosya + ".sha256"), secilen.assets.Single(v => v?.name == Dosya).size);
         }
 
         public static GuncellemeKontrolSonucu KontrolEt(IGuncellemeOrtami ortam, bool onSurumDahil, CancellationToken iptal)

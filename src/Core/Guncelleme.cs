@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Threading;
 
 namespace DeneyapOnar
@@ -18,6 +19,10 @@ namespace DeneyapOnar
 
     public static partial class Guncelleme
     {
+        internal static SecurityProtocolType GuvenliProtokol(SecurityProtocolType protokol) =>
+            protokol == SecurityProtocolType.SystemDefault ? protokol :
+            SecurityProtocolType.Tls12 | (protokol & SecurityProtocolType.Tls13);
+
         public static string Uygula(IGuncellemeOrtami ortam, SurumBilgisi hedef, bool yenidenBaslat,
             Action<string> log, Action<long, long?> ilerleme, CancellationToken iptal)
         {
@@ -26,7 +31,8 @@ namespace DeneyapOnar
             var mevcut = ortam.MevcutExeYolu;
             var yeni = mevcut + ".yeni";
             var eski = mevcut + ".old";
-            var dizin = Path.Combine(ortam.OnbellekDizini, hedef.Surum, Guid.NewGuid().ToString("N"));
+            var surumDizini = Path.Combine(ortam.OnbellekDizini, hedef.Surum);
+            var dizin = Path.Combine(surumDizini, Guid.NewGuid().ToString("N"));
             var exe = Path.Combine(dizin, Dosya);
             var parca = exe + ".part";
             foreach (var yol in new[] { mevcut, yeni, eski, dizin }) Yollar.BaglantiEngelle(yol);
@@ -55,7 +61,9 @@ namespace DeneyapOnar
                         "engellemiş olabilir. Mevcut sürüm korundu. " + hata.Message, hata);
                 }
 
-                File.Copy(exe, yeni);
+                Yollar.BaglantiEngelle(yeni);
+                File.Delete(yeni);
+                File.Copy(exe, yeni, overwrite: true);
                 kopyalandi = true;
                 PaketDeposu.Dogrula(yeni, sha);
                 iptal.ThrowIfCancellationRequested();
@@ -68,10 +76,9 @@ namespace DeneyapOnar
                     kopyalandi = false;
                     if (yenidenBaslat) ortam.YeniSureciBaslat(mevcut);
                 }
-                catch
+                catch (Exception hata)
                 {
-                    if (!kopyalandi) File.Delete(mevcut);
-                    File.Move(eski, mevcut);
+                    GeriAl(mevcut, !kopyalandi, hata, File.Delete);
                     throw;
                 }
                 return hedef.Surum;
@@ -81,9 +88,41 @@ namespace DeneyapOnar
                 if (kopyalandi) Temizle(yeni, log);
                 Temizle(parca, log);
                 Temizle(exe, log);
-                try { Directory.Delete(dizin); }
+                try
+                {
+                    Directory.Delete(dizin);
+                    try { Directory.Delete(surumDizini); }
+                    catch (IOException) { } // Başka bir işlem aynı sürümü hazırlıyor olabilir.
+                }
                 catch (IOException hata) { log?.Invoke(hata.Message); }
                 catch (UnauthorizedAccessException hata) { log?.Invoke(hata.Message); }
+            }
+        }
+
+        internal static void GeriAl(string mevcut, bool yeniTasindi, Exception asilHata, Action<string> sil)
+        {
+            var eski = mevcut + ".old";
+            for (int deneme = 1; ; deneme++)
+            {
+                try
+                {
+                    if (yeniTasindi)
+                    {
+                        sil(mevcut);
+                        yeniTasindi = false;
+                    }
+                    File.Move(eski, mevcut);
+                    return;
+                }
+                catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException)
+                {
+                    if (deneme == 4)
+                    {
+                        var durum = File.Exists(eski) ? "Yedek korundu" : "Yedek bulunamadı";
+                        throw new IOException($"{asilHata.Message} Geri yükleme başarısız. {durum}: {eski}. {hata.Message}", asilHata);
+                    }
+                    Thread.Sleep(250);
+                }
             }
         }
 

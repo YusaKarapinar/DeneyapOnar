@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -120,6 +121,62 @@ namespace DeneyapOnar
                 Assert.Equal(Sha, Guncelleme.Sha256Ayristir(Sha + ek + Environment.NewLine, Dosya));
             Assert.Throws<InvalidDataException>(() => Guncelleme.Sha256Ayristir(Sha.Substring(1), Dosya));
             Assert.Throws<InvalidDataException>(() => Guncelleme.Sha256Ayristir(Sha + "  başka.exe", Dosya));
+        }
+
+        [Fact]
+        public void SistemVarsayilaniniVeTls13uKorur()
+        {
+            Assert.Equal(SecurityProtocolType.SystemDefault, Guncelleme.GuvenliProtokol(SecurityProtocolType.SystemDefault));
+            Assert.Equal(SecurityProtocolType.Tls12, Guncelleme.GuvenliProtokol((SecurityProtocolType)192));
+            Assert.Equal(SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13,
+                Guncelleme.GuvenliProtokol(SecurityProtocolType.Tls13));
+        }
+
+        [Fact]
+        public void BozukEtiketleriYalnizListedeAtlar()
+        {
+            var liste = "[null,{}," + Yayin("pilot-1") + "," + Yayin("v0.1") + "," + Yayin() + "]";
+            Assert.Equal("0.2.0", Guncelleme.ReleaseAyristir(liste, true).Surum);
+            Assert.Throws<InvalidDataException>(() => Guncelleme.ReleaseAyristir(Yayin("pilot-1"), false));
+            Assert.Throws<InvalidDataException>(() => Guncelleme.ReleaseAyristir("null", false));
+            Assert.Throws<InvalidDataException>(() => Guncelleme.ReleaseAyristir("null", true));
+        }
+
+        [Fact]
+        public void ArtikKopyayiDegistirirVeBosSurumDizininiSiler()
+        {
+            File.WriteAllText(MevcutExeYolu + ".yeni", "yarım");
+            Kur(false);
+            Assert.Equal(Yeni, File.ReadAllBytes(MevcutExeYolu));
+            Assert.Empty(Directory.GetFileSystemEntries(OnbellekDizini));
+        }
+
+        [Fact]
+        public void GeriAlmadaGeciciKilidiYenidenDener()
+        {
+            File.WriteAllText(MevcutExeYolu + ".old", "eski");
+            File.WriteAllBytes(MevcutExeYolu, Yeni);
+            int sayi = 0;
+            Guncelleme.GeriAl(MevcutExeYolu, true, new Win32Exception(4551), yol =>
+            {
+                if (++sayi == 1) throw new IOException("kilitli");
+                File.Delete(yol);
+            });
+            Assert.Equal(2, sayi);
+            Assert.Equal("eski", File.ReadAllText(MevcutExeYolu));
+        }
+
+        [Fact]
+        public void KaliciKilitteYedegiVeAsilHatayiKorur()
+        {
+            var asil = new Win32Exception(4551);
+            var eski = MevcutExeYolu + ".old";
+            File.WriteAllText(eski, "eski");
+            var sonuc = Assert.Throws<IOException>(() =>
+                Guncelleme.GeriAl(MevcutExeYolu, true, asil, _ => throw new UnauthorizedAccessException()));
+            Assert.Same(asil, sonuc.InnerException);
+            Assert.Contains(eski, sonuc.Message);
+            Assert.Equal("eski", File.ReadAllText(eski));
         }
 
         private void Kur(bool baslat)
