@@ -30,6 +30,7 @@ jobs:
           dotnet=false
           python=false
           worker=false
+          lint=false
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
             git diff --check HEAD^ HEAD
             ps=true dotnet=true python=true worker=true
@@ -42,7 +43,7 @@ jobs:
             git diff --name-only --no-renames -z "$BASE" HEAD > "$RUNNER_TEMP/degisenler"
             while IFS= read -r -d '' yol; do
               case "$yol" in
-                tools/log-kutusu/*.py) worker=true python=true ;;
+                tools/log-kutusu/*.py) lint=true ;;
                 tools/log-kutusu/*) worker=true ;;
                 README.md|AGENTS.md|CODING_STANDARDS.md|docs/*.md) ;;
                 scripts/*.ps1|scripts/*.cmd) ps=true python=true ;;
@@ -53,7 +54,8 @@ jobs:
             done < "$RUNNER_TEMP/degisenler"
           fi
           printf 'ps=%s\ndotnet=%s\npython=%s\n' "$ps" "$dotnet" "$python" >> "$GITHUB_OUTPUT"
-          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+          [[ "$python" == true ]] && lint=true
+          printf 'worker=%s\nlint=%s\n' "$worker" "$lint" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.kapsam.outputs.worker == 'true'
         with:
@@ -88,7 +90,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - uses: actions/setup-python@v5
-        if: steps.kapsam.outputs.python == 'true'
+        if: steps.kapsam.outputs.lint == 'true'
         with:
           python-version: '3.x'
       - run: python scripts/msi-hazirla.py
@@ -102,6 +104,6 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
         if: steps.kapsam.outputs.dotnet == 'true'
       - run: python -m pip install ruff==0.17.8
-        if: steps.kapsam.outputs.python == 'true'
+        if: steps.kapsam.outputs.lint == 'true'
       - run: ruff check scripts tools/log-kutusu
-        if: steps.kapsam.outputs.python == 'true'
+        if: steps.kapsam.outputs.lint == 'true'
