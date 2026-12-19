@@ -44,6 +44,7 @@ def hazirla(paket, kontrol):
         except (FileNotFoundError, ValueError):
             if kontrol:
                 dogrula(HEDEF, paket)
+                return
             if not paket["url"].startswith("https://") or not paket.get("sha256"):
                 raise ValueError("OpenSSH paketinin HTTPS adresi veya SHA256 değeri eksik.")
             with urllib.request.urlopen(paket["url"], timeout=90) as kaynak, gecici.open("wb") as cikti:

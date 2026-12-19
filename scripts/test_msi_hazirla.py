@@ -44,6 +44,16 @@ class MsiTest(unittest.TestCase):
         msi.hazirla(self.paket, False)
         self.assertEqual(self.ortak.read_bytes(), b"msi")
 
+    def test_kontrol_sirasinda_hedef_olusursa_ag_kullanilmaz(self):
+        def eszamanli_hazirlik(kaynak, hedef):
+            self.hedef.write_bytes(b"msi")
+            raise FileNotFoundError(kaynak)
+
+        with patch.object(msi.shutil, "copyfile", side_effect=eszamanli_hazirlik):
+            msi.hazirla(self.paket, True)
+        self.ag.assert_not_called()
+        self.assertEqual(self.hedef.read_bytes(), b"msi")
+
     def test_bozuk_indirme_yayimlanmaz(self):
         self.ag.return_value = io.BytesIO(b"bozuk")
         with self.assertRaisesRegex(ValueError, "SHA256"):
