@@ -14,8 +14,12 @@ public sealed class OnarimTests : IDisposable
     private string Cache => Path.Combine(kok, "cache");
     private Profil Profil => new Profil("öğrenci", "S1", Path.Combine(kok, "O'Brien"));
     private readonly byte[] veri = { 1, 2, 3 };
-    private Paket Dosya => new Paket { id = "test", url = "https://example.com/ide.msi",
-        sha256 = Convert.ToHexString(SHA256.HashData(veri)) };
+    private Paket Dosya => new Paket
+    {
+        id = "test",
+        url = "https://example.com/ide.msi",
+        sha256 = Convert.ToHexString(SHA256.HashData(veri))
+    };
 
     public void Dispose() => Directory.Delete(kok, true);
 

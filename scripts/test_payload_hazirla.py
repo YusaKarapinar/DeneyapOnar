@@ -1,12 +1,11 @@
 """payload-hazirla.py için ağsız testler: python3 -m unittest discover -s scripts"""
 import hashlib
 import importlib.util
-import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
 YOL = Path(__file__).resolve().with_name("payload-hazirla.py")
 spec = importlib.util.spec_from_file_location("payload_hazirla", YOL)

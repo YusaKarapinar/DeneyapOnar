@@ -23,7 +23,10 @@ namespace DeneyapOnar
 
         private readonly TableLayoutPanel liste = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoScroll = true, ColumnCount = 4, RowCount = 0,
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            ColumnCount = 4,
+            RowCount = 0,
             CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
         };
         private readonly Button kopyala = new Button { Text = "Logu kopyala", AutoSize = true, Enabled = false };
@@ -328,9 +331,14 @@ namespace DeneyapOnar
                 liste.Controls.Add(new Label
                 {
                     ForeColor = baslik ? SystemColors.ControlText : Color.Black,
-                    Text = metinler[i], AutoSize = true, Dock = DockStyle.Fill,
-                    MinimumSize = new Size(0, 38), Margin = Padding.Empty,
-                    Padding = new Padding(6), BackColor = renk, UseMnemonic = false,
+                    Text = metinler[i],
+                    AutoSize = true,
+                    Dock = DockStyle.Fill,
+                    MinimumSize = new Size(0, 38),
+                    Margin = Padding.Empty,
+                    Padding = new Padding(6),
+                    BackColor = renk,
+                    UseMnemonic = false,
                     TextAlign = ContentAlignment.MiddleLeft
                 }, i, satir);
             }
