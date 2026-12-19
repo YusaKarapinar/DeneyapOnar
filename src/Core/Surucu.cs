@@ -43,25 +43,25 @@ namespace DeneyapOnar
 
         /// <summary>
         /// Doğrulanmış CAB'ı geçici dizine açar ve INF'i pnputil ile kurar. Geçici dizin her durumda silinir.
-        /// calistir(arac, argüman) ham çıkış kodunu döndürür.
         /// </summary>
-        public static bool Kur(Paket paket, string cab, string gecici, Func<string, string, int> calistir, Action<string> log,
+        public static bool Kur(Paket paket, string cab, string gecici, IKomut komut,
+            Func<string, string> sistemAraci, Action<string> log,
             Action<string> dogrula = null)
         {
+            var expand = sistemAraci("expand.exe");
+            var pnputil = sistemAraci("pnputil.exe");
             if (Directory.Exists(gecici)) throw new IOException("Geçici dizin zaten var: " + gecici);
             Directory.CreateDirectory(gecici);
             try
             {
                 dogrula?.Invoke(gecici);
                 log("CAB açılıyor " + cab);
-                KomutPolitikasi.Degerlendir(KomutAraci.Expand, calistir("expand", "-F:* \"" + cab + "\" \"" + gecici + "\""));
+                komut.Calistir(new KomutIstegi(KomutAraci.Expand, expand, "-F:* \"" + cab + "\" \"" + gecici + "\""));
                 var inf = InfYolu(gecici, paket);
                 if (!File.Exists(inf)) throw new FileNotFoundException("CAB içinde INF yok: " + paket.inf);
                 dogrula?.Invoke(inf);
                 log("INF " + inf);
-                var karar = KomutPolitikasi.Degerlendir(KomutAraci.Pnputil,
-                    calistir("pnputil", "/add-driver \"" + inf + "\" /install"));
-                if (karar.Bilgi != null) log(karar.Bilgi);
+                var karar = komut.Calistir(new KomutIstegi(KomutAraci.Pnputil, pnputil, "/add-driver \"" + inf + "\" /install"));
                 return karar.YenidenBaslat;
             }
             finally

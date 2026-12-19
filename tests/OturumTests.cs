@@ -8,80 +8,37 @@ using Xunit;
 
 public class OturumTests
 {
-    private sealed class SahteSistem : ISistem
-    {
-        public Profil Hedef { get; set; }
-        public HashSet<string> KuruluSuruculer = new HashSet<string>();
-        public HashSet<string> KuruluPaketler = new HashSet<string>();
-        public string[] SurucuEski = Array.Empty<string>();
-        public string[] IdeSurum = new[] { "2.3.11" };
-        public Port[] Aygitlar = Array.Empty<Port>();
-        public bool IdeHata;
-
-        public IEnumerable<string> SurucuSurumleri(string ad)
-        {
-            if (KuruluSuruculer.Contains(ad)) return new[] { Manifest.Oku().Bul(ad).version };
-            if (SurucuEski.Contains(ad)) return new[] { "1.0.0.0" };
-            return Array.Empty<string>();
-        }
-
-        public IEnumerable<Port> Portlar() => Aygitlar;
-        public IEnumerable<string> IdeSurumleri() => IdeHata ? throw new IOException("kayıt defteri okunamadı") : IdeSurum;
-        public IEnumerable<string> PaketSurumleri(Paket paket) =>
-            KuruluPaketler.Contains(paket.id) ? new[] { paket.version } : Array.Empty<string>();
-    }
-
-    private sealed class SahteOnarim : IOnarim
-    {
-        public readonly List<string> Calisan = new List<string>();
-        public Action<string> OnarimSonrasi;
-        public Func<string, bool> HataAt;
-        public bool YenidenBaslat;
-        public bool IdeSaglamDonus = true;
-
-        private void Islet(string ad)
-        {
-            Calisan.Add(ad);
-            if (HataAt != null && HataAt(ad)) throw new IOException(ad + " hatası");
-            OnarimSonrasi?.Invoke(ad);
-        }
-
-        public void PortlariBosalt() => Islet("port");
-        public void IdeKapat() { }
-        public void AyarlariYedekle() => Islet("arduino-ide");
-        public bool IdeSaglam() => IdeSaglamDonus;
-        public string KurucuHazirla() => "ide.msi";
-        public void Kaldir() { }
-        public void Kur(string dosya) { }
-        public void KartKur(Paket paket) => Islet(paket.id);
-        public string SurucuHazirla(Paket paket) => paket.id + ".cab";
-        public void SurucuKur(Paket paket, string cab) => Islet(paket.id);
-    }
-
-    private sealed class SahteOrtam : IOturumOrtami
+    private sealed class SahteOrtam : IOturumOrtami, IDisposable
     {
         public string MakineAdi => "ATOLYE-01";
         public string UygulamaSurumu => "0.1.0";
         public string LogDizini => "/tmp/deneyap-logs";
         public DateTime Zaman = new DateTime(2026, 12, 19, 10, 0, 0);
-        public Profil Profil = new Profil("ogrenci", "S-1-5-21-1", "/home/ogrenci");
+        public Profil Profil;
         public Func<Profil> ProfilSec;
         public Action HazirlaEylem;
         public readonly List<string> HazirlikSatirlari = new List<string>();
         public Action<string, string> DosyaYaz;
-        public SahteSistem Sistem = new SahteSistem();
-        public SahteOnarim Onarim = new SahteOnarim();
+        public OnarimOrtami Sistem { get; } = new();
+        public SahteOrtam()
+        {
+            Profil = Sistem.Hedef;
+            Sistem.Kurulumlar = [new IdeKurulum(null, "2.3.11")];
+        }
+        public void Dispose() => Sistem.Dispose();
         public readonly List<(string Yol, string Satir)> Yazilanlar = new List<(string, string)>();
 
         public DateTime Simdi() => Zaman;
         public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
         public bool ManifestHatasi;
-        public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Manifest.Oku();
+        public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Sistem.Liste;
         public ISistem SistemOlustur(Manifest manifest, Profil profil) { Sistem.Hedef = profil; return Sistem; }
-        public (IOnarim Islem, Func<bool> YenidenBaslat) OnarimOlustur(
-            Profil profil, Manifest manifest, Func<string, bool> sor,
-            Action<string> log, CancellationToken iptal, bool etkilesimli) => (Onarim, () => Onarim.YenidenBaslat);
+        public (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal)
+        {
+            Sistem.Log = log;
+            return (Sistem, Sistem);
+        }
         public void DosyayaEkle(string yol, string satir)
         {
             DosyaYaz?.Invoke(yol, satir);
@@ -94,7 +51,7 @@ public class OturumTests
     [InlineData(false)]
     public void CalismaDiziniHazirlamaHatasiYolaGore(bool yazan)
     {
-        var ortam = new SahteOrtam { HazirlaEylem = () => throw new UnauthorizedAccessException("ACL") };
+        using var ortam = new SahteOrtam { HazirlaEylem = () => throw new UnauthorizedAccessException("ACL") };
         var uyarilar = new List<string>();
         var oturum = new Oturum(ortam);
         if (yazan)
@@ -117,7 +74,7 @@ public class OturumTests
     [InlineData(false)]
     public void DestekHazirligiYeniLogAcmaz(bool oncekiLogVar)
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         var oturum = new Oturum(ortam);
         if (oncekiLogVar)
         {
@@ -135,7 +92,7 @@ public class OturumTests
     [Fact]
     public void DestekAcilirkenLogDiziniHatasiIslemiEngeller()
     {
-        var ortam = new SahteOrtam { HazirlaEylem = () => throw new IOException("logs") };
+        using var ortam = new SahteOrtam { HazirlaEylem = () => throw new IOException("logs") };
         var oturum = new Oturum(ortam);
         var hata = Assert.Throws<InvalidOperationException>(() =>
             oturum.CalismaDiziniHazirla(yazan: true, yeniLogDosyasi: false));
@@ -146,7 +103,7 @@ public class OturumTests
     [Fact]
     public void YazanHazirlikYeniLogAcarVeHazirlikSatirlariniYazar()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         var oturum = new Oturum(ortam);
         Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
         var ilkYol = oturum.LogYolu;
@@ -163,7 +120,7 @@ public class OturumTests
     [Fact]
     public void CalismaDiziniIptaliYutulmaz()
     {
-        var ortam = new SahteOrtam { HazirlaEylem = () => throw new OperationCanceledException() };
+        using var ortam = new SahteOrtam { HazirlaEylem = () => throw new OperationCanceledException() };
         var oturum = new Oturum(ortam);
         Assert.Throws<OperationCanceledException>(() => oturum.CalismaDiziniHazirla(false));
     }
@@ -171,7 +128,7 @@ public class OturumTests
     [Fact]
     public void DosyaYazimHatasindaLogYoluKapanirBellekSurer()
     {
-        var ortam = new SahteOrtam { DosyaYaz = (_, _) => throw new IOException("disk dolu") };
+        using var ortam = new SahteOrtam { DosyaYaz = (_, _) => throw new IOException("disk dolu") };
         var logHatalari = new List<string>();
         var oturum = new Oturum(ortam, logHatasi: logHatalari.Add);
         Assert.True(oturum.CalismaDiziniHazirla(false));
@@ -188,7 +145,7 @@ public class OturumTests
     [Fact]
     public void TaraYoneticiProfiliVeTekKontrolHatasiniRaporlar()
     {
-        var ortam = new SahteOrtam
+        using var ortam = new SahteOrtam
         {
             Profil = new Profil("admin", "S-1-5-21-9", "/admin", yoneticiyeDonuldu: true),
             Sistem = { IdeHata = true }
@@ -203,10 +160,10 @@ public class OturumTests
     [Fact]
     public void TopluOnarimAtlananPortuBilgiOlarakYazarVeAraTeshisiOzetlemez()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluPaketler.Add("deneyap:esp32");
         ortam.Sistem.KuruluPaketler.Add("arduino:avr");
-        ortam.Onarim.OnarimSonrasi = ad =>
+        ortam.Sistem.OnarimSonrasi = ad =>
         {
             if (ad == "CP210x" || ad == "CH340") ortam.Sistem.KuruluSuruculer.Add(ad);
         };
@@ -216,7 +173,7 @@ public class OturumTests
         var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, etkilesimli: false, CancellationToken.None);
 
         Assert.False(sonuc.HataVar);
-        Assert.Equal(new[] { "CP210x", "CH340" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "CP210x", "CH340" }, ortam.Sistem.Calisan);
         var ozet = canli.YeniOzet();
         Assert.Contains("– COM portu atlandı: kart takılı değil", ozet);
         Assert.DoesNotContain("✕ COM portu", ozet);
@@ -230,13 +187,13 @@ public class OturumTests
     [Fact]
     public void TopluOnarimHatadanSonraKartaGecerVeTekliHedefEskiSurucuyuOnarir()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluSuruculer.Add("CP210x");
         ortam.Sistem.SurucuEski = new[] { "CH340" };
-        ortam.Sistem.IdeSurum = Array.Empty<string>();
+        ortam.Sistem.Kurulumlar = [];
         ortam.Sistem.KuruluPaketler.Add("deneyap:esp32");
-        ortam.Onarim.HataAt = ad => ad == "arduino-ide";
-        ortam.Onarim.OnarimSonrasi = ad =>
+        ortam.Sistem.HataAt = ad => ad == "arduino-ide";
+        ortam.Sistem.OnarimSonrasi = ad =>
         {
             if (ad == "arduino:avr") ortam.Sistem.KuruluPaketler.Add(ad);
             if (ad == "CH340") ortam.Sistem.KuruluSuruculer.Add(ad);
@@ -246,12 +203,12 @@ public class OturumTests
         oturum.Tara();
         var toplu = oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None);
         Assert.True(toplu.HataVar);
-        Assert.Equal(new[] { "arduino-ide", "arduino:avr" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "arduino-ide", "arduino:avr" }, ortam.Sistem.Calisan);
 
-        ortam.Onarim.Calisan.Clear();
+        ortam.Sistem.Calisan.Clear();
         var tekli = oturum.Onar(OnarimHedefi.Tek("CH340"), _ => true, false, CancellationToken.None);
         Assert.False(tekli.HataVar);
-        Assert.Equal(new[] { "CH340" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "CH340" }, ortam.Sistem.Calisan);
     }
 
     private static Port MesgulPort() =>
@@ -262,12 +219,12 @@ public class OturumTests
     [InlineData(true)]
     public void TopluOnarimPortVeIdeHatasindanSonraKartaGecer(bool yok)
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluSuruculer.UnionWith(new[] { "CP210x", "CH340" });
         if (!yok) ortam.Sistem.Aygitlar = new[] { MesgulPort() };
-        ortam.Sistem.IdeSurum = Array.Empty<string>();
+        ortam.Sistem.Kurulumlar = [];
         ortam.Sistem.KuruluPaketler.Add("arduino:avr");
-        ortam.Onarim.HataAt = ad => ad == "port" || ad == "arduino-ide";
+        ortam.Sistem.HataAt = ad => ad == "port" || ad == "arduino-ide";
         var oturum = new Oturum(ortam);
         oturum.Tara();
         int yenileme = 0;
@@ -276,7 +233,7 @@ public class OturumTests
         Assert.True(sonuc.HataVar);
         Assert.Equal(yok ? 1 : 2, sonuc.Bildirimler.Count);
         Assert.Equal(yok ? new[] { "arduino-ide", "deneyap:esp32" }
-            : new[] { "port", "arduino-ide", "deneyap:esp32" }, ortam.Onarim.Calisan);
+            : new[] { "port", "arduino-ide", "deneyap:esp32" }, ortam.Sistem.Calisan);
         Assert.Equal(yok ? 2 : 3, yenileme);
     }
 
@@ -285,21 +242,22 @@ public class OturumTests
     [InlineData("arduino-ide")]
     public void TekliHedefGorunenAdYerineKimlikleSecilir(string hedef)
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
+        ortam.Sistem.Aygitlar = [MesgulPort()];
         new Oturum(ortam).Onar(OnarimHedefi.Tek(hedef), _ => true, false, CancellationToken.None);
-        Assert.Equal(hedef, Assert.Single(ortam.Onarim.Calisan));
+        Assert.Equal(hedef, Assert.Single(ortam.Sistem.Calisan));
     }
 
     [Fact]
     public void SurucudenSonraHatayaDusenPortBirKezOnarilir()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluSuruculer.Add("CH340");
         ortam.Sistem.KuruluPaketler.UnionWith(new[] { "deneyap:esp32", "arduino:avr" });
-        ortam.Onarim.OnarimSonrasi = _ => ortam.Sistem.Aygitlar = new[] { MesgulPort() };
+        ortam.Sistem.OnarimSonrasi = _ => ortam.Sistem.Aygitlar = new[] { MesgulPort() };
         var oturum = new Oturum(ortam);
         oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None);
-        Assert.Equal(new[] { "CP210x", "port" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "CP210x", "port" }, ortam.Sistem.Calisan);
         Assert.DoesNotContain("Port onarımı atlandı", oturum.LogMetni);
     }
 
@@ -307,8 +265,8 @@ public class OturumTests
     public void AdimArasindaIptalSonTeshisiHamLoguCogaltmadanOzetler()
     {
         using var iptal = new CancellationTokenSource();
-        var ortam = new SahteOrtam();
-        ortam.Onarim.OnarimSonrasi = ad => ortam.Sistem.KuruluSuruculer.Add(ad);
+        using var ortam = new SahteOrtam();
+        ortam.Sistem.OnarimSonrasi = ad => ortam.Sistem.KuruluSuruculer.Add(ad);
         var gunluk = new CanliGunluk();
         var oturum = new Oturum(ortam, gunluk.Ekle);
         oturum.Tara(ozetle: false);
@@ -319,7 +277,7 @@ public class OturumTests
                 iptal.Cancel();
             });
         Assert.True(sonuc.Durduruldu);
-        Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
+        Assert.Equal("CP210x", Assert.Single(ortam.Sistem.Calisan));
         Assert.Contains("10:00  ✓ CP210x hazır", gunluk.YeniOzet());
         Assert.Equal(oturum.LogMetni, gunluk.ToString());
         Assert.Single(oturum.LogMetni.Split('\n'), s => s.Contains("CP210x | Tamam"));
@@ -328,23 +286,23 @@ public class OturumTests
     [Fact]
     public void SidDegisimiVeYenidenBaslatmaDonguyuDurdurur()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluPaketler.Add("deneyap:esp32");
         ortam.Sistem.KuruluPaketler.Add("arduino:avr");
-        ortam.Onarim.OnarimSonrasi = ad =>
+        ortam.Sistem.OnarimSonrasi = ad =>
         {
             ortam.Sistem.KuruluSuruculer.Add(ad);
-            ortam.Onarim.YenidenBaslat = true;
+            ortam.Sistem.PnpKodu = 3010;
         };
         var oturum = new Oturum(ortam);
         oturum.Tara();
         var r1 = oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None);
         Assert.True(r1.YenidenBaslat);
-        Assert.Equal(new[] { "CP210x" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "CP210x" }, ortam.Sistem.Calisan);
         Assert.Contains("Bilgisayarı yeniden başlatın.", r1.Bildirimler);
 
         // SID değişimi testi
-        var ortam2 = new SahteOrtam();
+        using var ortam2 = new SahteOrtam();
         ortam2.Sistem.KuruluPaketler.Add("deneyap:esp32");
         ortam2.Sistem.KuruluPaketler.Add("arduino:avr");
         int profilCagrisi = 0;
@@ -355,7 +313,7 @@ public class OturumTests
         oturum2.Tara();
         var r2 = oturum2.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None);
         Assert.True(r2.HataVar);
-        Assert.Empty(ortam2.Onarim.Calisan);
+        Assert.Empty(ortam2.Sistem.Calisan);
         Assert.Contains(r2.Bildirimler, b => b.Contains("Konsol kullanıcısı değişti"));
     }
 
@@ -364,8 +322,8 @@ public class OturumTests
     [InlineData(false, "Konsol kullanıcısı değişti.")]
     public void AdimSonrasiProfilVeyaManifestKaybiHataBildirir(bool manifest, string beklenen)
     {
-        var ortam = new SahteOrtam();
-        ortam.Onarim.OnarimSonrasi = _ =>
+        using var ortam = new SahteOrtam();
+        ortam.Sistem.OnarimSonrasi = _ =>
         {
             if (manifest) ortam.ManifestHatasi = true;
             else ortam.Profil = new Profil("yeni", "S-2", "/yeni");
@@ -375,7 +333,7 @@ public class OturumTests
         var sonuc = new Oturum(ortam, gunluk.Ekle).Onar(OnarimHedefi.Tumu(), _ => true, false,
             CancellationToken.None, mesaj: mesajlar.Add);
         Assert.True(sonuc.HataVar);
-        Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
+        Assert.Equal("CP210x", Assert.Single(ortam.Sistem.Calisan));
         Assert.Equal(beklenen, Assert.Single(sonuc.Bildirimler));
         Assert.Contains(beklenen, mesajlar);
         Assert.Contains("✕ " + beklenen, gunluk.YeniOzet());
@@ -388,11 +346,11 @@ public class OturumTests
     [InlineData(true, true)]
     public void KonsolIptaldeYalnizHataDondurur(bool json, bool sid)
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         var oturum = new Oturum(ortam);
         oturum.Tara();
         if (sid) ortam.Profil = new Profil("yeni", "S-2", "/yeni");
-        else ortam.Onarim.OnarimSonrasi = _ => throw new OperationCanceledException("İptal edildi.");
+        else ortam.Sistem.OnarimSonrasi = _ => throw new OperationCanceledException("İptal edildi.");
         var secim = Secenekler.Oku(new[] { "--onar", "CP210x" });
         // Ayrıştırıcı --onar --json kabul etmez. Ortak JSON hata yolunu ayrıca sına.
         secim.Json = json;
@@ -400,7 +358,7 @@ public class OturumTests
         Assert.Equal(1, Konsol.TeshisSonucunuYaz(secim, oturum, cikti.Add));
         var mesaj = sid ? "Hedef profil değişti." : "İptal edildi.";
         Assert.DoesNotContain(cikti, s => s.Contains(" | "));
-        if (sid) Assert.Empty(ortam.Onarim.Calisan);
+        if (sid) Assert.Empty(ortam.Sistem.Calisan);
         if (json)
         {
             using var belge = System.Text.Json.JsonDocument.Parse(cikti.Last());
@@ -414,8 +372,8 @@ public class OturumTests
     [Fact]
     public void KonsolYenidenBaslatmaUyarisiVerir()
     {
-        var ortam = new SahteOrtam();
-        ortam.Onarim.YenidenBaslat = true;
+        using var ortam = new SahteOrtam();
+        ortam.Sistem.PnpKodu = 3010;
         var oturum = new Oturum(ortam);
         oturum.Tara();
         var cikti = new List<string>();
@@ -426,16 +384,16 @@ public class OturumTests
     [Fact]
     public void IptalDurumundaOnarimDurdurulur()
     {
-        var ortam = new SahteOrtam();
+        using var ortam = new SahteOrtam();
         ortam.Sistem.KuruluPaketler.Add("deneyap:esp32");
         ortam.Sistem.KuruluPaketler.Add("arduino:avr");
         using var cts = new CancellationTokenSource();
-        ortam.Onarim.OnarimSonrasi = _ => cts.Cancel();
+        ortam.Sistem.OnarimSonrasi = _ => cts.Cancel();
         var oturum = new Oturum(ortam);
         oturum.Tara();
         var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, cts.Token);
         Assert.True(sonuc.Durduruldu);
-        Assert.Equal(new[] { "CP210x" }, ortam.Onarim.Calisan);
+        Assert.Equal(new[] { "CP210x" }, ortam.Sistem.Calisan);
         Assert.Contains("Onarım durduruldu.", sonuc.Bildirimler);
     }
 

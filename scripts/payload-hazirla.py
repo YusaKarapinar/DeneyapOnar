@@ -1,7 +1,7 @@
 """Flaş paketini (DeneyapOnar-Tam.zip) manifest.json'dan hazırlar.
 
 Düzen exe'nin okuduğu yollarla birebir aynıdır (src/Core/Onarim.cs PaketDeposu.Al,
-src/WindowsOnarim.cs CevrimdisiHazirla):
+src/Core/Onarim.cs OnarimMotoru.CevrimdisiHazirla):
 
   payload/<URL dosya adı>                         SHA256'lı her paket (IDE, CLI, kart arşivleri, MSI, sürücü)
   payload/Arduino15/<dizin dosya adı>             kart paket dizinleri (indexSha256)
