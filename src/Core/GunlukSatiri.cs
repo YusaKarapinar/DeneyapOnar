@@ -4,6 +4,7 @@ namespace DeneyapOnar
 {
     internal static class GunlukSatiri
     {
+        public static string Uyari(string mesaj) => "Uyarı: " + mesaj;
         public static string Bilgi(string neden) => "Bilgi: " + neden;
         public const string Durduruldu = "Onarım durduruldu.";
         public const string YenidenBaslat = "Bilgisayarı yeniden başlatın.";

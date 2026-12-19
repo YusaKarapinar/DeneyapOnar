@@ -98,7 +98,7 @@ public class SistemKontrolTests
         {
             Assert.True(sonuc.HataVar);
             Assert.Contains("Yetersiz disk", Assert.Single(sonuc.Bildirimler));
-            Assert.Contains("Yetersiz disk", oturum.LogMetni);
+            Assert.Contains("Disk alanı • Yetersiz disk", oturum.LogMetni);
         }
         if (mb == 520) Assert.Contains("Uyarı: C:", oturum.LogMetni);
     }

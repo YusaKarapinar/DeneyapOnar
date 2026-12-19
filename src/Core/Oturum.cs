@@ -310,12 +310,12 @@ namespace DeneyapOnar
             var disk = SonTeshis.DiskDurumu(hedef, sistem.SistemBilgisiOku());
             if (disk.Durum == Durum.Hata)
             {
-                Kaydet(disk.Mesaj, onarimHatasi: true);
+                Kaydet(GunlukSatiri.OnarimHatasi("Disk alanı", disk.Mesaj), onarimHatasi: true);
                 mesaj?.Invoke(disk.Mesaj);
                 bildirimler.Add(disk.Mesaj);
                 return new OnarimOturumSonucu(SonTeshis, true, false, false, bildirimler);
             }
-            if (disk.Durum == Durum.Uyari) Log("Uyarı: " + disk.Mesaj);
+            if (disk.Durum == Durum.Uyari) Log(GunlukSatiri.Uyari(disk.Mesaj));
             var araclar = ortam.OnarimOlustur(profil, Log, iptal);
             var motor = new OnarimMotoru(profil, manifest, sistem,
                 araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir, kalpAtisi);
