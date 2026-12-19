@@ -22,9 +22,6 @@ namespace DeneyapOnar
             [DataMember] public string id, durum, mesaj;
         }
 
-        private static string Kimlik(IKontrol kontrol, string ad) =>
-            kontrol is PortKontrol ? "port" : kontrol is IdeKontrol ? "arduino-ide" : ad;
-
         private static string Json(Satir[] satirlar)
         {
             using (var akim = new MemoryStream())
@@ -88,25 +85,19 @@ namespace DeneyapOnar
                     }
                     var islem = new WindowsOnarim(profil, manifest, Onay, Yaz, CancellationToken.None, etkilesimli: false);
                     var sid = profil.Sid;
-                    foreach (var satir in liste.ToArray())
+                    hataVar = secim.Onar(() => liste, kontrol =>
                     {
-                        var kontrol = satir.Kontrol;
-                        if (kontrol == null) continue;
-                        if (secim.Hedef == "hepsi")
-                        {
-                            if (kontrol is SurucuKontrol || !liste.Any(s => s.Ad == satir.Ad && s.Sonuc.Durum == Durum.Hata)) continue;
-                        }
-                        else if (Kimlik(kontrol, satir.Ad) != secim.Hedef) continue;
-                        if (WindowsProfil.Bul(Log).Sid != sid) throw new InvalidOperationException("Hedef profil değişti.");
-                        try { Onarim.Calistir(kontrol, islem, CancellationToken.None, Yaz); }
-                        catch (Exception hata) { hataVar = true; Yaz("Hata: " + hata.Message); }
+                        if (WindowsProfil.Bul(Log).Sid != sid) throw new OperationCanceledException("Hedef profil değişti.");
+                        Onarim.Calistir(kontrol, islem, CancellationToken.None, Yaz);
+                    }, () =>
+                    {
                         liste = Teshis.Tara(metin.Clear(), out profil, out manifest);
                         Log(metin.ToString());
-                        if (islem.YenidenBaslat) { Yaz("Yeniden başlatma gerekli."); hataVar = true; break; }
-                        if (hataVar || profil?.Sid != sid || manifest == null) break;
-                    }
+                        if (islem.YenidenBaslat) Yaz("Yeniden başlatma gerekli.");
+                        return !islem.YenidenBaslat && profil?.Sid == sid && manifest != null;
+                    }, Yaz);
                 }
-                var sonuc = liste.Select(s => new Satir { id = Kimlik(s.Kontrol, s.Ad),
+                var sonuc = liste.Select(s => new Satir { id = Secenekler.Kimlik(s.Kontrol, s.Ad),
                     durum = s.Sonuc.Durum.ToString(), mesaj = s.Sonuc.Mesaj }).ToArray();
                 if (secim.Json) Yaz(Json(sonuc));
                 else foreach (var s in sonuc) Yaz($"{s.id} | {s.durum} | {s.mesaj}");

@@ -92,4 +92,37 @@ public class DestekTests
         Assert.Contains("başka bir kurulum", Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1618)).Message);
         Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1603));
     }
+
+    [Theory]
+    [InlineData("S-1-5-18", "S-1-5-32-544", true)]
+    [InlineData("S-1-5-32-544", "S-1-5-18", true)]
+    [InlineData("S-1-5-21-42", "S-1-5-18", false)]
+    [InlineData("S-1-5-18", "S-1-5-11", false)]
+    public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
+        Assert.Equal(uygun, DestekPlani.Acl.Guvenilir(sahip, new[] { yazan }));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TopluOnarimPortVeIdeHatasindanSonraKartaGecer(bool yok)
+    {
+        var m = Manifest.Oku();
+        var liste = new System.Collections.Generic.List<(string, Sonuc, IKontrol)> {
+            ("port", new Sonuc(Durum.Hata, "port", yok), new PortKontrol(null, m)),
+            ("ide", new Sonuc(Durum.Hata, "ide"), new IdeKontrol(null, "2")),
+            ("avr", new Sonuc(Durum.Hata, "avr"), new PaketKontrol(null, m.Bul("arduino:avr")))
+        };
+        var adimlar = new System.Collections.Generic.List<string>();
+        int yenileme = 0;
+        var secim = Secenekler.Oku(new[] { "--onar", "hepsi" });
+        var hata = secim.Onar(() => liste, kontrol =>
+        {
+            adimlar.Add(Secenekler.Kimlik(kontrol, kontrol.Ad));
+            if (!(kontrol is PaketKontrol)) throw new IOException();
+        }, () => { yenileme++; return true; }, _ => { });
+        Assert.True(hata);
+        Assert.Equal(yok ? 2 : 3, yenileme);
+        Assert.Equal(!yok, adimlar.Contains("port"));
+        Assert.Equal("arduino:avr", adimlar[adimlar.Count - 1]);
+    }
 }

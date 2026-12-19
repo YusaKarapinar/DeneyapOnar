@@ -34,19 +34,25 @@ namespace DeneyapOnar
             log($"{ad} • çıkış 0 • {saat.ElapsedMilliseconds} ms");
         }
 
-        private string Komut(string exe, string arg, bool kurucu = false)
+        private string Komut(string exe, string arg, bool kurucu = false, Encoding kodlama = null)
         {
             var saat = Stopwatch.StartNew();
             if (exe == ps && arg.Contains("-File")) log(exe + " " + arg);
             using (var islem = Process.Start(new ProcessStartInfo(exe, arg) {
                 WorkingDirectory = Environment.SystemDirectory, UseShellExecute = false,
                 RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+                StandardOutputEncoding = kodlama ?? Encoding.UTF8, StandardErrorEncoding = kodlama ?? Encoding.UTF8
             }))
             {
                 var hata = islem.StandardError.ReadToEndAsync();
                 var sonuc = islem.StandardOutput.ReadToEndAsync();
-                islem.WaitForExit();
+                if (!islem.WaitForExit(600000))
+                {
+                    try { islem.Kill(); } catch (InvalidOperationException) { }
+                    throw new TimeoutException(Path.GetFileName(exe) + " 10 dakika içinde tamamlanmadı.");
+                }
+                if (!System.Threading.Tasks.Task.WaitAll(new System.Threading.Tasks.Task[] { hata, sonuc }, 5000))
+                    throw new TimeoutException("Komutun çıktı akışı kapanmadı.");
                 var kod = islem.ExitCode;
                 log($"{Path.GetFileName(exe)} • çıkış {kod} • {saat.ElapsedMilliseconds} ms");
                 if (kurucu)
@@ -59,7 +65,8 @@ namespace DeneyapOnar
             }
         }
 
-        public string Wifi() => Komut(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "wlan show interfaces");
+        public string Wifi() => Komut(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "wlan show interfaces",
+            kodlama: Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage));
 
         private string Ps(string kod)
         {
@@ -78,6 +85,56 @@ namespace DeneyapOnar
                 acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid),
                     FileSystemRights.FullControl, AccessControlType.Allow));
             return acl;
+        }
+
+        private static bool Guvenilir(FileSystemSecurity acl)
+        {
+            var tanim = new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0);
+            if (tanim.DiscretionaryAcl == null) return false;
+            const FileSystemRights yazma = FileSystemRights.Write | FileSystemRights.Delete |
+                FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions |
+                FileSystemRights.TakeOwnership;
+            var yazabilenler = acl.GetAccessRules(true, true, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>().Where(k => k.AccessControlType == AccessControlType.Allow &&
+                    (k.FileSystemRights & yazma) != 0)
+                .Select(k => k.IdentityReference.Value);
+            return DestekPlani.Acl.Guvenilir(acl.GetOwner(typeof(SecurityIdentifier)).Value, yazabilenler);
+        }
+
+        private void SshDizini()
+        {
+            Yollar.BaglantiEngelle(ssh);
+            if (Directory.Exists(ssh))
+            {
+                bool guvenilir;
+                try { guvenilir = Guvenilir(Directory.GetAccessControl(ssh)); }
+                catch (UnauthorizedAccessException) { guvenilir = false; }
+                if (!guvenilir)
+                {
+                    // Eski sahibin yerleştirmiş olabileceği komutları ve anahtarları çalıştırma.
+                    var arg = "/A /F \"" + ssh + "\"";
+                    log("takeown " + arg);
+                    Komut(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg);
+                    var yedek = ssh + "." + Guid.NewGuid().ToString("N") + ".bak";
+                    Directory.Move(ssh, yedek);
+                    log("Güvenilmeyen SSH dizini ayrıldı: " + yedek);
+                }
+            }
+            GuvenliDizin(ssh);
+            if (!Guvenilir(Directory.GetAccessControl(ssh)))
+                throw new UnauthorizedAccessException("SSH dizininin sahipliği veya izinleri doğrulanamadı.");
+            foreach (var ad in new[] { "sshd_config", "administrators_authorized_keys" })
+            {
+                var yol = Path.Combine(ssh, ad);
+                Yollar.BaglantiEngelle(yol);
+                if (!File.Exists(yol)) continue;
+                if (!Guvenilir(File.GetAccessControl(yol)))
+                {
+                    var yedek = yol + "." + Guid.NewGuid().ToString("N") + ".bak";
+                    File.Move(yol, yedek);
+                    log("Güvenilmeyen SSH dosyası ayrıldı: " + yedek);
+                }
+            }
         }
 
         private static void GuvenliDizin(string yol)
@@ -100,6 +157,7 @@ namespace DeneyapOnar
             yeni.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
                     FileSystemRights.ReadAndExecute, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
             dizin.SetAccessControl(yeni);
+            if (yol == ssh) return;
             // Öğrenci oturumunda çalışan CLI önbelleği okuyup çalıştırabilmeli.
             var cache = Path.Combine(yol, "cache");
             Yollar.BaglantiEngelle(cache);
@@ -114,16 +172,22 @@ namespace DeneyapOnar
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool MoveFileEx(string kaynak, string hedef, uint secenekler);
 
-        private static void Yaz(string yol, byte[] veri)
+        private static void Yaz(string yol, byte[] veri, Action<string> dogrula = null)
         {
             Yollar.BaglantiEngelle(yol);
             var gecici = yol + "." + Guid.NewGuid().ToString("N");
-            using (var akim = new FileStream(gecici, FileMode.CreateNew, FileSystemRights.FullControl,
-                FileShare.None, 4096, FileOptions.None, Izin()))
-                akim.Write(veri, 0, veri.Length);
-            // Hedefin olası eski ACL'sini devralmadan aynı dizinde atomik değiştir.
-            if (!MoveFileEx(gecici, yol, 1 | 8))
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            try
+            {
+                using (var akim = new FileStream(gecici, FileMode.CreateNew, FileSystemRights.FullControl,
+                    FileShare.None, 4096, FileOptions.None, Izin()))
+                    akim.Write(veri, 0, veri.Length);
+                if (!Guvenilir(File.GetAccessControl(gecici)))
+                    throw new UnauthorizedAccessException("Dosya izinleri doğrulanamadı: " + yol);
+                dogrula?.Invoke(gecici);
+                if (!MoveFileEx(gecici, yol, 1 | 8))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally { if (File.Exists(gecici)) File.Delete(gecici); }
         }
 
         private static byte[] Kaynak(string ad)
@@ -165,12 +229,11 @@ namespace DeneyapOnar
             var metin = DestekPlani.Ayarla(File.ReadAllText(ayar), grup);
             foreach (var yol in new[] { ayar, anahtar })
                 if (File.Exists(yol)) Yaz(yol + "." + Guid.NewGuid().ToString("N") + ".bak", File.ReadAllBytes(yol));
-            Yaz(anahtar, Encoding.ASCII.GetBytes(DestekPlani.Anahtar + "\r\n"));
-            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin));
-            Ps(@"$exe = (Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName.Trim('""')
+            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday => Ps(@"$exe = (Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName.Trim('""')
 if ($exe -notmatch '\\sshd\.exe$') { throw 'sshd.exe yolu bulunamadi' }
-& $exe -t
-if ($LASTEXITCODE -ne 0) { throw 'sshd_config gecersiz' }");
+& $exe -t -f '" + aday.Replace("'", "''") + @"'
+if ($LASTEXITCODE -ne 0) { throw 'sshd_config gecersiz' }"));
+            Yaz(anahtar, Encoding.ASCII.GetBytes(DestekPlani.Anahtar + "\r\n"));
         }
 
         private void Gorevler()
@@ -208,9 +271,9 @@ Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTas
                     "Get-NetFirewallRule -Name " + engel + " -ErrorAction SilentlyContinue | Remove-NetFirewallRule; " +
                     "New-NetFirewallRule -Name " + engel + " -DisplayName " + engel +
                     " -Action Block -Direction Inbound -Protocol TCP -LocalPort 22 -Profile Any | Out-Null"));
+                Adim("SSH dizinini güvenli hale getir", SshDizini);
                 Adim("OpenSSH kurulumunu kontrol et", Kur);
-                Yollar.BaglantiEngelle(ssh);
-                Yollar.BaglantiEngelle(Path.Combine(ssh, "sshd_config"));
+                Adim("Hizmet öncesi SSH izinlerini doğrula", SshDizini);
                 Adim("İlk yapılandırmayı oluştur", () => Ps("Start-Service sshd"));
                 Adim("Anahtar, ACL ve sshd_config denetimi", Yapilandir);
                 Adim("TCP 22 erişimini yerel ağla sınırla", () => Ps(@"

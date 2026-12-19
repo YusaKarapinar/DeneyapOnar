@@ -18,7 +18,7 @@ def dogrula(yol, paket):
         ozet = hashlib.sha256()
         for blok in iter(lambda: kaynak.read(65536), b""):
             ozet.update(blok)
-    if ozet.hexdigest() != paket["sha256"]:
+    if ozet.hexdigest() != paket["sha256"].lower():
         raise ValueError("OpenSSH.msi SHA256 uyuşmuyor. Dosyayı kaldırıp hazırlama adımını tekrarlayın.")
 
 

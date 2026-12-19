@@ -16,6 +16,8 @@ namespace DeneyapOnar
         public sealed class DosyaIzni
         {
             public bool Miras => false;
+            public bool Guvenilir(string sahip, IEnumerable<string> yazabilenler) =>
+                TamYetkili.Contains(sahip) && yazabilenler.All(s => TamYetkili.Contains(s));
             public string[] TamYetkili => new[] { Yoneticiler, Sistem };
         }
         public static readonly DosyaIzni Acl = new DosyaIzni();
@@ -97,6 +99,36 @@ namespace DeneyapOnar
                     return args.Length == 2 && new[] { "ac", "kapat", "durum" }.Contains(s.Hedef) ? s : null;
                 default: return null;
             }
+        }
+
+        public static string Kimlik(IKontrol kontrol, string ad) =>
+            kontrol is PortKontrol ? "port" : kontrol is IdeKontrol ? "arduino-ide" : ad;
+
+        public bool Onar(Func<List<(string Ad, Sonuc Sonuc, IKontrol Kontrol)>> liste,
+            Action<IKontrol> uygula, Func<bool> yenile, Action<string> yaz)
+        {
+            bool hataVar = false;
+            foreach (var satir in liste().ToArray())
+            {
+                var kontrol = satir.Kontrol;
+                if (kontrol == null) continue;
+                if (Hedef == "hepsi")
+                {
+                    var guncel = liste().FirstOrDefault(s => s.Ad == satir.Ad).Sonuc;
+                    if (kontrol is SurucuKontrol || guncel?.Durum != Durum.Hata) continue;
+                    if (guncel.KartTakiliDegil)
+                    {
+                        yaz("Bilgi: Kart takılı değil. Port onarımı atlandı.");
+                        continue;
+                    }
+                }
+                else if (Kimlik(kontrol, satir.Ad) != Hedef) continue;
+                try { uygula(kontrol); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception hata) { hataVar = true; yaz("Hata: " + hata.Message); }
+                if (!yenile()) return true;
+            }
+            return hataVar;
         }
 
         public static int Cikis(Secenekler s, IEnumerable<Durum> durumlar) =>
