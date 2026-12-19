@@ -54,7 +54,7 @@ namespace DeneyapOnar
                 foreach (var satir in hazirlik) Log(satir);
                 if (secim == null)
                 {
-                    Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");
+                    Yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] | --uzak-destek ac|kapat|durum");
                     return 2;
                 }
                 Log($"{DateTime.Now:s} {Environment.MachineName} " + string.Join(" ", args));

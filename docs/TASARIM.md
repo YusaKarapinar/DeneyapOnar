@@ -83,6 +83,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 ### 5.3 Log
 
 - Her teşhis ve onarım `C:\ProgramData\DeneyapOnar\logs\` altına yazılır.
+- `C:\ProgramData\DeneyapOnar` her açılışta sertleştirilir: miras kapalı, yalnız Administrators ve SYSTEM yazar (Users kökü ve `cache`'i okur). Sahibi güvenilmeyen kök veya alt dizin (`surucu`, `cache`, `logs`, `yedek`) özyinelemesiz `takeown` ile alınır, kilitlenir ve `.bak` adıyla ayrılır. `surucu` ve `cache` ağacının tamamı, `logs` ve `yedek` yalnız dizin düzeyinde denetlenir.
 - Ekranda "Logu kopyala" butonu vardır.
 - SSH ile bağlanan eğitmen ilk olarak bu loga bakar.
 

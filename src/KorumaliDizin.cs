@@ -18,9 +18,13 @@ namespace DeneyapOnar
         public static readonly string Kok = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
         private static readonly string[] altlar = { "surucu", "cache", "logs", "yedek" };
+        // Yükseltilmiş kodun çalıştırdığı veya kurduğu içerik; ağacın tamamı denetlenir.
+        // logs ve yedek yalnız dizin düzeyinde denetlenir: yedek, öğrenci profilinden taşınan
+        // (sahibi öğrenci olan) klasörleri bilerek tutar.
+        private static readonly string[] agaclar = { "surucu", "cache" };
         private static SecurityIdentifier Kullanicilar => new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
 
-        public static bool Guvenilir(FileSystemSecurity acl)
+        public static bool Guvenilir(FileSystemSecurity acl, bool benDe = false)
         {
             var tanim = new RawSecurityDescriptor(acl.GetSecurityDescriptorBinaryForm(), 0);
             if (tanim.DiscretionaryAcl == null) return false;
@@ -28,7 +32,11 @@ namespace DeneyapOnar
                 .Cast<FileSystemAccessRule>().Where(k => k.AccessControlType == AccessControlType.Allow &&
                     DestekPlani.Acl.Degistirebilir((int)k.FileSystemRights))
                 .Select(k => k.IdentityReference.Value);
-            return DestekPlani.Acl.Guvenilir(acl.GetOwner(typeof(SecurityIdentifier)).Value, yazabilenler);
+            var sahip = acl.GetOwner(typeof(SecurityIdentifier)).Value;
+            if (benDe)
+                using (var hesap = WindowsIdentity.GetCurrent())
+                    if (sahip == hesap.User.Value) sahip = DestekPlani.Yoneticiler;
+            return DestekPlani.Acl.Guvenilir(sahip, yazabilenler);
         }
 
         /// <summary>Sahip Yöneticiler, miras kapalı, Yöneticiler ve SYSTEM tam yetki; Users yalnız dizinin kendisini okur.</summary>
@@ -66,7 +74,8 @@ namespace DeneyapOnar
             try
             {
                 var sahip = Directory.GetAccessControl(yol, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
-                return DestekPlani.Acl.TamYetkili.Contains(sahip.Value);
+                using (var hesap = WindowsIdentity.GetCurrent())
+                    return DestekPlani.Acl.TamYetkili.Contains(sahip.Value) || sahip == hesap.User;
             }
             catch (UnauthorizedAccessException) { return false; }
         }
@@ -76,9 +85,9 @@ namespace DeneyapOnar
         {
             try
             {
-                if (Bagli(yol) || !Guvenilir(Directory.GetAccessControl(yol))) return false;
+                if (Bagli(yol) || !Guvenilir(Directory.GetAccessControl(yol), true)) return false;
                 foreach (var dosya in Directory.EnumerateFiles(yol))
-                    if (Bagli(dosya) || !Guvenilir(File.GetAccessControl(dosya))) return false;
+                    if (Bagli(dosya) || !Guvenilir(File.GetAccessControl(dosya), true)) return false;
                 foreach (var alt in Directory.EnumerateDirectories(yol))
                     if (!AgacGuvenilir(alt)) return false;
                 return true;
@@ -126,16 +135,18 @@ namespace DeneyapOnar
             if (Directory.Exists(Kok) && (Bagli(Kok) || !SahipGuvenilir(Kok))) Ayir(Kok, log);
             Directory.CreateDirectory(Kok);
             // Kökün ACL'i değişince miras alınan Users/CREATOR OWNER izinleri alt öğelerden de kalkar.
-            AclUygula(Kok);
+            var kokAcl = Directory.GetAccessControl(Kok);
+            if (!kokAcl.AreAccessRulesProtected || !Guvenilir(kokAcl, true)) AclUygula(Kok);
             foreach (var ad in altlar)
             {
                 var yol = Path.Combine(Kok, ad);
-                if (Directory.Exists(yol) && !AgacGuvenilir(yol)) Ayir(yol, log);
+                if (Directory.Exists(yol) && (agaclar.Contains(ad) ? !AgacGuvenilir(yol)
+                    : Bagli(yol) || !Guvenilir(Directory.GetAccessControl(yol), true))) Ayir(yol, log);
                 Directory.CreateDirectory(yol);
             }
             CacheOkunur(Path.Combine(Kok, "cache"));
             foreach (var ad in altlar)
-                if (!Guvenilir(Directory.GetAccessControl(Path.Combine(Kok, ad))))
+                if (!Guvenilir(Directory.GetAccessControl(Path.Combine(Kok, ad)), true))
                     throw new UnauthorizedAccessException("Dizin izinleri doğrulanamadı: " + Path.Combine(Kok, ad));
             return log;
         }
@@ -145,7 +156,7 @@ namespace DeneyapOnar
         {
             Yollar.BaglantiEngelle(yol);
             FileSystemSecurity acl = Directory.Exists(yol) ? (FileSystemSecurity)Directory.GetAccessControl(yol) : File.GetAccessControl(yol);
-            if (!Guvenilir(acl)) throw new UnauthorizedAccessException("Güvenilmeyen izin: " + yol);
+            if (!Guvenilir(acl, true)) throw new UnauthorizedAccessException("Güvenilmeyen izin: " + yol);
         }
     }
 }
