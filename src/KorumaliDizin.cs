@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.AccessControl;
@@ -115,19 +114,8 @@ namespace DeneyapOnar
             catch (IOException) { return false; }
         }
 
-        private static void Sahiplen(string yol, List<string> log)
-        {
-            // /R yok: özyineleme bağlantıları izleyip dizin dışındaki dosyaların sahipliğini alabilir.
-            var arg = "/A /F \"" + yol + "\"";
-            log.Add("takeown " + arg);
-            using (var islem = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "takeown.exe"), arg)
-            { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory }))
-            {
-                if (!islem.WaitForExit(60000)) { try { islem.Kill(); } catch (InvalidOperationException) { } }
-                if (!islem.HasExited || islem.ExitCode != 0)
-                    throw new UnauthorizedAccessException("Dizin sahipliği alınamadı: " + yol);
-            }
-        }
+        private static void Sahiplen(string yol, List<string> log) =>
+            KomutPolitikasi.Sahiplen(new Komut(log.Add), Komut.SistemAraci, yol, log.Add);
 
         /// <summary>Güvenilmeyen dizini sahiplenir, kilitler ve kullanılmayan bir ada taşır.</summary>
         private static void Ayir(string yol, List<string> log)

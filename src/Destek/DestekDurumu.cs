@@ -30,7 +30,11 @@ namespace DeneyapOnar
             var ssid = "bilinmiyor";
             try
             {
-                var cikti = new UzakDestek(_ => { }).Wifi();
+                var cikti = new Komut().Calistir(new KomutIstegi(KomutAraci.Netsh, Komut.SistemAraci("netsh.exe"), "wlan show interfaces")
+                {
+                    SureSiniri = TimeSpan.FromSeconds(15),
+                    CiktiyiLogla = false
+                }).Cikti;
                 var eslesme = Regex.Match(cikti, @"(?m)^[ \t]*SSID[ \t]*:[ \t]*(.+)$");
                 if (eslesme.Success) ssid = eslesme.Groups[1].Value.Trim();
             }

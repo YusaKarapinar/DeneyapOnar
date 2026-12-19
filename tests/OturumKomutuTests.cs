@@ -32,6 +32,15 @@ namespace DeneyapOnar
             Assert.Throws<FileNotFoundException>(() => OturumKomutu.KodOku(yol));
         }
 
+        [Theory]
+        [InlineData(3, 267011, false)]
+        [InlineData(2, 0, false)]
+        [InlineData(4, 0, false)]
+        [InlineData(3, 0, true)]
+        [InlineData(3, 1, true)]
+        public void GorevSonucu(int durum, int kod, bool bitti) =>
+            Assert.Equal(bitti, OturumKomutu.GorevBitti(durum, kod));
+
         [Fact]
         public void KonsolsuzOturumCiktilariVeCikisKodunuKorur()
         {

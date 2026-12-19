@@ -4,60 +4,71 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace DeneyapOnar
 {
-    internal sealed class Komut
+    internal sealed class Komut : IKomut
     {
         private readonly Action<string> log;
         private readonly Profil profil;
         private readonly CancellationToken iptal;
-        public bool YenidenBaslat { get; private set; }
-        public Komut(Profil profil, Action<string> log, CancellationToken iptal)
+
+        public Komut(Action<string> log = null, CancellationToken iptal = default, Profil profil = null)
         {
-            this.profil = profil;
-            this.log = log;
+            this.log = log ?? (_ => { });
             this.iptal = iptal;
+            this.profil = profil;
         }
 
-        public void Calistir(string arac, string exe, string arg, bool kullanici)
+        public static string SistemAraci(string ad)
         {
-            var kod = Kod(arac, exe, arg, kullanici);
-            if (arac == "msiexec" && arg.StartsWith("/x ", StringComparison.Ordinal) && kod == 1605)
-            {
-                log("MSI zaten kaldırılmış.");
-                return;
-            }
-            YenidenBaslat |= Onarim.Cikis(arac, kod);
+            // 32 bit süreçte System32 yönlendirilir; pnputil SysWOW64'te yoktur.
+            var klasor = Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32";
+            var yol = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), klasor, ad);
+            if (!File.Exists(yol)) throw new FileNotFoundException("Sistem aracı bulunamadı: " + yol);
+            return yol;
         }
 
-        public void YenidenBaslatIste() => YenidenBaslat = true;
+        public KomutSonucu Calistir(KomutIstegi istek) =>
+            KomutPolitikasi.Uygula(istek, HamCalistir(istek), log);
 
-        /// <summary>Komutu çalıştırır ve çıkış kodunu yorumlamadan döndürür.</summary>
-        public int Kod(string arac, string exe, string arg, bool kullanici)
+        public KomutSonucu HamCalistir(KomutIstegi istek)
         {
-            log(exe + " " + arg);
+            if (istek == null) throw new ArgumentNullException(nameof(istek));
+            if (istek.KullaniciOturumu && profil == null)
+                throw new InvalidOperationException("Kullanıcı oturumu için hedef profil gerekli.");
+            var logSatiri = istek.LogMetni ?? (istek.Exe + " " + istek.Arguman).TrimEnd();
+            if (logSatiri.Length > 0) log(logSatiri);
             var saat = Stopwatch.StartNew();
             int? kod = null;
             using (var sinir = CancellationTokenSource.CreateLinkedTokenSource(iptal))
                 try
                 {
-                    sinir.CancelAfter(TimeSpan.FromMinutes(30));
+                    sinir.CancelAfter(istek.SureSiniri);
                     sinir.Token.ThrowIfCancellationRequested();
-                    kod = kullanici && !profil.YoneticiyeDonuldu
-                        ? Oturumda(exe, arg, arac == "arduino-cli", sinir.Token)
-                        : Dogrudan(exe, arg, sinir.Token, arac == "pnputil" || arac == "expand"
-                            ? Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) : null);
-                    return kod.Value;
+                    var sonuc = istek.KullaniciOturumu && !profil.YoneticiyeDonuldu
+                        ? Oturumda(istek, istek.Arac == KomutAraci.ArduinoCli, sinir.Token)
+                        : Dogrudan(istek, Kodlama(istek.Arac), sinir.Token);
+                    kod = sonuc.Kod;
+                    return sonuc;
                 }
                 catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
-                { throw new TimeoutException(arac + " 30 dakika içinde tamamlanmadı."); }
-                finally { log($"{arac} çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
+                { throw new TimeoutException(KomutPolitikasi.ZamanAsimiMesaji(istek)); }
+                finally { log(KomutPolitikasi.BitisLogu(istek, kod, saat.ElapsedMilliseconds)); }
         }
 
-        private int Dogrudan(string exe, string arg, CancellationToken token, Encoding kodlama = null)
+        private static Encoding Kodlama(KomutAraci arac)
         {
-            using (var surec = Process.Start(new ProcessStartInfo(exe, arg)
+            if (KomutPolitikasi.OemKodlama(arac))
+                return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            if (KomutPolitikasi.Utf8Kodlama(arac)) return Encoding.UTF8;
+            return null;
+        }
+
+        private KomutSonucu Dogrudan(KomutIstegi istek, Encoding kodlama, CancellationToken token)
+        {
+            using (var surec = Process.Start(new ProcessStartInfo(istek.Exe, istek.Arguman)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -77,16 +88,24 @@ namespace DeneyapOnar
                     surec.WaitForExit(5000);
                     token.ThrowIfCancellationRequested();
                 }
+                if (!istek.CiktiyiLogla)
+                {
+                    if (!Task.WaitAll(new Task[] { cikti, hata }, 5000))
+                        throw new TimeoutException("Komutun çıktı akışı kapanmadı.");
+                    return new KomutSonucu(surec.ExitCode, cikti.Result.Trim(), hata.Result.Trim());
+                }
                 foreach (var akim in new[] { cikti, hata })
                 {
                     if (!akim.Wait(2000)) log("Komut çıktı akışı kapanmadı.");
                     else if (akim.Result.Length > 0) log(akim.Result);
                 }
-                return surec.ExitCode;
+                return new KomutSonucu(surec.ExitCode,
+                    cikti.IsCompleted ? cikti.Result.Trim() : "",
+                    hata.IsCompleted ? hata.Result.Trim() : "");
             }
         }
 
-        private int Oturumda(string exe, string arg, bool cli, CancellationToken token)
+        private KomutSonucu Oturumda(KomutIstegi istek, bool cli, CancellationToken token)
         {
             dynamic servis = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
             servis.Connect();
@@ -97,7 +116,7 @@ namespace DeneyapOnar
             tanim.Principal.RunLevel = 0;
             tanim.Settings.DisallowStartIfOnBatteries = false;
             tanim.Settings.StopIfGoingOnBatteries = false;
-            tanim.Settings.ExecutionTimeLimit = "PT30M";
+            tanim.Settings.ExecutionTimeLimit = "PT" + Math.Max(1, (int)Math.Ceiling(istek.SureSiniri.TotalMinutes)) + "M";
             dynamic eylem = tanim.Actions.Create(0);
             string ad = "DeneyapOnar-" + Guid.NewGuid().ToString("N");
             string cikti = Path.Combine(profil.Arduino15, ad);
@@ -106,12 +125,12 @@ namespace DeneyapOnar
                 var surum = Microsoft.Win32.Registry.GetValue(
                     @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", null);
                 int.TryParse(surum?.ToString(), out int build);
-                var komut = OturumKomutu.Hazirla(Environment.SystemDirectory, exe, arg, cikti, build);
+                var komut = OturumKomutu.Hazirla(Environment.SystemDirectory, istek.Exe, istek.Arguman, cikti, build);
                 eylem.Path = komut.Yol;
                 eylem.Arguments = komut.Argumanlar;
             }
-            else { eylem.Path = exe; eylem.Arguments = arg; }
-            eylem.WorkingDirectory = Path.GetDirectoryName(exe);
+            else { eylem.Path = istek.Exe; eylem.Arguments = istek.Arguman; }
+            eylem.WorkingDirectory = Path.GetDirectoryName(istek.Exe);
             dynamic gorev = kok.RegisterTaskDefinition(ad, tanim, 2, profil.Sid, null, 3);
             try
             {
@@ -120,11 +139,11 @@ namespace DeneyapOnar
                 {
                     gorev = kok.GetTask(ad);
                     int kod = gorev.LastTaskResult;
-                    if (!Onarim.GorevBitti((int)gorev.State, kod)) continue;
-                    if (!cli) return kod;
+                    if (!OturumKomutu.GorevBitti((int)gorev.State, kod)) continue;
+                    if (!cli) return new KomutSonucu(kod, "", "");
                     log($"Görev sonucu {kod}");
                     Yollar.Yazilabilir(profil, cikti + ".kod");
-                    return OturumKomutu.KodOku(cikti + ".kod");
+                    return new KomutSonucu(OturumKomutu.KodOku(cikti + ".kod"), "", "");
                 }
                 try { gorev.Stop(0); }
                 catch (Exception hata) { log(hata.Message); calisan.Stop(); }

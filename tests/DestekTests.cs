@@ -15,7 +15,7 @@ public class DestekTests
     {
         var komutlar = new System.Collections.Generic.List<string>();
         var sorgular = new System.Collections.Generic.List<int>();
-        DestekPlani.SshdKur(() =>
+        var yenidenBaslat = DestekPlani.SshdKur(() =>
         {
             sorgular.Add(komutlar.Count);
             return komutlar.Count == hazir;
@@ -24,6 +24,7 @@ public class DestekTests
             komutlar.Add(kip);
             return 0;
         });
+        Assert.False(yenidenBaslat);
         Assert.Equal(beklenen, string.Join(" ", komutlar));
         Assert.Equal(hazir, sorgular[sorgular.Count - 1]);
         Assert.Single(sorgular, adim => adim == hazir);
@@ -31,19 +32,35 @@ public class DestekTests
     }
 
     [Theory]
-    [InlineData(1603, 1603, 1603)]
-    [InlineData(0, 3010, 1605)]
-    [InlineData(0, 1603, 3010)]
-    public void AraMsiHatalarindanSonraSonKurulumuDener(int ilk, int onar, int kaldir)
+    [InlineData(1603, 1603, 1603, 0, false)]
+    [InlineData(0, 3010, 1605, 0, true)]
+    [InlineData(0, 1603, 3010, 0, true)]
+    [InlineData(0, 1641, 1605, 0, true)]
+    [InlineData(0, 1603, 1605, 1641, true)]
+    public void AraMsiHatalarindanSonraSonKurulumuDener(int ilk, int onar, int kaldir, int son, bool beklenenYenidenBaslat)
     {
-        var kodlar = new[] { ilk, onar, kaldir, 0 };
+        var kodlar = new[] { ilk, onar, kaldir, son };
         var kipler = new System.Collections.Generic.List<string>();
-        DestekPlani.SshdKur(() => kipler.Count == 4, kip =>
+        var yenidenBaslat = DestekPlani.SshdKur(() => kipler.Count == 4, kip =>
         {
             kipler.Add(kip);
             return kodlar[kipler.Count - 1];
         });
+        Assert.Equal(beklenenYenidenBaslat, yenidenBaslat);
         Assert.Equal("/i /fa /x /i", string.Join(" ", kipler));
+    }
+
+    [Theory]
+    [InlineData(1, 3010)]
+    [InlineData(1, 1641)]
+    [InlineData(2, 3010)]
+    [InlineData(2, 1641)]
+    public void HizmetGeldigindeYenidenBaslatmaDoner(int hazir, int kod)
+    {
+        int adet = 0;
+        var yenidenBaslat = DestekPlani.SshdKur(() => adet == hazir, kip => ++adet == hazir ? kod : 0);
+        Assert.True(yenidenBaslat);
+        Assert.Equal(hazir, adet);
     }
 
     [Theory]
@@ -57,7 +74,7 @@ public class DestekTests
         var hata = Assert.Throws<InvalidOperationException>(() =>
             DestekPlani.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
         Assert.Equal(adim, adet);
-        Assert.Contains(kod == 1618 ? "başka bir kurulum" : "1603", hata.Message);
+        Assert.Equal(kod == 1618 ? KomutPolitikasi.MsiMesgul : "OpenSSH kurulumu başarısız. Çıkış kodu 1603", hata.Message);
     }
 
     [Fact]
@@ -70,12 +87,14 @@ public class DestekTests
         Assert.Contains("sshd", hata.Message);
     }
 
-    [Fact]
-    public void YenidenBaslatmaBeklerkenTekrarKurmaz()
+    [Theory]
+    [InlineData(3010)]
+    [InlineData(1641)]
+    public void YenidenBaslatmaBeklerkenTekrarKurmaz(int kod)
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => false, kip => { adet++; return 3010; }));
+            DestekPlani.SshdKur(() => false, kip => { adet++; return kod; }));
         Assert.Equal(1, adet);
         Assert.Equal(DestekPlani.BekleyenKurulum, hata.Message);
     }
@@ -183,15 +202,6 @@ public class DestekTests
             Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Tamam, Durum.Uyari }));
             Assert.Equal(1, Secenekler.Cikis(secim, new[] { Durum.Hata }));
         }
-    }
-
-    [Fact]
-    public void MsiSonucu()
-    {
-        DestekPlani.MsiKontrol(0);
-        DestekPlani.MsiKontrol(3010);
-        Assert.Contains("başka bir kurulum", Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1618)).Message);
-        Assert.Throws<InvalidOperationException>(() => DestekPlani.MsiKontrol(1603));
     }
 
     [Theory]

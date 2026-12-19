@@ -149,12 +149,6 @@ public sealed class OnarimTests : IDisposable
     }
 
     [Theory]
-    [InlineData("pnputil", 259, false)]
-    [InlineData("msiexec", 3010, true)]
-    [InlineData("NSIS", 0, false)]
-    public void CikisKodu(string arac, int kod, bool reboot) => Assert.Equal(reboot, Onarim.Cikis(arac, kod));
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void KartDiziniManifestleEslesmeli(bool dogru)
@@ -175,7 +169,6 @@ public sealed class OnarimTests : IDisposable
         Onarim.Calistir(new SurucuKontrol(null, Manifest.Oku().Bul("CH340")), s, default, adimlar.Add);
         Assert.Equal(new[] { "cab", "pnputil CH340.cab" }, s.Adimlar);
         Assert.Contains(adimlar, a => a.StartsWith("CH340 sürücüsü kuruluyor"));
-        Assert.Throws<InvalidOperationException>(() => Onarim.Cikis("msiexec", 1603));
     }
 
     [Fact]
@@ -203,24 +196,6 @@ public sealed class OnarimTests : IDisposable
             Assert.Throws<InvalidDataException>(() => Surucu.InfYolu("d", p));
         }
     }
-
-    [Theory]
-    [InlineData(0, false, false)]
-    [InlineData(259, false, true)]
-    [InlineData(3010, true, true)]
-    public void PnputilKodu(int kod, bool yenidenBaslat, bool bilgi)
-    {
-        var log = new List<string>();
-        Assert.Equal(yenidenBaslat, Surucu.Pnputil(kod, log.Add));
-        Assert.Equal(bilgi, log.Count > 0);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1641)]
-    [InlineData(-536870353)]
-    public void PnputilHatasi(int kod) =>
-        Assert.Throws<InvalidOperationException>(() => Surucu.Pnputil(kod, _ => { }));
 
     [Theory]
     [InlineData(0, 0, true, false)]
@@ -277,15 +252,6 @@ public sealed class OnarimTests : IDisposable
         Assert.Equal(new[] { "expand" }, cagrilar);
         Assert.False(Directory.Exists(gecici));
     }
-
-    [Theory]
-    [InlineData(3, 267011, false)]
-    [InlineData(2, 0, false)]
-    [InlineData(4, 0, false)]
-    [InlineData(3, 0, true)]
-    [InlineData(3, 1, true)]
-    public void GorevSonucu(int durum, int kod, bool bitti) =>
-        Assert.Equal(bitti, Onarim.GorevBitti(durum, kod));
 
     [Theory]
     [InlineData(true)]

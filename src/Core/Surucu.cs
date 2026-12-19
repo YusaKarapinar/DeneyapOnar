@@ -41,22 +41,6 @@ namespace DeneyapOnar
             return Path.Combine(dizin, paket.inf);
         }
 
-        /// <summary>pnputil çıkışını yorumlar. true: yeniden başlatma gerekli.</summary>
-        public static bool Pnputil(int kod, Action<string> log)
-        {
-            switch (kod)
-            {
-                case 0: return false;
-                case 259:
-                    log("Bilgi: Sürücü depoya eklendi. Takılı uygun aygıt yok veya daha yeni sürücü kurulu (pnputil 259).");
-                    return false;
-                case 3010:
-                    log("Sürücü kuruldu. Yeniden başlatma gerekli (pnputil 3010).");
-                    return true;
-                default: throw new InvalidOperationException("pnputil başarısız. Çıkış kodu " + kod);
-            }
-        }
-
         /// <summary>
         /// Doğrulanmış CAB'ı geçici dizine açar ve INF'i pnputil ile kurar. Geçici dizin her durumda silinir.
         /// calistir(arac, argüman) ham çıkış kodunu döndürür.
@@ -70,13 +54,15 @@ namespace DeneyapOnar
             {
                 dogrula?.Invoke(gecici);
                 log("CAB açılıyor " + cab);
-                var kod = calistir("expand", "-F:* \"" + cab + "\" \"" + gecici + "\"");
-                if (kod != 0) throw new InvalidOperationException("expand başarısız. Çıkış kodu " + kod);
+                KomutPolitikasi.Degerlendir(KomutAraci.Expand, calistir("expand", "-F:* \"" + cab + "\" \"" + gecici + "\""));
                 var inf = InfYolu(gecici, paket);
                 if (!File.Exists(inf)) throw new FileNotFoundException("CAB içinde INF yok: " + paket.inf);
                 dogrula?.Invoke(inf);
                 log("INF " + inf);
-                return Pnputil(calistir("pnputil", "/add-driver \"" + inf + "\" /install"), log);
+                var karar = KomutPolitikasi.Degerlendir(KomutAraci.Pnputil,
+                    calistir("pnputil", "/add-driver \"" + inf + "\" /install"));
+                if (karar.Bilgi != null) log(karar.Bilgi);
+                return karar.YenidenBaslat;
             }
             finally
             {
