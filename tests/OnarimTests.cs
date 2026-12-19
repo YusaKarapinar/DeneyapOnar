@@ -183,6 +183,14 @@ public sealed class OnarimTests : IDisposable
         Assert.Equal(new[] { "cab" }, s.Adimlar);
     }
 
+    private sealed class SurucuKomutu(Func<string, string, int> calistir) : IKomut
+    {
+        public KomutSonucu HamCalistir(KomutIstegi istek) =>
+            new KomutSonucu(calistir(Path.GetFileNameWithoutExtension(istek.Exe), istek.Arguman), "", "");
+        public KomutSonucu Calistir(KomutIstegi istek) =>
+            KomutPolitikasi.Uygula(istek, HamCalistir(istek), null);
+    }
+
     private Paket Surucu1 => new Paket { id = "CH340", version = "3.9.2024.09", inf = "CH341SER.INF" };
 
     [Fact]
@@ -212,8 +220,8 @@ public sealed class OnarimTests : IDisposable
             if (arac == "expand") File.WriteAllText(Path.Combine(gecici, "CH341SER.INF"), "x");
             return arac == "expand" ? expand : pnputil;
         }
-        if (basarili) Assert.Equal(yenidenBaslat, Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }));
-        else Assert.ThrowsAny<Exception>(() => Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }));
+        if (basarili) Assert.Equal(yenidenBaslat, Surucu.Kur(Surucu1, "a.cab", gecici, new SurucuKomutu(Calistir), ad => ad, _ => { }));
+        else Assert.ThrowsAny<Exception>(() => Surucu.Kur(Surucu1, "a.cab", gecici, new SurucuKomutu(Calistir), ad => ad, _ => { }));
         Assert.False(Directory.Exists(gecici));
         Assert.Equal("expand -F:* \"a.cab\" \"" + gecici + "\"", cagrilar[0]);
         if (expand != 0) Assert.Single(cagrilar);
@@ -232,7 +240,7 @@ public sealed class OnarimTests : IDisposable
             return 0;
         }
         var dogrulanan = new List<string>();
-        Assert.Throws<UnauthorizedAccessException>(() => Surucu.Kur(Surucu1, "a.cab", gecici, Calistir, _ => { }, yol =>
+        Assert.Throws<UnauthorizedAccessException>(() => Surucu.Kur(Surucu1, "a.cab", gecici, new SurucuKomutu(Calistir), ad => ad, _ => { }, yol =>
         {
             dogrulanan.Add(yol);
             if (yol.EndsWith(".INF")) throw new UnauthorizedAccessException();
@@ -248,7 +256,7 @@ public sealed class OnarimTests : IDisposable
         var gecici = Path.Combine(kok, "tmp");
         var cagrilar = new List<string>();
         Assert.Throws<FileNotFoundException>(() =>
-            Surucu.Kur(Surucu1, "a.cab", gecici, (a, _) => { cagrilar.Add(a); return 0; }, _ => { }));
+            Surucu.Kur(Surucu1, "a.cab", gecici, new SurucuKomutu((a, _) => { cagrilar.Add(a); return 0; }), ad => ad, _ => { }));
         Assert.Equal(new[] { "expand" }, cagrilar);
         Assert.False(Directory.Exists(gecici));
     }

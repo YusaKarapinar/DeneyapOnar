@@ -317,11 +317,7 @@ namespace DeneyapOnar
             using (File.Open(cab, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 PaketDeposu.Dogrula(cab, paket.sha256);
-                var araclar = new Dictionary<string, (KomutAraci Tur, string Exe)> {
-                    { "expand", (KomutAraci.Expand, Komut.SistemAraci("expand.exe")) },
-                    { "pnputil", (KomutAraci.Pnputil, Komut.SistemAraci("pnputil.exe")) } };
-                var yenidenBaslat = Surucu.Kur(paket, cab, gecici,
-                    (arac, arg) => komut.HamCalistir(new KomutIstegi(araclar[arac].Tur, araclar[arac].Exe, arg)).Kod,
+                var yenidenBaslat = Surucu.Kur(paket, cab, gecici, komut, Komut.SistemAraci,
                     log, KorumaliDizin.Dogrula);
                 if (yenidenBaslat) YenidenBaslat = true;
                 // 259 sessiz eksik kurulumu gizlemesin: INF sürücü deposunda görünmeli.
