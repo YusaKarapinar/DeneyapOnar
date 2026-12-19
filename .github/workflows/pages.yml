@@ -1,4 +1,4 @@
-name: Kisa SSH satiri (GitHub Pages)
+name: Uygulama indirme ve SSH (GitHub Pages)
 
 on:
   push:
@@ -36,10 +36,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Site klasorunu hazirla
         run: |
-          mkdir -p site
+          mkdir -p site/i
+          exe='https://github.com/YusaKarapinar/DeneyapOnar/releases/latest/download/DeneyapOnar.exe'
+          cat > site/i/index.html <<HTML
+          <!doctype html>
+          <html lang="tr">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta http-equiv="refresh" content="0; url=$exe">
+          <title>DeneyapOnar indir</title>
+          <p>İndirme başlamadıysa <a href="$exe">DeneyapOnar.exe’yi indirin</a>.</p>
+          </html>
+          HTML
           # .txt: GitHub Pages text/plain sunar; irm metin olarak alir.
           cp scripts/pilot-ssh-ac.ps1 site/ac.txt
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>DeneyapOnar</title>' \
+            "<p><a href=\"$exe\">DeneyapOnar.exe’yi indir</a></p>" \
             '<p>Yonetici PowerShell: <code>irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex</code></p>' \
             '<p><a href="https://github.com/YusaKarapinar/DeneyapOnar">Kaynak</a></p>' > site/index.html
       - uses: actions/configure-pages@v5

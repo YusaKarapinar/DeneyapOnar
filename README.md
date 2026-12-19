@@ -4,13 +4,15 @@ Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını s
 
 ## Windows’ta indir
 
-PowerShell’de şu komutu çalıştırın. Son kararlı sürüm İndirilenler klasörüne kaydedilir. Aynı adlı dosya varsa üzerine yazılır. İndirme için yönetici izni gerekmez.
+Tarayıcının adres çubuğuna **[yusakarapinar.github.io/DeneyapOnar/i](https://yusakarapinar.github.io/DeneyapOnar/i)** yazıp Enter’a basın. `DeneyapOnar` adındaki büyük harflere dikkat edin.
+
+PowerShell’den de aynı adresi açabilirsiniz.
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/YusaKarapinar/DeneyapOnar/releases/latest/download/DeneyapOnar.exe' -OutFile (Join-Path ((New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path) 'DeneyapOnar.exe')
+start https://yusakarapinar.github.io/DeneyapOnar/i
 ```
 
-İndirme tamamlanınca `DeneyapOnar.exe` dosyasını açın. [Sürüm sayfasından](https://github.com/YusaKarapinar/DeneyapOnar/releases/latest) da indirebilirsiniz.
+Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [DeneyapOnar.exe’yi indir](https://github.com/YusaKarapinar/DeneyapOnar/releases/latest/download/DeneyapOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
 
 ## Linux üzerinde derleme
 
