@@ -70,6 +70,8 @@ public class TeshisTests
     private sealed class Sahte : ISistem
     {
         public bool Kurulu;
+        public SistemBilgisi SistemBilgisiOku() => new();
+        public CakisimBilgisi CakisimlariOku() => new();
         public Profil Hedef => new Profil("test", "SID", Path.GetTempPath());
         public Port[] Aygitlar;
         public string[] Surumler;
@@ -341,6 +343,8 @@ public class TeshisTests
     {
         private readonly string surum;
         public Sabit(string surum) => this.surum = surum;
+        public SistemBilgisi SistemBilgisiOku() => new();
+        public CakisimBilgisi CakisimlariOku() => new();
         public Profil Hedef => null;
         public IEnumerable<string> SurucuSurumleri(string ad) => new[] { surum };
         public IEnumerable<Port> Portlar() => new Port[0];

@@ -7,7 +7,6 @@ using System.Linq;
 using System.Security.Principal;
 using System.Text;
 using System.Windows.Forms;
-using Microsoft.Win32;
 
 namespace DeneyapOnar
 {
@@ -22,7 +21,7 @@ namespace DeneyapOnar
             {
                 Bilgisayar = Environment.MachineName,
                 Surum = FileVersionInfo.GetVersionInfo(typeof(Bildir).Assembly.Location).ProductVersion,
-                Windows = WindowsSurumu(),
+                Windows = (teshis?.Sistem ?? WindowsSistem.WindowsOku()).Surum,
                 // Log dizini KorumaliDizin.Hazirla ile doğrulanmadıysa yalnız oturum belleği kullanılır.
                 Log = (logYolu != null ? OncekiLog(logYolu) : "") + guncelLog,
             };
@@ -35,24 +34,6 @@ namespace DeneyapOnar
             bilgi.Yollar.Add(profil?.Kok);
             bilgi.Yollar.Add(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             return bilgi;
-        }
-
-        private static string WindowsSurumu()
-        {
-            try
-            {
-                using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-                using (var k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
-                {
-                    var ad = k?.GetValue("ProductName") as string ?? "Windows";
-                    var yapi = k?.GetValue("CurrentBuild") as string ?? "?";
-                    // Windows 11 kayıt defterinde hâlâ "Windows 10" adını taşır.
-                    if (int.TryParse(yapi, out var no) && no >= 22000) ad = ad.Replace("Windows 10", "Windows 11");
-                    var ubr = k?.GetValue("UBR");
-                    return $"{ad} {k?.GetValue("DisplayVersion")} build {yapi}{(ubr == null ? "" : "." + ubr)}".Replace("  ", " ");
-                }
-            }
-            catch (Exception hata) { return Environment.OSVersion.VersionString + " (" + hata.GetType().Name + ")"; }
         }
 
         /// <summary>En yeni önceki log dosyasının son 64 KB'si.</summary>

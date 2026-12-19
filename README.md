@@ -101,6 +101,8 @@ Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve in
 
 `--onar <hedef> --json` her satırda bir JSON nesnesi (NDJSON) yazar. `tur` değeri `ilerleme` olan satırlarda `adim`, `toplam`, `hedef`, `faz` (hazirlaniyor, indiriliyor, kuruluyor), `inenBayt`, `toplamBayt`, `yuzde`, `hizBaytSn`, `gecenSn` ve `kalanSn` bulunur. Ölçülemeyen değerler `null` olur. Son satırın `tur` değeri `sonuc` olur ve `satirlar` son teşhis dizisini içerir. İptalde veya işlem başlatılamadığında bu dizide `hata` kaydı yer alır. `--teshis --json` tek dizi döndürmeye devam eder.
 
-Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı id, durum ve mesaj alanlarını içerir. Loglar ProgramData\DeneyapOnar\logs altındadır.
+Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı `id`, `durum` ve `mesaj` alanlarını içeren bir dizidir. Sistem bölümündeki `disk`, `cakisim` ve `sistem` satırları onarım hedefi değildir. `sistem` satırının `Bilgi` durumu çıkış kodunu etkilemez. Bu satırda ayrıca `windows`, `build`, `sac` (0 kapalı, 1 açık, 2 değerlendirme, -1 bilinmiyor) ve okunabildiğinde `ramToplamMb`, `ramBosMb` bulunur.
+
+Onarım öncesinde profil ve sistem sürücülerinin boş alanı seçilen hedeflerin tahmini ihtiyacıyla karşılaştırılır. Yetersiz alan onarımı durdurur. Gereken alanın 1,3 katından az yer kaldığında uyarıyla devam edilir. Loglar ProgramData\DeneyapOnar\logs altındadır.
 
 Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Flaş belleği çıkardıktan sonra da iki görevin çalıştığını doğrulayın.

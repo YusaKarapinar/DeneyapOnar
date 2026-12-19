@@ -13,14 +13,15 @@ namespace DeneyapOnar
         public string Ad { get; }
         public Sonuc Sonuc { get; }
         public IKontrol Kontrol { get; }
-        public bool TopluUygun => Kontrol != null && Sonuc?.TopluOnarimIcinUygun == true;
+        public KontrolBolumu Bolum => Kontrol?.Bolum ?? (Kimlik == "sistem" ? KontrolBolumu.Sistem : KontrolBolumu.Kurulum);
+        public bool TopluUygun => Kontrol?.Onarilabilir == true && Sonuc?.TopluOnarimIcinUygun == true;
 
-        public TeshisSatiri(string ad, Sonuc sonuc, IKontrol kontrol = null)
+        public TeshisSatiri(string ad, Sonuc sonuc, IKontrol kontrol = null, string kimlik = null)
         {
             Ad = ad;
             Sonuc = sonuc;
             Kontrol = kontrol;
-            Kimlik = kontrol?.Kimlik ?? ad;
+            Kimlik = kontrol?.Kimlik ?? kimlik ?? ad;
         }
     }
 
@@ -29,10 +30,17 @@ namespace DeneyapOnar
         public IReadOnlyList<TeshisSatiri> Satirlar { get; }
         public Profil Profil { get; }
         public Manifest Manifest { get; }
+        public SistemBilgisi Sistem { get; }
+        public Sonuc DiskDurumu(OnarimHedefi hedef, SistemBilgisi bilgi) =>
+            new DiskKontrol(bilgi.Diskler, hedef.Hepsi
+                ? Satirlar.Where(s => s.TopluUygun).Select(s => s.Kimlik)
+                : new[] { hedef.TekKimlik }).Calistir();
+
         public bool TopluOnarilabilir => Satirlar.Any(s => s.TopluUygun);
 
-        public TeshisSonucu(IReadOnlyList<TeshisSatiri> satirlar, Profil profil, Manifest manifest)
+        public TeshisSonucu(IReadOnlyList<TeshisSatiri> satirlar, Profil profil, Manifest manifest, SistemBilgisi bilgi)
         {
+            Sistem = bilgi;
             Satirlar = satirlar;
             Profil = profil;
             Manifest = manifest;
@@ -216,6 +224,7 @@ namespace DeneyapOnar
             var satirlar = new List<TeshisSatiri>();
             Profil profil = null;
             Manifest manifest = null;
+            SistemBilgisi bilgi = null;
             try
             {
                 metin.AppendLine($"{ortam.MakineAdi} DeneyapOnar {ortam.UygulamaSurumu}");
@@ -227,12 +236,17 @@ namespace DeneyapOnar
                 manifest = ortam.ManifestOku();
                 var sistem = ortam.SistemOlustur(manifest, profil);
                 var kontroller = Kontroller.Olustur(sistem, manifest);
-                foreach (var kontrol in kontroller)
+                void Ekle(IKontrol kontrol)
                 {
                     try { satirlar.Add(new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol)); }
                     catch (Exception hata)
                     { satirlar.Add(new TeshisSatiri(kontrol.Ad, new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message), kontrol)); }
                 }
+                foreach (var kontrol in kontroller) Ekle(kontrol);
+                bilgi = sistem.SistemBilgisiOku();
+                satirlar.Add(new TeshisSatiri("Sistem", new Sonuc(Durum.Bilgi, bilgi.Ozet), kimlik: "sistem"));
+                Ekle(new DiskKontrol(bilgi.Diskler, satirlar.Where(s => s.TopluUygun).Select(s => s.Kimlik)));
+                Ekle(new CakisimKontrol(sistem));
             }
             catch (Exception hata)
             {
@@ -240,7 +254,7 @@ namespace DeneyapOnar
             }
             foreach (var satir in satirlar)
                 metin.AppendLine(GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
-            return (new TeshisSonucu(satirlar, profil, manifest), metin.ToString().TrimEnd('\r', '\n'));
+            return (new TeshisSonucu(satirlar, profil, manifest, bilgi), metin.ToString().TrimEnd('\r', '\n'));
         }
 
         public OnarimOturumSonucu Onar(
@@ -269,7 +283,7 @@ namespace DeneyapOnar
             TeshisSatiri Siradaki()
             {
                 if (!hedef.Hepsi)
-                    return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol != null && s.Kimlik == hedef.TekKimlik);
+                    return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol?.Onarilabilir == true && s.Kimlik == hedef.TekKimlik);
                 foreach (var satir in SonTeshis.Satirlar)
                 {
                     if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
@@ -292,8 +306,18 @@ namespace DeneyapOnar
             }
             var profil = SonTeshis.Profil;
             var manifest = SonTeshis.Manifest;
+            var sistem = ortam.SistemOlustur(manifest, profil);
+            var disk = SonTeshis.DiskDurumu(hedef, sistem.SistemBilgisiOku());
+            if (disk.Durum == Durum.Hata)
+            {
+                Kaydet(disk.Mesaj, onarimHatasi: true);
+                mesaj?.Invoke(disk.Mesaj);
+                bildirimler.Add(disk.Mesaj);
+                return new OnarimOturumSonucu(SonTeshis, true, false, false, bildirimler);
+            }
+            if (disk.Durum == Durum.Uyari) Log("Uyarı: " + disk.Mesaj);
             var araclar = ortam.OnarimOlustur(profil, Log, iptal);
-            var motor = new OnarimMotoru(profil, manifest, ortam.SistemOlustur(manifest, profil),
+            var motor = new OnarimMotoru(profil, manifest, sistem,
                 araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir, kalpAtisi);
             bool hataVar = false;
             bool yenidenBaslat = false;

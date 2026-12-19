@@ -24,6 +24,8 @@ namespace DeneyapOnar
     public interface ISistem
     {
         Profil Hedef { get; }
+        SistemBilgisi SistemBilgisiOku();
+        CakisimBilgisi CakisimlariOku();
         /// <summary>Kimliği kapsayan oem*.inf dosyalarının DriverVer sürümleri; boşsa sürücü yok.</summary>
         IEnumerable<string> SurucuSurumleri(string ad);
         IEnumerable<Port> Portlar();
@@ -37,7 +39,7 @@ namespace DeneyapOnar
         public uint? Kod;
     }
 
-    public enum Durum { Tamam, Hata, Uyari }
+    public enum Durum { Tamam, Hata, Uyari, Bilgi }
 
     public sealed class Sonuc
     {
@@ -56,6 +58,8 @@ namespace DeneyapOnar
 
     public interface IKontrol
     {
+        KontrolBolumu Bolum { get; }
+        bool Onarilabilir { get; }
         string Kimlik { get; }
         string Ad { get; }
         Sonuc Calistir();
@@ -66,6 +70,8 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private Paket Paket { get; }
+        public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
+        public bool Onarilabilir => true;
         public string Kimlik => Paket.id;
         public string Ad => Paket.id;
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
@@ -76,9 +82,11 @@ namespace DeneyapOnar
 
         internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
         {
-            var bulunan = surumler.Distinct().ToArray();
+            var paketler = surumler.ToArray();
+            var bulunan = paketler.Distinct().ToArray();
             if (bulunan.Length == 0) return new Sonuc(Durum.Hata, "Sürücü bulunamadı.");
             var metin = "Kurulu: " + string.Join(", ", bulunan) + " • Hedef: " + hedef;
+            if (paketler.Length > 1) metin += " • Birden çok sürücü paketi (oem*.inf) var.";
             // Okunamayan sürüm eski sayılmaz; yalnız kesin eski sürüm uyarı verir.
             if (!Version.TryParse(hedef, out var h) ||
                 bulunan.Any(v => !Version.TryParse(v, out var k) || k >= h))
@@ -92,6 +100,8 @@ namespace DeneyapOnar
         private readonly ISistem sistem;
         internal const string KartYok = "Kart takılı değil. Port onarımı atlandı.";
         private readonly Manifest manifest;
+        public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
+        public bool Onarilabilir => true;
         public string Kimlik => "port";
         public string Ad => "COM portu";
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
@@ -107,11 +117,19 @@ namespace DeneyapOnar
         {
             var liste = new List<string>();
             bool hata = false;
+            var bilinmeyen = new List<string>();
             var aygitlar = sistem.Portlar().ToArray();
             foreach (var port in aygitlar)
             {
                 var kartlar = manifest.Eslesmeler(port.Kimlik);
-                if (kartlar.Length == 0) continue;
+                var kimlik = port.Kimlik?.Split('\\').ElementAtOrDefault(1);
+                if (kartlar.Length == 0)
+                {
+                    if (port.Kod > 0 && bilinmeyen.Count < 3 &&
+                        port.Kimlik?.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) == true)
+                        bilinmeyen.Add($"Bilinmeyen USB aygıtı ({kimlik}, kod {port.Kod})");
+                    continue;
+                }
                 var adaylar = string.Join(" / ", kartlar.Select(k => k.name));
                 if (port.SorguHatasi != null)
                 {
@@ -137,14 +155,18 @@ namespace DeneyapOnar
                         liste.Add($"Takılı, hata kodu bilinmiyor • {adaylar}");
                         continue;
                     }
-                    liste.Add(port.Kod == 0
+                    var cip = string.Join("/", kartlar.Select(k => k.chip).Distinct());
+                    liste.Add(port.Kod == 28
+                        ? $"Takılı ({kimlik}), {cip} sürücüsü eksik (kod 28) • {adaylar}"
+                        : port.Kod == 0
                         ? $"Takılı, COM portu bulunamadı (kod 0) • {adaylar}"
-                        : $"Takılı, sürücü eksik veya aygıt hatalı (kod {port.Kod}) • {adaylar}");
+                        : $"Takılı ({kimlik}), {cip} sürücüsü veya aygıt hatalı (kod {port.Kod}) • {adaylar}");
                 }
             }
+            var ek = bilinmeyen.Count == 0 ? "" : " " + string.Join(", ", bilinmeyen) + ". USB kablosunu kontrol edin.";
             return liste.Count == 0
-                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", topluAtlamaNedeni: KartYok)
-                : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
+                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil." + ek, topluAtlamaNedeni: KartYok)
+                : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste) + (hata ? ek : ""));
         }
     }
 
@@ -152,6 +174,8 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private readonly string hedef;
+        public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
+        public bool Onarilabilir => true;
         public string Kimlik => "arduino-ide";
         public string Ad => "Arduino IDE";
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
@@ -182,6 +206,8 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private readonly Paket paket;
+        public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
+        public bool Onarilabilir => true;
         public string Kimlik => paket.id;
         public string Ad => paket.id;
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>

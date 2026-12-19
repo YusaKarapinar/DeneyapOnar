@@ -10,7 +10,7 @@ using static System.Environment;
 
 namespace DeneyapOnar
 {
-    internal sealed class WindowsSistem : ISistem
+    internal sealed partial class WindowsSistem : ISistem
     {
         private readonly Manifest manifest;
         public Profil Hedef { get; }
@@ -53,7 +53,12 @@ namespace DeneyapOnar
                     using (aygit)
                     {
                         var id = (string)aygit["PNPDeviceID"];
-                        if (manifest.Eslesmeler(id).Length == 0) continue;
+                        if (manifest.Eslesmeler(id).Length == 0)
+                        {
+                            if (aygit["ConfigManagerErrorCode"] is uint kod && kod != 0)
+                                yield return new Port { Kimlik = id, Kod = kod };
+                            continue;
+                        }
                         var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
                         var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
                         try

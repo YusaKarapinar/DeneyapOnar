@@ -36,6 +36,6 @@ namespace DeneyapOnar
         }
 
         public static int Cikis(Secenekler s, IEnumerable<Durum> durumlar) =>
-            s == null ? 2 : durumlar.Any(d => d != Durum.Tamam) ? 1 : 0;
+            s == null ? 2 : durumlar.Any(d => d == Durum.Hata || d == Durum.Uyari) ? 1 : 0;
     }
 }

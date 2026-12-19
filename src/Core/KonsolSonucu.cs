@@ -20,6 +20,9 @@ namespace DeneyapOnar
         public sealed class Satir
         {
             [DataMember] public string id, durum, mesaj;
+            [DataMember(EmitDefaultValue = false)] public string windows;
+            [DataMember(EmitDefaultValue = false)] public int? build, sac;
+            [DataMember(EmitDefaultValue = false)] public long? ramToplamMb, ramBosMb;
         }
 
         [DataContract]
@@ -114,6 +117,16 @@ namespace DeneyapOnar
                     durum = s.Sonuc.Durum.ToString(),
                     mesaj = s.Sonuc.Mesaj
                 }).ToArray();
+                var bilgi = teshis.Sistem;
+                var sistem = sonuc.FirstOrDefault(s => s.id == "sistem");
+                if (sistem != null)
+                {
+                    sistem.windows = bilgi.WindowsAd;
+                    sistem.build = bilgi.WindowsBuild;
+                    sistem.sac = (int)bilgi.Sac;
+                    sistem.ramToplamMb = bilgi.RamToplamMb;
+                    sistem.ramBosMb = bilgi.RamBosMb;
+                }
                 if (secim.Json) Yaz(SonucJson(secim, sonuc));
                 else foreach (var s in sonuc) Yaz($"{s.id} | {s.durum} | {s.mesaj}");
                 return hataVar ? 1 : Secenekler.Cikis(secim, teshis.Satirlar.Select(s => s.Sonuc.Durum));
