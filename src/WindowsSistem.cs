@@ -34,6 +34,16 @@ namespace DeneyapOnar
             return false;
         }
 
+        private static string SurecAdi(int pid)
+        {
+            try
+            {
+                using (var surec = Process.GetProcessById(pid)) return $"{surec.ProcessName} ({pid})";
+            }
+            catch (ArgumentException) { return ""; }
+            catch (InvalidOperationException) { return ""; }
+        }
+
         public IEnumerable<Port> Portlar()
         {
             using (var sorgu = new ManagementObjectSearcher(
@@ -47,16 +57,21 @@ namespace DeneyapOnar
                     var id = (string)aygit["PNPDeviceID"];
                     if (manifest.Eslesmeler(id).Length == 0) continue;
                     var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
-                    using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
-                    using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                    var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
+                    try
                     {
-                        var ad = anahtar?.GetValue("PortName") as string;
-                        yield return new Port {
-                            Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null,
-                            Kapsayici = dugum?.GetValue("ContainerID") as string,
-                            Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint?
-                        };
+                        using (var dugum = Registry.LocalMachine.OpenSubKey(yol))
+                        using (var anahtar = dugum?.OpenSubKey("Device Parameters"))
+                        {
+                            var ad = anahtar?.GetValue("PortName") as string;
+                            port.Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null;
+                            port.Kapsayici = dugum?.GetValue("ContainerID") as string;
+                        }
+                        if (port.Ad != null && port.Kod == 0)
+                            port.Sahip = string.Join(", ", PortSahibi.Bul(port.Ad).Select(SurecAdi).Where(s => s.Length > 0));
                     }
+                    catch (Exception hata) { port.SorguHatasi = hata.Message; }
+                    yield return port;
                 }
             }
         }
@@ -88,6 +103,15 @@ namespace DeneyapOnar
                 var surum = IdeSurumu(dizin);
                 if (surum != null) yield return surum;
             }
+            foreach (var kayit in IdeKayitlari())
+                if (!string.IsNullOrWhiteSpace(kayit.Surum)) yield return kayit.Surum;
+        }
+
+        public IEnumerable<string> IdeDizinleri() => IdeKayitlari()
+            .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
+
+        private IEnumerable<(string Dizin, string Surum)> IdeKayitlari()
+        {
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
             {
@@ -106,7 +130,7 @@ namespace DeneyapOnar
                         var surum = kayit.GetValue("DisplayVersion") as string;
                         if (!string.IsNullOrWhiteSpace(dizin))
                             surum = IdeSurumu(dizin, surum);
-                        if (!string.IsNullOrWhiteSpace(surum)) yield return surum;
+                        yield return (dizin, surum);
                     }
                 }
             }

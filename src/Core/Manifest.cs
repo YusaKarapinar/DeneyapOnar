@@ -8,7 +8,7 @@ namespace DeneyapOnar
 {
     public sealed class Paket
     {
-        public string id, version, url, index, sha256, dogrulanmadi;
+        public string id, version, url, index, indexSha256, sha256, dogrulanmadi;
     }
 
     public sealed class Kart
@@ -39,7 +39,8 @@ namespace DeneyapOnar
             foreach (var p in m.packages)
                 if (string.IsNullOrWhiteSpace(p.id) || string.IsNullOrWhiteSpace(p.version) ||
                     !Uri.TryCreate(p.url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-                    (p.index != null && (!Uri.TryCreate(p.index, UriKind.Absolute, out var index) || index.Scheme != "https")) ||
+                    (p.index != null && (!Uri.TryCreate(p.index, UriKind.Absolute, out var index) || index.Scheme != "https" ||
+                        !Regex.IsMatch(p.indexSha256 ?? "", @"\A[0-9a-fA-F]{64}\z"))) ||
                     (p.sha256 == null ? string.IsNullOrWhiteSpace(p.dogrulanmadi)
                                       : !Regex.IsMatch(p.sha256, @"\A[0-9a-fA-F]{64}\z")))
                     throw new InvalidDataException("Geçersiz paket: " + p.id);

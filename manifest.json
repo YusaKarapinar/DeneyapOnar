@@ -22,6 +22,7 @@
       "id": "deneyap:esp32",
       "version": "2.1.1",
       "index": "https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json",
+      "indexSha256": "935347503a0cad5fd6ce0dceac396778d2d535780b10a00c76a2e74510f74d8e",
       "url": "https://github.com/deneyapkart/deneyapkart-arduino-core/releases/download/2.1.1/deneyapkart-2.1.1.zip",
       "sha256": "4ce44ea595615cacb1a13a46402bd99d7a779ec1685811b47f6233f5d242f4c5"
     },
@@ -29,6 +30,7 @@
       "id": "arduino:avr",
       "version": "1.8.8",
       "index": "https://downloads.arduino.cc/packages/package_index.json",
+      "indexSha256": "3199ffc5d57635cdeafccc05a1c57cf567dd4aa09d9b50083ed49ccc1a44c51c",
       "url": "https://downloads.arduino.cc/cores/staging/avr-1.8.8.tar.bz2",
       "sha256": "a234c2a43dcd01ce54be665806f183b8e6ec4e966d2e3e0c3358b63023d6390c"
     },

@@ -35,8 +35,9 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 
 - Dil ve arayüz: C# WinForms, hedef .NET Framework 4.8. Bu çatı Windows 11'de hazır gelir; exe yaklaşık 1 MB olur.
 - Arayüz dili: Türkçe.
-- Board paketi kurulumu: exe'ye gömülü `arduino-cli`. IDE 2.x ile aynı veri klasörünü (`%LOCALAPPDATA%\Arduino15`) kullanır.
-- Onarım adımları: exe içine gömülü PowerShell betikleri.
+- Kart paketi kurulumu için önce IDE içindeki resources\app\lib\backend\resources\arduino-cli.exe aranır. Yoksa exe yanındaki payload klasörünün pinli CLI ZIP arşivi kullanılır. Çevrimiçi kipte manifestteki arşiv C:\ProgramData\DeneyapOnar\cache altına indirilir ve SHA256 doğrulanır. CLI exe içine gömülmez. [Arduino ekibinin yol açıklaması](https://forum.arduino.cc/t/arudino-cli-exe-missing-from-2-3-2/1282627) IDE 2.3.2 içindir.
+- CLI hedef oturumun sınırlı yetkileriyle çalışır. Geçici YAML, --config-file ile verilir. directories.data hedef profilin AppData\Local\Arduino15 yoludur. directories.user hedef profilin Documents\Arduino yoludur. Yalnız core update-index ve core install kullanılır. [Kurulum betiklerini atlayan seçenekler](https://arduino.github.io/arduino-cli/1.6/commands/arduino-cli_core_install/) etkinleştirilir.
+- M2 onarımlarını C# yürütür. Windows Installer, NSIS ve Arduino CLI doğrudan çağrılır.
 - Yetki: exe yönetici olarak çalışır (manifest'te `requireAdministrator`). UAC parolasını eğitmen girer. Çocuk tek başına yönetici işlemi yapamaz.
 - İmza: exe imzasızdır. SmartScreen uyarısında eğitmen "Ek bilgi → Yine de çalıştır" der.
 - Derleme: yerelde Linux'ta `dotnet build` ile derlenir (`Microsoft.NETFramework.ReferenceAssemblies` paketiyle). Release'ler GitHub Actions `windows-latest` üzerinde üretilir.
@@ -69,7 +70,8 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 ### 5.1 IDE onarım sırası
 
 1. Config ve cache klasörleri yedeklenip sıfırlanır (`%APPDATA%\arduino-ide`, `%LOCALAPPDATA%\Arduino15` içindeki cache).
-2. Sorun sürerse IDE kaldırılır ve manifest'teki sürüm tüm kullanıcılar için (`C:\Program Files`) yeniden kurulur.
+   Ayrıca .arduinoIDE, Arduino15\staging ve AppData\Local\arduino taşınır. Deneyap dizin URL’si yeniden yazılır. Diğer özel ayarlar yedekte kalır.
+2. Hedef sürüm bulunamazsa veya eğitmen sorunun sürdüğünü onaylarsa kurucu doğrulanır, IDE kaldırılır ve manifest'teki sürüm tüm kullanıcılar için (`C:\Program Files`) yeniden kurulur.
 
 ### 5.2 Veri güvenliği
 

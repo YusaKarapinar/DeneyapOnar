@@ -15,7 +15,7 @@ namespace DeneyapOnar
 
     public sealed class Port
     {
-        public string Ad, Kimlik, Kapsayici;
+        public string Ad, Kimlik, Kapsayici, Sahip, SorguHatasi;
         public uint? Kod;
     }
 
@@ -65,8 +65,18 @@ namespace DeneyapOnar
                 var kartlar = manifest.Eslesmeler(port.Kimlik);
                 if (kartlar.Length == 0) continue;
                 var adaylar = string.Join(" / ", kartlar.Select(k => k.name));
+                if (port.SorguHatasi != null)
+                {
+                    hata = true;
+                    liste.Add((port.Ad ?? adaylar) + " • Sorgulanamadı: " + port.SorguHatasi);
+                    continue;
+                }
                 if (port.Kod == 0 && !string.IsNullOrEmpty(port.Ad))
-                    liste.Add(port.Ad + " • " + adaylar);
+                {
+                    if (!string.IsNullOrEmpty(port.Sahip)) hata = true;
+                    liste.Add(port.Ad + " • " + adaylar +
+                        (string.IsNullOrEmpty(port.Sahip) ? "" : " • Meşgul: " + port.Sahip));
+                }
                 else
                 {
                     // Bileşik USB aygıtının üst düğümü ve JTAG arayüzü COM açmaz.
@@ -119,6 +129,7 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private readonly Paket paket;
+        public Paket Paket => paket;
         public string Ad => paket.id;
         public PaketKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; this.paket = paket; }
         public Sonuc Calistir() => IdeKontrol.Degerlendir(sistem.PaketSurumleri(paket), paket.version);
