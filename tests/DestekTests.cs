@@ -18,9 +18,39 @@ public class DestekTests
         DestekPlani.SshdKur(() => komutlar.Count == hazir, kip =>
         {
             komutlar.Add(kip);
-            return false;
+            return 0;
         });
         Assert.Equal(beklenen, string.Join(" ", komutlar));
+    }
+
+    [Theory]
+    [InlineData(1603, 1603, 1603)]
+    [InlineData(0, 3010, 1605)]
+    [InlineData(0, 1603, 3010)]
+    public void AraMsiHatalarindanSonraSonKurulumuDener(int ilk, int onar, int kaldir)
+    {
+        var kodlar = new[] { ilk, onar, kaldir, 0 };
+        var kipler = new System.Collections.Generic.List<string>();
+        DestekPlani.SshdKur(() => kipler.Count == 4, kip =>
+        {
+            kipler.Add(kip);
+            return kodlar[kipler.Count - 1];
+        });
+        Assert.Equal("/i /fa /x /i", string.Join(" ", kipler));
+    }
+
+    [Theory]
+    [InlineData(1, 1618)]
+    [InlineData(2, 1618)]
+    [InlineData(3, 1618)]
+    [InlineData(4, 1603)]
+    public void MesgulMsiVeyaSonKurulumHatasiDurdurur(int adim, int kod)
+    {
+        int adet = 0;
+        var hata = Assert.Throws<InvalidOperationException>(() =>
+            DestekPlani.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
+        Assert.Equal(adim, adet);
+        Assert.Contains(kod == 1618 ? "başka bir kurulum" : "1603", hata.Message);
     }
 
     [Fact]
@@ -28,7 +58,7 @@ public class DestekTests
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => false, kip => { adet++; return false; }));
+            DestekPlani.SshdKur(() => false, kip => { adet++; return 0; }));
         Assert.Equal(4, adet);
         Assert.Contains("sshd", hata.Message);
     }
@@ -38,7 +68,7 @@ public class DestekTests
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => false, kip => { adet++; return true; }));
+            DestekPlani.SshdKur(() => false, kip => { adet++; return 3010; }));
         Assert.Equal(1, adet);
         Assert.Equal(DestekPlani.BekleyenKurulum, hata.Message);
     }

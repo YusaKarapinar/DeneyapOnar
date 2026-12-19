@@ -79,15 +79,24 @@ namespace DeneyapOnar
         }
 
         // Windows bileşeni Installed olsa bile hizmet kaydı eksik olabilir.
-        internal static void SshdKur(Func<bool> hizmetVar, Func<string, bool> msiYenidenBaslatmaIstedi)
+        internal static void SshdKur(Func<bool> hizmetVar, Func<string, int> msi)
         {
             if (hizmetVar()) return;
-            foreach (string kip in new[] { "/i", "/fa", "/x", "/i" })
-            {
-                bool bekle = msiYenidenBaslatmaIstedi(kip);
-                if (kip != "/x" && hizmetVar()) return;
-                if (bekle) throw new InvalidOperationException(BekleyenKurulum);
-            }
+            int ilk = msi("/i");
+            if (ilk == 1618) MsiKontrol(ilk);
+            if (hizmetVar()) return;
+            if (ilk == 3010) throw new InvalidOperationException(BekleyenKurulum);
+
+            int onar = msi("/fa");
+            if (onar == 1618) MsiKontrol(onar);
+            if (hizmetVar()) return;
+            int kaldir = msi("/x");
+            if (kaldir == 1618) MsiKontrol(kaldir);
+            int son = msi("/i");
+            MsiKontrol(son);
+            if (hizmetVar()) return;
+            if (onar == 3010 || kaldir == 3010 || son == 3010)
+                throw new InvalidOperationException(BekleyenKurulum);
             throw new InvalidOperationException("MSI onarımından sonra sshd hizmeti bulunamadı. Bilgisayarı yeniden başlatıp tekrar deneyin.");
         }
 
