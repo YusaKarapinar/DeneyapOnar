@@ -8,9 +8,9 @@ namespace DeneyapOnar
     public class CanliGunlukTests
     {
         [Theory]
-        [InlineData(DestekPlani.BekleyenKurulum, true)]
-        [InlineData(DestekPlani.BekleyenKurulum, false)]
-        [InlineData("Uzak destek işlemi başarısız. " + DestekPlani.BekleyenKurulum, false)]
+        [InlineData(UzakDestek.BekleyenKurulum, true)]
+        [InlineData(UzakDestek.BekleyenKurulum, false)]
+        [InlineData("Uzak destek işlemi başarısız. " + UzakDestek.BekleyenKurulum, false)]
         [InlineData("Hata Windows başka bir kurulum yapıyor, yeniden başlatın.", false)]
         [InlineData("Kurulum tamamlanamadı. Bilgisayarı yeniden başlatın.", false)]
         public void YenidenBaslatmaOnerisiDestekHatasiniGizlemez(string mesaj, bool hata)

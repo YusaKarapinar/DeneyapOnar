@@ -69,7 +69,7 @@ namespace DeneyapOnar
             kapat.Click += async (s, e) => await DestegiDegistir(false);
             saat.Tick += async (s, e) =>
             {
-                if (destek != null) adres.Text = destek.Metin;
+                if (destek != null) adres.Text = destek.Metin(DateTime.Now);
                 if (DateTime.Now.Second % 15 == 0 && !destekIslem) await DurumOku();
             };
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); };
@@ -104,10 +104,10 @@ namespace DeneyapOnar
             okunuyor = true;
             try
             {
-                destek = await Task.Run(DestekDurumu.Oku);
+                destek = await Task.Run(() => DestekDurumu.Olustur(new WindowsSshOrtami().DurumOku()));
                 if (!IsDisposed)
                 {
-                    adres.Text = destek.Metin;
+                    adres.Text = destek.Metin(DateTime.Now);
                     ac.Text = destek.Acik ? "Süreyi yenile" : "Uzak destek aç";
                 }
             }
@@ -134,12 +134,13 @@ namespace DeneyapOnar
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
             try
             {
-                var islem = new UzakDestek(mesaj =>
+                void Yaz(string mesaj)
                 {
                     oturum.Kaydet(mesaj);
                     if (mesaj.Length <= 80 && !mesaj.Contains("•") && !mesaj.Contains("\n"))
                         AdimiGoster(mesaj);
-                });
+                }
+                var islem = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
                 await Task.Run(() =>
                 {
                     // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.

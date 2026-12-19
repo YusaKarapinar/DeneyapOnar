@@ -50,7 +50,7 @@ public class GunlukTests
         Ekle(KomutPolitikasi.MsiMesgul, baslat);
         Ekle(GunlukSatiri.OnarimHatasi("IDE", KomutPolitikasi.MsiMesgul),
             "✕ IDE tamamlanamadı. Bilgisayarı yeniden başlatın.", true);
-        Ekle(DestekPlani.BekleyenKurulum, "✕ İşlem tamamlanamadı. Bilgisayarı yeniden başlatın.");
+        Ekle(UzakDestek.BekleyenKurulum, "✕ İşlem tamamlanamadı. Bilgisayarı yeniden başlatın.");
         Ekle(GunlukSatiri.Durduruldu, "⚠ Onarım durduruldu." + paylas);
         Ekle(GunlukSatiri.LogHatasi("disk"), "⚠ Log yazılamadı: disk" + paylas);
         Ekle(GunlukSatiri.DizinHatasi("izin"),

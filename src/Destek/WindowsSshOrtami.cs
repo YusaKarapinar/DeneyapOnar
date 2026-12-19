@@ -1,0 +1,215 @@
+using System;
+using System.Net.NetworkInformation;
+using System.ServiceProcess;
+using System.IO;
+using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace DeneyapOnar
+{
+    internal sealed class WindowsSshOrtami : ISshOrtami
+    {
+        private static readonly string veri = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        private static readonly string kok = KorumaliDizin.Kok;
+        private static readonly string ssh = Path.Combine(veri, "ssh");
+        private static readonly string betik = Path.Combine(kok, "kapat.ps1");
+        private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
+        private readonly Action<string> log;
+        private readonly IKomut komut;
+        public WindowsSshOrtami(Action<string> log = null)
+        {
+            this.log = log ?? (_ => { });
+            komut = new Komut(this.log);
+        }
+
+        public string Ps(string kod)
+        {
+            var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
+            return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
+            {
+                LogMetni = kod,
+                SureSiniri = SureSiniri,
+                CiktiyiLogla = false
+            }).Cikti;
+        }
+
+        private static FileSecurity Izin()
+        {
+            var acl = new FileSecurity();
+            acl.SetAccessRuleProtection(!UzakDestek.Acl.Miras, false);
+            acl.SetOwner(new SecurityIdentifier(UzakDestek.Yoneticiler));
+            foreach (var sid in UzakDestek.Acl.TamYetkili)
+                acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid),
+                    FileSystemRights.FullControl, AccessControlType.Allow));
+            return acl;
+        }
+
+        private static bool Guvenilir(FileSystemSecurity acl) => KorumaliDizin.Guvenilir(acl);
+
+        public void SshDizininiSertlestir(Action durdur)
+        {
+            KorumaliDizin.KoruVeAyir(ssh, log, durdur);
+            // Miras değişmeden önce yazılabilir dosyaları belirle.
+            var supheli = Directory.Exists(ssh) ? SshDosyalari().Where(Guvenilmez).ToArray() : Array.Empty<string>();
+            KorumaliDizin.Kilitle(ssh);
+            if (!Guvenilir(Directory.GetAccessControl(ssh)))
+                throw new UnauthorizedAccessException("SSH dizininin sahipliği veya izinleri doğrulanamadı.");
+            foreach (var yol in supheli.Union(SshDosyalari().Where(Guvenilmez), StringComparer.OrdinalIgnoreCase).ToArray())
+            {
+                durdur();
+                Yollar.BaglantiEngelle(yol);
+                var yedek = yol + "." + Guid.NewGuid().ToString("N") + ".bak";
+                File.Move(yol, yedek);
+                log("Güvenilmeyen SSH dosyası ayrıldı: " + yedek);
+            }
+        }
+
+        private static System.Collections.Generic.IEnumerable<string> SshDosyalari() =>
+            new[] { Path.Combine(ssh, "sshd_config"), Path.Combine(ssh, "administrators_authorized_keys") }
+                .Concat(Directory.GetFiles(ssh, "ssh_host_*_key"))
+                .Concat(Directory.GetFiles(ssh, "ssh_host_*_key.pub"));
+
+        private static bool Guvenilmez(string yol)
+        {
+            Yollar.BaglantiEngelle(yol);
+            return File.Exists(yol) && !Guvenilir(File.GetAccessControl(yol));
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool MoveFileEx(string kaynak, string hedef, uint secenekler);
+
+        private static void Yaz(string yol, byte[] veri, Action<string> dogrula = null)
+        {
+            Yollar.BaglantiEngelle(yol);
+            var gecici = yol + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                using (var akim = new FileStream(gecici, FileMode.CreateNew, FileSystemRights.FullControl,
+                    FileShare.None, 4096, FileOptions.None, Izin()))
+                    akim.Write(veri, 0, veri.Length);
+                if (!Guvenilir(File.GetAccessControl(gecici)))
+                    throw new UnauthorizedAccessException("Dosya izinleri doğrulanamadı: " + yol);
+                dogrula?.Invoke(gecici);
+                if (!MoveFileEx(gecici, yol, 1 | 8))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally { if (File.Exists(gecici)) File.Delete(gecici); }
+        }
+
+        private static byte[] Kaynak(string ad)
+        {
+            using (var akim = typeof(WindowsSshOrtami).Assembly.GetManifestResourceStream(ad))
+            using (var bellek = new MemoryStream())
+            {
+                akim.CopyTo(bellek);
+                return bellek.ToArray();
+            }
+        }
+
+        public bool SilinmeBayragiVar() =>
+            (int?)Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\sshd", "DeleteFlag", 0) == 1;
+
+        public void OpenSshMsiKullan(Action<Func<string, int>> kur)
+        {
+            var dosya = Path.Combine(kok, Guid.NewGuid().ToString("N") + ".msi");
+            Yaz(dosya, Kaynak("OpenSSH.msi"));
+            try
+            {
+                using (var kilit = File.OpenRead(dosya))
+                {
+                    PaketDeposu.Dogrula(dosya, Manifest.Oku().Bul("Win32-OpenSSH").sha256);
+                    var msi = Komut.SistemAraci("msiexec.exe");
+                    kur(kip =>
+                    {
+                        var arg = kip + " \"" + dosya + "\" /qn /norestart";
+                        var kod = komut.HamCalistir(new KomutIstegi(KomutAraci.MsiKur, msi, arg)
+                        {
+                            LogMetni = "msiexec " + arg,
+                            SureSiniri = SureSiniri,
+                            CiktiyiLogla = false
+                        }).Kod;
+                        return kod;
+                    });
+                }
+            }
+            finally { File.Delete(dosya); }
+        }
+
+        public bool AyarVar => File.Exists(Path.Combine(ssh, "sshd_config"));
+
+        public void AyarVeAnahtarYaz(Func<string, string, string> ayarla, string anahtarMetni, Func<string> hizmetYolu)
+        {
+            var ayar = Path.Combine(ssh, "sshd_config");
+            var anahtar = Path.Combine(ssh, "administrators_authorized_keys");
+            Yollar.BaglantiEngelle(ayar);
+            Yollar.BaglantiEngelle(anahtar);
+            var grup = new SecurityIdentifier(UzakDestek.Yoneticiler).Translate(typeof(NTAccount))
+                .Value.Split('\\').Last().ToLowerInvariant();
+            var metin = ayarla(File.ReadAllText(ayar), grup);
+            foreach (var yol in new[] { ayar, anahtar })
+                if (File.Exists(yol)) Yaz(yol + "." + Guid.NewGuid().ToString("N") + ".bak", File.ReadAllBytes(yol));
+            var exe = hizmetYolu();
+            Yaz(ayar, new UTF8Encoding(false).GetBytes(metin), aday =>
+                komut.Calistir(new KomutIstegi(KomutAraci.Varsayilan, exe, "-t -f \"" + aday + "\"")
+                {
+                    LogMetni = "",
+                    SureSiniri = SureSiniri,
+                    CiktiyiLogla = false
+                }));
+            Yaz(anahtar, Encoding.ASCII.GetBytes(anahtarMetni + "\r\n"));
+        }
+
+        public string KapatBetigiHazirla()
+        {
+            KorumaliDizin.Kilitle(kok);
+            Yaz(betik, Kaynak("kapat.ps1"));
+            return betik;
+        }
+
+        public void KapatBetigiCalistir() =>
+            komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"")
+            {
+                SureSiniri = SureSiniri,
+                CiktiyiLogla = false
+            });
+
+        public SshDurumAnlik DurumOku()
+        {
+            var ipler = NetworkInterface.GetAllNetworkInterfaces().Where(a => a.OperationalStatus == OperationalStatus.Up)
+                .SelectMany(a => a.GetIPProperties().UnicastAddresses).Select(a => a.Address)
+                .ToArray();
+            var durum = new SshDurumAnlik { MakineAdi = Environment.MachineName, Ipler = ipler };
+            try
+            {
+                durum.WifiCiktisi = new Komut().Calistir(new KomutIstegi(KomutAraci.Netsh, Komut.SistemAraci("netsh.exe"), "wlan show interfaces")
+                {
+                    SureSiniri = TimeSpan.FromSeconds(15),
+                    CiktiyiLogla = false
+                }).Cikti;
+            }
+            catch (Exception) { /* Konum izni veya WLAN hizmeti olmayabilir. */ }
+            using (var servis = new ServiceController("sshd"))
+            {
+                try { durum.HizmetAcik = servis.Status == ServiceControllerStatus.Running; }
+                catch (InvalidOperationException hata) when ((hata.InnerException as System.ComponentModel.Win32Exception)?.NativeErrorCode == 1060)
+                { return durum; }
+            }
+            if (durum.HizmetAcik)
+            {
+                dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
+                zamanlayici.Connect();
+                try { durum.Bitis = (DateTime)zamanlayici.GetFolder(@"\").GetTask("DeneyapOnar-SSH-Sure").NextRunTime; }
+                catch (System.Runtime.InteropServices.COMException) { }
+                catch (System.IO.FileNotFoundException) { }
+            }
+            return durum;
+        }
+    }
+}

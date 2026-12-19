@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using DeneyapOnar;
@@ -15,7 +16,7 @@ public class DestekTests
     {
         var komutlar = new System.Collections.Generic.List<string>();
         var sorgular = new System.Collections.Generic.List<int>();
-        var yenidenBaslat = DestekPlani.SshdKur(() =>
+        var yenidenBaslat = UzakDestek.SshdKur(() =>
         {
             sorgular.Add(komutlar.Count);
             return komutlar.Count == hazir;
@@ -41,7 +42,7 @@ public class DestekTests
     {
         var kodlar = new[] { ilk, onar, kaldir, son };
         var kipler = new System.Collections.Generic.List<string>();
-        var yenidenBaslat = DestekPlani.SshdKur(() => kipler.Count == 4, kip =>
+        var yenidenBaslat = UzakDestek.SshdKur(() => kipler.Count == 4, kip =>
         {
             kipler.Add(kip);
             return kodlar[kipler.Count - 1];
@@ -58,7 +59,7 @@ public class DestekTests
     public void HizmetGeldigindeYenidenBaslatmaDoner(int hazir, int kod)
     {
         int adet = 0;
-        var yenidenBaslat = DestekPlani.SshdKur(() => adet == hazir, kip => ++adet == hazir ? kod : 0);
+        var yenidenBaslat = UzakDestek.SshdKur(() => adet == hazir, kip => ++adet == hazir ? kod : 0);
         Assert.True(yenidenBaslat);
         Assert.Equal(hazir, adet);
     }
@@ -72,7 +73,7 @@ public class DestekTests
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
+            UzakDestek.SshdKur(() => adet == 4, kip => ++adet == adim ? kod : 0));
         Assert.Equal(adim, adet);
         Assert.Equal(kod == 1618 ? KomutPolitikasi.MsiMesgul : "OpenSSH kurulumu başarısız. Çıkış kodu 1603", hata.Message);
     }
@@ -82,7 +83,7 @@ public class DestekTests
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => false, kip => { adet++; return 0; }));
+            UzakDestek.SshdKur(() => false, kip => { adet++; return 0; }));
         Assert.Equal(4, adet);
         Assert.Contains("sshd", hata.Message);
     }
@@ -94,9 +95,9 @@ public class DestekTests
     {
         int adet = 0;
         var hata = Assert.Throws<InvalidOperationException>(() =>
-            DestekPlani.SshdKur(() => false, kip => { adet++; return kod; }));
+            UzakDestek.SshdKur(() => false, kip => { adet++; return kod; }));
         Assert.Equal(1, adet);
-        Assert.Equal(DestekPlani.BekleyenKurulum, hata.Message);
+        Assert.Equal(UzakDestek.BekleyenKurulum, hata.Message);
     }
 
     [Theory]
@@ -106,7 +107,7 @@ public class DestekTests
     [InlineData("Installed", 0, false)]
     [InlineData("NotPresent", 1060, false)]
     public void BekleyenOpenSsh(string durum, int kod, bool bekliyor) =>
-        Assert.Equal(bekliyor, DestekPlani.Bekliyor(durum, kod));
+        Assert.Equal(bekliyor, UzakDestek.Bekliyor(durum, kod));
 
     [Theory]
     [InlineData("S-1-5-11", 0x200A9, true)]
@@ -117,11 +118,11 @@ public class DestekTests
     [InlineData("S-1-3-0", 0x40000, false)]
     public void PilotDizinIzinleri(string kim, int izin, bool uygun)
     {
-        var acl = DestekPlani.Acl;
+        var acl = UzakDestek.Acl;
         var yazanlar = new System.Collections.Generic.List<string>();
-        foreach (var sid in new[] { DestekPlani.Yoneticiler, DestekPlani.Sistem, kim })
+        foreach (var sid in new[] { UzakDestek.Yoneticiler, UzakDestek.Sistem, kim })
             if (acl.Degistirebilir(sid == kim ? izin : 0x1F01FF)) yazanlar.Add(sid);
-        Assert.Equal(uygun, acl.Guvenilir(DestekPlani.Yoneticiler, yazanlar));
+        Assert.Equal(uygun, acl.Guvenilir(UzakDestek.Yoneticiler, yazanlar));
     }
 
     [Theory]
@@ -131,13 +132,13 @@ public class DestekTests
     [InlineData("")]
     public void AnahtarZorunluVeTekrarEdilebilir(string girdi)
     {
-        var ayar = DestekPlani.Ayarla(girdi, "yöneticiler");
+        var ayar = UzakDestek.Ayarla(girdi, "yöneticiler");
         Assert.StartsWith("PasswordAuthentication no\r\n", ayar);
         Assert.Contains("AuthenticationMethods publickey", ayar);
         Assert.Contains("AllowGroups administrators \"yöneticiler\"", ayar);
         Assert.DoesNotContain("\nPasswordAuthentication yes", ayar);
         Assert.DoesNotContain("passwordauthentication=yes", ayar);
-        Assert.Equal(ayar, DestekPlani.Ayarla(ayar, "yöneticiler"));
+        Assert.Equal(ayar, UzakDestek.Ayarla(ayar, "yöneticiler"));
     }
 
     [Theory]
@@ -146,21 +147,21 @@ public class DestekTests
     [InlineData("Port 2222")]
     [InlineData("TrustedUserCAKeys custom")]
     [InlineData("AllowGroups staff")]
-    public void OzelSshAyari(string satir) => Assert.Throws<InvalidDataException>(() => DestekPlani.Ayarla(satir));
+    public void OzelSshAyari(string satir) => Assert.Throws<InvalidDataException>(() => UzakDestek.Ayarla(satir));
 
     [Fact]
     public void AclYalnizIkiSid()
     {
-        Assert.False(DestekPlani.Acl.Miras);
-        Assert.Equal(new[] { "S-1-5-32-544", "S-1-5-18" }, DestekPlani.Acl.TamYetkili);
+        Assert.False(UzakDestek.Acl.Miras);
+        Assert.Equal(new[] { "S-1-5-32-544", "S-1-5-18" }, UzakDestek.Acl.TamYetkili);
     }
 
     [Fact]
     public void GeceYarisiVeYenileme()
     {
         var ilk = new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.FromHours(3));
-        Assert.Equal(new DateTimeOffset(2027, 1, 1, 1, 30, 0, ilk.Offset), DestekPlani.Bitis(ilk));
-        Assert.Equal(ilk.AddHours(3), DestekPlani.Bitis(ilk.AddHours(1)));
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 1, 30, 0, ilk.Offset), UzakDestek.Bitis(ilk));
+        Assert.Equal(ilk.AddHours(3), UzakDestek.Bitis(ilk.AddHours(1)));
     }
 
     [Theory]
@@ -171,7 +172,7 @@ public class DestekTests
     [InlineData("fe80::1", false)]
     [InlineData("192.168.1.10", true)]
     [InlineData("10.1.2.3", true)]
-    public void Ip(string adres, bool beklenen) => Assert.Equal(beklenen, DestekPlani.Yerel(IPAddress.Parse(adres)));
+    public void Ip(string adres, bool beklenen) => Assert.Equal(beklenen, UzakDestek.Yerel(IPAddress.Parse(adres)));
 
     [Theory]
     [InlineData("S-1-5-18", "S-1-5-32-544", true)]
@@ -179,5 +180,179 @@ public class DestekTests
     [InlineData("S-1-5-21-42", "S-1-5-18", false)]
     [InlineData("S-1-5-18", "S-1-5-11", false)]
     public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
-        Assert.Equal(uygun, DestekPlani.Acl.Guvenilir(sahip, new[] { yazan }));
+        Assert.Equal(uygun, UzakDestek.Acl.Guvenilir(sahip, new[] { yazan }));
+
+    private sealed class SahteSsh : ISshOrtami
+    {
+        public readonly List<string> Sira = new();
+        public readonly List<string> Betikler = new();
+        public readonly SshDurumAnlik Anlik = new();
+        public string Bilesen = "Installed";
+        public bool Siliniyor;
+        public string HizmetKodu = "1060";
+        public string Ayar = "";
+        public bool DuvarKapali;
+        public bool KapatmaHatasi;
+        public bool KokGuvenilmez;
+        public int MsiKodu;
+        public bool AyarVar { get; private set; }
+        public bool SilinmeBayragiVar() => Siliniyor;
+        public SshDurumAnlik DurumOku() => Anlik;
+
+        public string Ps(string kod)
+        {
+            Betikler.Add(kod);
+            if (kod.Contains("Get-WindowsCapability")) return Bilesen;
+            if (kod.Contains("qc sshd")) return HizmetKodu;
+            if (kod.Contains("Get-CimInstance")) return Path.GetFullPath("sshd.exe");
+            if (kod.Contains("-Action Block")) Sira.Add("engel");
+            else if (kod.Contains("Stop-Service")) Sira.Add("durdur");
+            else if (kod.Contains("Start-Service"))
+            {
+                Sira.Add("başlat");
+                AyarVar = Ayar != null;
+            }
+            else if (kod.Contains("-RemoteAddress LocalSubnet")) Sira.Add("yerel");
+            else if (kod.Contains("Register-ScheduledTask")) Sira.Add("görev");
+            else if (kod.Contains("Restart-Service")) Sira.Add("yenile");
+            else if (kod.Contains("ActiveStore"))
+            {
+                Sira.Add("doğrula");
+                if (DuvarKapali) throw new InvalidOperationException("Windows Guvenlik Duvari kapali");
+            }
+            else throw new InvalidOperationException(kod);
+            return "";
+        }
+
+        public void OpenSshMsiKullan(Action<Func<string, int>> kur) => kur(kip =>
+        {
+            Sira.Add(kip);
+            HizmetKodu = "0";
+            return MsiKodu;
+        });
+
+        public string KapatBetigiHazirla()
+        {
+            Sira.Add("betik");
+            if (KokGuvenilmez) throw new UnauthorizedAccessException();
+            return @"C:\DeneyapOnar\kapat.ps1";
+        }
+
+        public void KapatBetigiCalistir()
+        {
+            Sira.Add("kapat");
+            if (KapatmaHatasi) throw new IOException("kapatma hatası");
+        }
+
+        public void SshDizininiSertlestir(Action durdur) => Sira.Add("izin");
+
+        public void AyarVeAnahtarYaz(Func<string, string, string> ayarla, string anahtar, Func<string> hizmetYolu)
+        {
+            Assert.Contains("PasswordAuthentication no", ayarla(Ayar, "yöneticiler"));
+            Assert.Equal(UzakDestek.Anahtar, anahtar);
+            Assert.Equal(Path.GetFullPath("sshd.exe"), hizmetYolu());
+            Sira.Add("ayar");
+        }
+    }
+
+    [Fact]
+    public void EksikHizmetEngelAltindaKurulurVeSureYenilenir()
+    {
+        var ortam = new SahteSsh { MsiKodu = 3010 };
+        var simdi = new DateTimeOffset(2026, 12, 19, 23, 45, 0, TimeSpan.FromHours(3));
+        var log = new List<string>();
+        var destek = new UzakDestek(ortam, log.Add, () => simdi);
+        destek.Ac();
+        Assert.Equal("betik engel izin /i izin durdur başlat ayar yerel görev yenile doğrula", string.Join(" ", ortam.Sira));
+        Assert.True(destek.YenidenBaslat);
+        Assert.Contains(GunlukSatiri.WindowsBaslat, log);
+        var engel = Assert.Single(ortam.Betikler, b => b.Contains("-Action Block"));
+        Assert.Contains("-Direction Inbound -Protocol TCP -LocalPort 22", engel);
+        var gorev = Assert.Single(ortam.Betikler, b => b.Contains("Register-ScheduledTask"));
+        Assert.Contains("2026-12-19T22:45:00.0000000Z", gorev);
+        Assert.Contains("DeneyapOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
+        Assert.Contains("DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
+        var son = ortam.Betikler[^1];
+        Assert.Contains("ActiveStore", son);
+        Assert.Contains("RemoteAddress -notcontains 'LocalSubnet'", son);
+        Assert.EndsWith("Remove-NetFirewallRule -Name DeneyapOnar-SSH-Hazirlik", son);
+
+        simdi = simdi.AddMinutes(30);
+        ortam.Sira.Clear();
+        destek.Ac();
+        Assert.Equal("betik engel izin izin başlat ayar yerel görev yenile doğrula", string.Join(" ", ortam.Sira));
+        Assert.Contains(ortam.Betikler, b => b.Contains("2026-12-19T23:15:00.0000000Z"));
+    }
+
+    [Theory]
+    [InlineData("InstallPending", false, "0")]
+    [InlineData("UninstallPending", false, "0")]
+    [InlineData("Installed", true, "0")]
+    [InlineData("Installed", false, "1072")]
+    public void BekleyenKurulumdaDegisiklikYapilmaz(string bilesen, bool siliniyor, string kod)
+    {
+        var ortam = new SahteSsh { Bilesen = bilesen, Siliniyor = siliniyor, HizmetKodu = kod };
+        var hata = Assert.Throws<InvalidOperationException>(new UzakDestek(ortam, _ => { }).Ac);
+        Assert.Contains(UzakDestek.BekleyenKurulum, hata.Message);
+        Assert.Empty(ortam.Sira);
+    }
+
+    [Theory]
+    [InlineData(null, false, "sshd_config oluşmadı")]
+    [InlineData("Include ek.conf", false, "include")]
+    [InlineData("", true, "Windows Guvenlik Duvari kapali")]
+    public void AcmaHatasindaKapatmaDenenirAsilHataKorunur(string ayar, bool duvarKapali, string mesaj)
+    {
+        var ortam = new SahteSsh { Ayar = ayar, DuvarKapali = duvarKapali, KapatmaHatasi = duvarKapali };
+        var log = new List<string>();
+        var hata = Assert.Throws<InvalidOperationException>(new UzakDestek(ortam, log.Add).Ac);
+        Assert.Contains(mesaj, hata.InnerException.Message);
+        Assert.EndsWith("betik kapat", string.Join(" ", ortam.Sira));
+        if (duvarKapali) Assert.Contains(log, s => s.Contains("kapatma hatası"));
+    }
+
+    [Fact]
+    public void GuvenilmeyenKokteKapatmaBetigiCalistirilmaz()
+    {
+        var ortam = new SahteSsh { KokGuvenilmez = true };
+        var hata = Assert.Throws<InvalidOperationException>(new UzakDestek(ortam, _ => { }).Kapat);
+        Assert.IsType<UnauthorizedAccessException>(hata.InnerException);
+        Assert.Equal(new[] { "betik" }, ortam.Sira);
+    }
+
+    [Theory]
+    [InlineData(false, null, "kapalı", 1, 0, 0)]
+    [InlineData(true, null, "çalışıyor, kapanış görevi bulunamadı", 1, 1, 1)]
+    [InlineData(true, -1, "kapanış bekleniyor", 1, 1, 1)]
+    [InlineData(true, 0, "kapanış bekleniyor", 1, 1, 1)]
+    [InlineData(true, 1, "açık • 00:00:01 kaldı", 0, 1, 0)]
+    [InlineData(true, 7200, "açık • 02:00:00 kaldı", 0, 1, 0)]
+    public void DurumVeCikisKodlari(bool acik, int? saniye, string metin, int ac, int kapat, int durum)
+    {
+        var simdi = new DateTime(2026, 12, 19, 23, 45, 0);
+        var ortam = new SahteSsh();
+        ortam.Anlik.MakineAdi = "PC";
+        ortam.Anlik.HizmetAcik = acik;
+        ortam.Anlik.Bitis = saniye.HasValue ? simdi.AddSeconds(saniye.Value) : null;
+        var sonuc = new UzakDestek(ortam, _ => { }).DurumOku();
+        Assert.Equal("PC • Wi-Fi bilinmiyor" + Environment.NewLine + "IPv4 bilinmiyor" + Environment.NewLine + "SSH " + metin, sonuc.Metin(simdi));
+        Assert.Equal(ac, sonuc.CikisKodu("ac", false, simdi));
+        Assert.Equal(kapat, sonuc.CikisKodu("kapat", false, simdi));
+        Assert.Equal(durum, sonuc.CikisKodu("durum", false, simdi));
+        foreach (var hedef in new[] { "ac", "kapat", "durum" })
+            Assert.Equal(1, sonuc.CikisKodu(hedef, true, simdi));
+    }
+
+    [Fact]
+    public void AgBilgisiSsidVeTekilYerelIpv4AdresleriniGosterir()
+    {
+        var ip = IPAddress.Parse("192.168.1.2");
+        var sonuc = DestekDurumu.Olustur(new SshDurumAnlik
+        {
+            MakineAdi = "PC",
+            WifiCiktisi = " BSSID : 00:01\r\n  SSID  : Atölye 1\r\n",
+            Ipler = new[] { IPAddress.Loopback, IPAddress.IPv6Loopback, ip, ip, IPAddress.Parse("169.254.1.2") }
+        });
+        Assert.Equal("PC • Wi-Fi Atölye 1" + Environment.NewLine + "IPv4 192.168.1.2", sonuc.Ag);
+    }
 }
