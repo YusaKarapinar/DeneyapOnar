@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using DeneyapOnar;
 using Xunit;
@@ -94,13 +95,40 @@ public class TeshisTests
     }
 
     [Fact]
+    public void KontrolKimlikleriBenzersizVeHedeflerleAyni()
+    {
+        var kimlikler = Kontroller.Olustur(new Sahte(), m).Select(k => k.Kimlik).ToArray();
+        Assert.Distinct(kimlikler);
+        Assert.Equal(Kontroller.HedefKimlikleri.Order(), kimlikler.Order());
+    }
+
+    [Fact]
+    public void OnarimHedefleriVeYardimMetni()
+    {
+        Assert.Equal("port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi", Kontroller.HedefListesiMetni);
+        foreach (var hedef in Kontroller.HedefListesiMetni.Split('|'))
+            Assert.True(Kontroller.GecerliOnarimHedefi(hedef));
+        Assert.False(Kontroller.GecerliOnarimHedefi("cp210x"));
+        Assert.False(Kontroller.GecerliOnarimHedefi("arduino-cli"));
+        Assert.False(Kontroller.GecerliOnarimHedefi(null));
+    }
+
+    [Fact]
     public void Eksikler()
     {
         var s = new Sahte();
-        Assert.Equal(Durum.Hata, new PortKontrol(s, m).Calistir().Durum);
+        var port = new PortKontrol(s, m);
+        var sonuc = port.Calistir();
+        Assert.Equal(Durum.Hata, sonuc.Durum);
+        Assert.Contains("takılı değil", sonuc.Mesaj);
+        Assert.Equal("Kart takılı değil. Port onarımı atlandı.", sonuc.TopluAtlamaNedeni);
+        Assert.False(sonuc.TopluOnarimIcinUygun);
+        Assert.False(new TeshisSatiri(port.Ad, null, port).TopluUygun);
         Assert.Equal(Durum.Hata, new SurucuKontrol(s, m.Bul("CH340")).Calistir().Durum);
         Assert.Equal(Durum.Hata, new PaketKontrol(s, m.Bul("deneyap:esp32")).Calistir().Durum);
-        Assert.Equal(Durum.Hata, new IdeKontrol(s, "2.3.11").Calistir().Durum);
+        var ide = new IdeKontrol(s, "2.3.11").Calistir();
+        Assert.Equal(Durum.Hata, ide.Durum);
+        Assert.True(ide.TopluOnarimIcinUygun);
     }
 
     [Fact]
@@ -109,7 +137,9 @@ public class TeshisTests
         var s = new Sahte { Kurulu = true };
         Assert.Equal(Durum.Tamam, new SurucuKontrol(s, m.Bul("CP210x")).Calistir().Durum);
         Assert.Equal(Durum.Tamam, new PaketKontrol(s, m.Bul("arduino:avr")).Calistir().Durum);
-        Assert.Equal(Durum.Uyari, new IdeKontrol(s, "2.3.11").Calistir().Durum);
+        var ide = new IdeKontrol(s, "2.3.11").Calistir();
+        Assert.Equal(Durum.Uyari, ide.Durum);
+        Assert.False(ide.TopluOnarimIcinUygun);
         Assert.Equal(Durum.Tamam, new IdeKontrol(s, "2.1.0").Calistir().Durum);
     }
 
@@ -194,7 +224,6 @@ public class TeshisTests
         var sonuc = new PortKontrol(s, m).Calistir();
         Assert.Equal(Durum.Hata, sonuc.Durum);
         Assert.Contains("kod " + kod, sonuc.Mesaj);
-        Assert.Contains("takılı değil", new PortKontrol(new Sahte(), m).Calistir().Mesaj);
     }
 
     [Theory]
@@ -227,6 +256,8 @@ public class TeshisTests
         var sonuc = new PortKontrol(sistem, m).Calistir();
         Assert.Equal(Durum.Hata, sonuc.Durum);
         Assert.Contains("terminal (42)", sonuc.Mesaj);
+        Assert.Null(sonuc.TopluAtlamaNedeni);
+        Assert.True(sonuc.TopluOnarimIcinUygun);
     }
 
     [Fact]

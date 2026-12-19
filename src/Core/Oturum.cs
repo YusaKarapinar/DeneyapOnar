@@ -13,15 +13,14 @@ namespace DeneyapOnar
         public string Ad { get; }
         public Sonuc Sonuc { get; }
         public IKontrol Kontrol { get; }
-        public bool Onarilabilir => TopluOnarim.Onarilabilir(Kontrol);
-        public bool TopluUygun => TopluOnarim.Uygun(Kontrol, Sonuc);
+        public bool TopluUygun => Kontrol != null && Sonuc?.TopluOnarimIcinUygun == true;
 
         public TeshisSatiri(string ad, Sonuc sonuc, IKontrol kontrol = null)
         {
             Ad = ad;
             Sonuc = sonuc;
             Kontrol = kontrol;
-            Kimlik = Secenekler.Kimlik(kontrol, ad);
+            Kimlik = kontrol?.Kimlik ?? ad;
         }
     }
 
@@ -57,6 +56,22 @@ namespace DeneyapOnar
         {
             if (string.IsNullOrWhiteSpace(kimlik)) throw new ArgumentException("Onarım hedefi boş olamaz.", nameof(kimlik));
             return new OnarimHedefi(false, kimlik);
+        }
+    }
+
+    public readonly struct OnarimAdimi
+    {
+        public string Ad { get; }
+        public int Sira { get; }
+        public int Toplam { get; }
+        public string Baslik => $"Adım {Sira}/{Toplam} · {Ad}";
+        public string KonsolSatiri => $"[{Sira}/{Toplam}] {Ad}";
+
+        public OnarimAdimi(string ad, int sira, int toplam)
+        {
+            Ad = ad;
+            Sira = sira;
+            Toplam = toplam;
         }
     }
 
@@ -211,15 +226,7 @@ namespace DeneyapOnar
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
                 manifest = ortam.ManifestOku();
                 var sistem = ortam.SistemOlustur(manifest, profil);
-                var kontroller = new IKontrol[]
-                {
-                    new SurucuKontrol(sistem, manifest.Bul("CP210x")),
-                    new SurucuKontrol(sistem, manifest.Bul("CH340")),
-                    new PortKontrol(sistem, manifest),
-                    new IdeKontrol(sistem, manifest.Bul("arduino-ide").version),
-                    new PaketKontrol(sistem, manifest.Bul("deneyap:esp32")),
-                    new PaketKontrol(sistem, manifest.Bul("arduino:avr"))
-                };
+                var kontroller = Kontroller.Olustur(sistem, manifest);
                 foreach (var kontrol in kontroller)
                 {
                     try { satirlar.Add(new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol)); }
@@ -241,11 +248,12 @@ namespace DeneyapOnar
             Func<string, bool> sor,
             bool etkilesimli,
             CancellationToken iptal,
-            Action<string> baslayanKontrol = null,
+            Action<OnarimAdimi> baslayanKontrol = null,
             Action<string> adim = null,
             Action<string> mesaj = null,
             Action<TeshisSonucu> teshisGuncellendi = null,
-            bool iptaliYay = false)
+            bool iptaliYay = false,
+            Action<IndirmeDurumu> indirme = null)
         {
             if (hedef == null) throw new ArgumentNullException(nameof(hedef));
             if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi);
@@ -255,16 +263,7 @@ namespace DeneyapOnar
 
             Kaydet($"DeneyapOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
 
-            bool portAtlandi = false;
-            void PortAtlandiYaz()
-            {
-                if (portAtlandi) return;
-                portAtlandi = true;
-                const string bilgi = GunlukSatiri.PortAtlandi;
-                Kaydet(bilgi);
-                mesaj?.Invoke(bilgi);
-            }
-
+            var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
             TeshisSatiri Siradaki()
             {
@@ -274,7 +273,8 @@ namespace DeneyapOnar
                 {
                     if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
                     if (satir.TopluUygun) return satir;
-                    if (satir.Sonuc.Durum == Durum.Hata && satir.Sonuc.KartTakiliDegil) PortAtlandiYaz();
+                    if (satir.Sonuc.TopluAtlamaNedeni is string neden && atlamaBildirilenler.Add(satir.Kimlik))
+                        Log(GunlukSatiri.Bilgi(neden));
                 }
                 return null;
             }
@@ -284,11 +284,16 @@ namespace DeneyapOnar
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
+            void IndirmeBildir(IndirmeDurumu durum)
+            {
+                if (durum.Son) Kaydet(durum.Metin, ozetle: false);
+                indirme?.Invoke(durum);
+            }
             var profil = SonTeshis.Profil;
             var manifest = SonTeshis.Manifest;
             var araclar = ortam.OnarimOlustur(profil, Log, iptal);
             var motor = new OnarimMotoru(profil, manifest, ortam.SistemOlustur(manifest, profil),
-                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli);
+                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir);
             bool hataVar = false;
             bool yenidenBaslat = false;
             bool durduruldu = false;
@@ -301,7 +306,11 @@ namespace DeneyapOnar
                 var kontrol = aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
                 bool sidUyusmadi = false;
-                baslayanKontrol?.Invoke(kontrol.Ad);
+                // Ara teşhis kalan hedefleri değiştirebilir. Denenenleri tekrar sayma.
+                int kalan = hedef.Hepsi
+                    ? SonTeshis.Satirlar.Count(s => s.TopluUygun && !denenenler.Contains(s.Kimlik))
+                    : 0;
+                baslayanKontrol?.Invoke(new OnarimAdimi(kontrol.Ad, denenenler.Count, denenenler.Count + kalan));
                 try
                 {
                     if (ortam.ProfilBul(s => Kaydet(s)).Sid != sid)

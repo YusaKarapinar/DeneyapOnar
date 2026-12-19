@@ -43,8 +43,17 @@ namespace DeneyapOnar
             catch (InvalidOperationException) when (!IsHandleCreated || IsDisposed || Disposing) { }
         }
 
+        private void IndirmeyiGoster(IndirmeDurumu durum) => Arayuzde(() =>
+        {
+            if (dur?.IsCancellationRequested != false) return;
+            bilgi.Text = durum.Metin;
+            ilerleme.Style = durum.Yuzde.HasValue ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            ilerleme.Value = durum.Yuzde ?? 0;
+        });
+
         private void AdimiGoster(string ad) => Arayuzde(() =>
         {
+            ilerleme.Style = ProgressBarStyle.Marquee;
             if (dur?.IsCancellationRequested != true) bilgi.Text = ad;
         });
 
@@ -279,7 +288,7 @@ namespace DeneyapOnar
                     rozetler[x.Ad] = rozet;
                     liste.Controls.Add(rozet, 1, i);
                     liste.SetRowSpan(rozet, 2);
-                    if (!x.Onarilabilir) continue;
+                    if (x.Kontrol == null) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
                     onar.Enabled = dur == null && !destekIslem;

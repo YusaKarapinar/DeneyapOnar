@@ -12,7 +12,7 @@ namespace DeneyapOnar
     {
         internal static int KullanimYaz(Action<string> yaz)
         {
-            yaz("Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] | --uzak-destek ac|kapat|durum | --bildir");
+            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] | --uzak-destek ac|kapat|durum | --bildir");
             return 2;
         }
 
@@ -47,7 +47,8 @@ namespace DeneyapOnar
                         return true;
                     }
                     var onarim = oturum.Onar(secim.HedefSec(), Onay, etkilesimli: false,
-                        CancellationToken.None, mesaj: cikti, iptaliYay: true);
+                        CancellationToken.None, baslayanKontrol: adim => cikti(adim.KonsolSatiri),
+                        mesaj: cikti, iptaliYay: true, indirme: durum => cikti(durum.Metin));
                     teshis = onarim.SonTeshis;
                     hataVar = onarim.HataVar || onarim.YenidenBaslat || onarim.Durduruldu;
                 }

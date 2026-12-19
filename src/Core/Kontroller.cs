@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace DeneyapOnar
 {
@@ -42,26 +43,34 @@ namespace DeneyapOnar
     {
         public Durum Durum { get; }
         public string Mesaj { get; }
-        public bool KartTakiliDegil { get; }
-        public Sonuc(Durum durum, string mesaj, bool kartTakiliDegil = false)
+        public string TopluAtlamaNedeni { get; }
+        public bool TopluOnarimIcinUygun => Durum == Durum.Hata && TopluAtlamaNedeni == null;
+
+        public Sonuc(Durum durum, string mesaj, string topluAtlamaNedeni = null)
         {
             Durum = durum;
             Mesaj = mesaj;
-            KartTakiliDegil = kartTakiliDegil;
+            TopluAtlamaNedeni = topluAtlamaNedeni;
         }
     }
 
     public interface IKontrol
     {
+        string Kimlik { get; }
         string Ad { get; }
         Sonuc Calistir();
+        void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim);
     }
 
     public sealed class SurucuKontrol : IKontrol
     {
         private readonly ISistem sistem;
         public Paket Paket { get; }
+        public string Kimlik => Paket.id;
         public string Ad => Paket.id;
+        public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
+            motor.SurucuKur(Paket, iptal, adim);
+
         public SurucuKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; Paket = paket; }
         public Sonuc Calistir() => Degerlendir(sistem.SurucuSurumleri(Ad), Paket.version);
 
@@ -81,8 +90,13 @@ namespace DeneyapOnar
     public sealed class PortKontrol : IKontrol
     {
         private readonly ISistem sistem;
+        internal const string KartYok = "Kart takılı değil. Port onarımı atlandı.";
         private readonly Manifest manifest;
+        public string Kimlik => "port";
         public string Ad => "COM portu";
+        public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
+            motor.PortlariBosalt(iptal, adim);
+
         public PortKontrol(ISistem sistem, Manifest manifest)
         {
             this.sistem = sistem;
@@ -129,7 +143,7 @@ namespace DeneyapOnar
                 }
             }
             return liste.Count == 0
-                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", kartTakiliDegil: true)
+                ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", topluAtlamaNedeni: KartYok)
                 : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste));
         }
     }
@@ -138,7 +152,11 @@ namespace DeneyapOnar
     {
         private readonly ISistem sistem;
         private readonly string hedef;
+        public string Kimlik => "arduino-ide";
         public string Ad => "Arduino IDE";
+        public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
+            motor.IdeOnar(iptal, adim);
+
         public IdeKontrol(ISistem sistem, string hedef) { this.sistem = sistem; this.hedef = hedef; }
 
         public static bool Uyumlu(string mevcut, string hedef)
@@ -165,17 +183,35 @@ namespace DeneyapOnar
         private readonly ISistem sistem;
         private readonly Paket paket;
         public Paket Paket => paket;
+        public string Kimlik => paket.id;
         public string Ad => paket.id;
+        public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
+            motor.KartKur(paket, iptal, adim);
+
         public PaketKontrol(ISistem sistem, Paket paket) { this.sistem = sistem; this.paket = paket; }
         public Sonuc Calistir() => IdeKontrol.Degerlendir(sistem.PaketSurumleri(paket), paket.version);
     }
-    public static class TopluOnarim
-    {
-        public static bool Onarilabilir(IKontrol kontrol) =>
-            kontrol is IdeKontrol || kontrol is PaketKontrol || kontrol is PortKontrol || kontrol is SurucuKontrol;
 
-        /// <summary>"Hepsini onar" bu satırı onarır mı? Kart takılı değilken port onarımı atlanır (CLI ile aynı kural).</summary>
-        public static bool Uygun(IKontrol kontrol, Sonuc sonuc) =>
-            Onarilabilir(kontrol) && sonuc != null && sonuc.Durum == Durum.Hata && !sonuc.KartTakiliDegil;
+    public static class Kontroller
+    {
+        public static readonly string[] HedefKimlikleri =
+        {
+            "port", "arduino-ide", "deneyap:esp32", "arduino:avr", "CP210x", "CH340"
+        };
+
+        public static bool GecerliOnarimHedefi(string hedef) =>
+            hedef == "hepsi" || HedefKimlikleri.Contains(hedef, StringComparer.Ordinal);
+
+        public static string HedefListesiMetni => string.Join("|", HedefKimlikleri) + "|hepsi";
+
+        public static IKontrol[] Olustur(ISistem sistem, Manifest manifest) => new IKontrol[]
+        {
+            new SurucuKontrol(sistem, manifest.Bul("CP210x")),
+            new SurucuKontrol(sistem, manifest.Bul("CH340")),
+            new PortKontrol(sistem, manifest),
+            new IdeKontrol(sistem, manifest.Bul("arduino-ide").version),
+            new PaketKontrol(sistem, manifest.Bul("deneyap:esp32")),
+            new PaketKontrol(sistem, manifest.Bul("arduino:avr"))
+        };
     }
 }

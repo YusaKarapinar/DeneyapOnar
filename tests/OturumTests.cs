@@ -152,7 +152,7 @@ public class OturumTests
         };
         var oturum = new Oturum(ortam);
         var sonuc = oturum.Tara();
-        Assert.Contains(sonuc.Satirlar, s => s.Ad == "Profil" && s.Sonuc.Durum == Durum.Uyari && !s.Onarilabilir);
+        Assert.Contains(sonuc.Satirlar, s => s.Ad == "Profil" && s.Sonuc.Durum == Durum.Uyari && s.Kontrol == null);
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Arduino IDE" && s.Sonuc.Durum == Durum.Uyari && s.Sonuc.Mesaj.Contains("Okunamadı"));
         Assert.Equal(7, sonuc.Satirlar.Count);
     }
@@ -184,6 +184,33 @@ public class OturumTests
         Assert.Contains("CH340 | Hata | Sürücü bulunamadı.", canli.ToString());
     }
 
+    [Theory]
+    [InlineData(true, 2, 3)]
+    [InlineData(false, 3, 2)]
+    public void AraTeshisKalanOnarimSayisiniGunceller(bool yeniHata, int ilk, int son)
+    {
+        using var ortam = new SahteOrtam();
+        var sistem = ortam.Sistem;
+        sistem.KuruluPaketler.Add("deneyap:esp32");
+        if (yeniHata) sistem.KuruluPaketler.Add("arduino:avr");
+        sistem.OnarimSonrasi = ad =>
+        {
+            if (ad != "CP210x") return;
+            if (yeniHata) sistem.KuruluPaketler.Remove("arduino:avr");
+            else sistem.KuruluPaketler.Add("arduino:avr");
+        };
+        var oturum = new Oturum(ortam);
+        var adimlar = new List<OnarimAdimi>();
+        oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None,
+            baslayanKontrol: adimlar.Add);
+
+        Assert.Equal(son, adimlar.Count);
+        Assert.Equal($"Adım 1/{ilk} · CP210x", adimlar[0].Baslik);
+        Assert.Equal($"[2/{son}] CH340", adimlar[1].KonsolSatiri);
+        if (yeniHata) Assert.Equal("[3/3] arduino:avr", adimlar[2].KonsolSatiri);
+        Assert.DoesNotContain("[2/", oturum.LogMetni);
+    }
+
     [Fact]
     public void TopluOnarimHatadanSonraKartaGecerVeTekliHedefEskiSurucuyuOnarir()
     {
@@ -206,7 +233,10 @@ public class OturumTests
         Assert.Equal(new[] { "arduino-ide", "arduino:avr" }, ortam.Sistem.Calisan);
 
         ortam.Sistem.Calisan.Clear();
-        var tekli = oturum.Onar(OnarimHedefi.Tek("CH340"), _ => true, false, CancellationToken.None);
+        var basliklar = new List<string>();
+        var tekli = oturum.Onar(OnarimHedefi.Tek("CH340"), _ => true, false, CancellationToken.None,
+            baslayanKontrol: adim => basliklar.Add(adim.Baslik));
+        Assert.Equal("Adım 1/1 · CH340", Assert.Single(basliklar));
         Assert.False(tekli.HataVar);
         Assert.Equal(new[] { "CH340" }, ortam.Sistem.Calisan);
     }

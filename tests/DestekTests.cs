@@ -180,16 +180,4 @@ public class DestekTests
     [InlineData("S-1-5-18", "S-1-5-11", false)]
     public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
         Assert.Equal(uygun, DestekPlani.Acl.Guvenilir(sahip, new[] { yazan }));
-
-    [Fact]
-    public void HepsiniOnarKartTakiliDegilkenPortuAtlar()
-    {
-        var m = Manifest.Oku();
-        var port = new PortKontrol(null, m);
-        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "kart yok", kartTakiliDegil: true)));
-        Assert.True(TopluOnarim.Uygun(port, new Sonuc(Durum.Hata, "port meşgul")));
-        Assert.False(TopluOnarim.Uygun(port, new Sonuc(Durum.Uyari, "eski")));
-        Assert.False(TopluOnarim.Uygun(port, null));
-        Assert.True(TopluOnarim.Uygun(new IdeKontrol(null, "2"), new Sonuc(Durum.Hata, "ide")));
-    }
 }
