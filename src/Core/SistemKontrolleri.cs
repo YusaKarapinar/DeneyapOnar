@@ -93,7 +93,7 @@ namespace DeneyapOnar
             {
                 int gereken = DiskGereksinimi.Hesapla(disk, hedefler);
                 var ad = disk.Kok.TrimEnd('\\');
-                if (gereken == 0 && hedefler.Length > 0 && !(disk.Sistem && hedefler.Contains("port")))
+                if (gereken == 0 && hedefler.Length > 0 && !disk.Sistem)
                 {
                     if (disk.BosBayt.HasValue) satirlar.Add($"{ad} {disk.BosBayt.Value >> 20} MB boş.");
                     continue;

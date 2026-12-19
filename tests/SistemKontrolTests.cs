@@ -40,6 +40,27 @@ public class SistemKontrolTests
         Assert.Equal(durum, new DiskKontrol([disk], eksik ? ["deneyap:esp32"] : []).Calistir().Durum);
     }
 
+    [Theory]
+    [InlineData(50, Durum.Hata)]
+    [InlineData(256, Durum.Uyari)]
+    [InlineData(1000, Durum.Tamam)]
+    public void YalnizProfilPaketiEksikkenSistemDiskiDeDenetlenir(int mb, Durum beklenen)
+    {
+        using var ortam = new OturumTests.SahteOrtam();
+        ortam.Sistem.Bilgi.Diskler = [
+            new DiskBilgisi { Kok = "D:", Profil = true, BosBayt = 6000L << 20 },
+            new DiskBilgisi { Kok = "C:", Sistem = true, BosBayt = (long)mb << 20 }];
+        var oturum = new Oturum(ortam);
+        var hedef = OnarimHedefi.Tek("deneyap:esp32");
+        Assert.Equal(beklenen, oturum.Tara().DiskDurumu(hedef, ortam.Sistem.Bilgi).Durum);
+        if (beklenen == Durum.Hata)
+        {
+            var sonuc = oturum.Onar(hedef, _ => true, false, CancellationToken.None, _ => Assert.Fail("Onarım başladı."));
+            Assert.True(sonuc.HataVar);
+            Assert.Contains("C: 50 MB", Assert.Single(sonuc.Bildirimler));
+        }
+    }
+
     [Fact]
     public void AyniSurucudePayBirKezEklenir()
     {
