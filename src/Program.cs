@@ -60,7 +60,7 @@ namespace DeneyapOnar
             };
             FormClosing += (s, e) =>
             {
-                if (destekIslem) { e.Cancel = true; return; }
+                if (gonderiliyor || destekIslem) { e.Cancel = true; return; }
                 if (dur == null) return;
                 e.Cancel = true;
                 dur.Cancel();
@@ -79,12 +79,13 @@ namespace DeneyapOnar
                 try { Clipboard.SetText(log.ToString()); geriBildirim.Text = "Kopyalandı."; }
                 catch (System.Runtime.InteropServices.ExternalException) { geriBildirim.Text = "Pano meşgul."; }
             };
+            gonder.Click += async (s, e) => await LogGonder();
             bildir.Click += (s, e) =>
             {
-                if (dur != null || destekIslem) return;
+                if (gonderiliyor || dur != null || destekIslem) return;
                 try
                 {
-                    using (var pencere = new BildirPenceresi(Bildir.Topla(oturum.SonTeshis, log.ToString(), oturum.LogYolu)))
+                    using (var pencere = new BildirPenceresi(BildirimHazirla()))
                         pencere.ShowDialog(this);
                 }
                 catch (Exception hata) { MessageBox.Show(this, "Bildirim hazırlanamadı: " + hata.Message, Text); }
@@ -122,7 +123,7 @@ namespace DeneyapOnar
 
         private async Task DestegiDegistir(bool baslat)
         {
-            if (dur != null || destekIslem) return;
+            if (gonderiliyor || dur != null || destekIslem) return;
             if (baslat && !Sor("Eğitmenin anahtarıyla yerel ağdan iki saat yönetici erişimi açılsın mı? " +
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir.")) return;
             destekIslem = true;
@@ -175,7 +176,7 @@ namespace DeneyapOnar
 
         private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari)
         {
-            if (dur != null || destekIslem) return;
+            if (gonderiliyor || dur != null || destekIslem) return;
             if (hedef != null)
             {
                 var profil = oturum.SonTeshis?.Profil;
@@ -192,6 +193,8 @@ namespace DeneyapOnar
             ilerleme.Visible = true;
             iptal.Enabled = hedef != null;
             var bildirim = new List<string>();
+            sonLog = null;
+            gonder.Visible = false;
             log = new CanliGunluk(oturum.SonTeshis?.Manifest);
             oturum.LogSifirla(GunlugeYaz);
             gunluk.Clear();
@@ -249,6 +252,7 @@ namespace DeneyapOnar
                 ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();
                 dur = null;
+                KuyrukGoster();
             }
         }
     }

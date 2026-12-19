@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KartOnar • Log kutusu</title>
+  <style>
+    body {
+      font: 17px/1.5 system-ui;
+      margin: 5vh auto;
+      max-width: 58rem;
+      padding: 1rem;
+      color: #152843;
+      background: #f3f7fa;
+    }
+    section {
+      background: white;
+      padding: 1.3rem;
+      border-radius: 1rem;
+      margin: 1rem 0;
+    }
+    input,
+    button,
+    a {
+      font: inherit;
+      padding: 0.55rem;
+      margin: 0.2rem;
+      max-width: 90%;
+    }
+    button {
+      background: #075e66;
+      color: white;
+      border: none;
+      border-radius: 0.4rem;
+      cursor: pointer;
+    }
+    pre,
+    li {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    [role="status"] {
+      color: #942f19;
+    }
+  </style>
+  <h1>KartOnar • Log kutusu</h1>
+  <p id="durum" role="status"></p>
+  <main hidden id="ana">
+    <section>
+      <form id="ara">
+        <label>Log kodu <input id="kod" placeholder="K7M2QX" required /></label
+        ><button>Aç</button>
+      </form>
+    </section>
+    <section>
+      <h2>Eğitmen listesi</h2>
+      <form id="giris">
+        <label>Anahtar <input type="password" id="sifre" required /></label
+        ><button>Listele</button>
+      </form>
+      <button hidden id="arsiv">Hepsini indir (zip)</button>
+      <ol id="liste"></ol>
+    </section>
+  </main>
+  <section hidden id="detay">
+    <h2 id="baslik"></h2>
+    <button id="kopyala">Kopyala</button> <a href="?indir=1">İndir</a
+    ><a href="/">Log kutusuna dön</a>
+    <pre id="log"></pre>
+  </section>
+  <script>
+    const eleman = (id) => document.getElementById(id);
+    const hata = (e) => (eleman("durum").textContent = e.message);
+    async function oku(url, headers) {
+      const r = await fetch(url, { headers });
+      if (!r.ok)
+        throw Error(
+          r.status === 401
+            ? "Anahtar geçersiz."
+            : "Log alınamadı (" + r.status + ").",
+        );
+      return r;
+    }
+    const listele = async (tumu = false) =>
+      (
+        await oku("/liste" + (tumu ? "?tumu=1" : ""), {
+          Authorization: "Bearer " + eleman("sifre").value,
+        })
+      ).json();
+    async function baslat() {
+      if (location.pathname !== "/") {
+        const p = await (await oku("?format=json")).json();
+        eleman("detay").hidden = false;
+        eleman("baslik").textContent = p.bilgisayar + " • " + p.surum;
+        eleman("log").textContent = p.log;
+        eleman("kopyala").onclick = () =>
+          navigator.clipboard.writeText(p.log).catch(hata);
+        return;
+      }
+      eleman("ana").hidden = false;
+      eleman("ara").onsubmit = (e) => {
+        e.preventDefault();
+        location.href =
+          "/log/" + encodeURIComponent(eleman("kod").value.trim());
+      };
+      eleman("sifre").value = sessionStorage.getItem("anahtar") || "";
+      eleman("giris").onsubmit = async (e) => {
+        e.preventDefault();
+        eleman("liste").replaceChildren();
+        eleman("arsiv").hidden = true;
+        try {
+          const sonuc = await listele();
+          sessionStorage.setItem("anahtar", eleman("sifre").value);
+          eleman("durum").textContent = sonuc.length ? "" : "Henüz log yok.";
+          for (const p of sonuc) {
+            const li = document.createElement("li"),
+              a = document.createElement("a");
+            a.href = "/log/" + p.kod;
+            a.textContent = p.bilgisayar + " • " + p.kod;
+            li.append(
+              a,
+              new Date(p.zaman).toLocaleString("tr") +
+                " • " +
+                p.hataSayisi +
+                " hata",
+            );
+            eleman("liste").append(li);
+          }
+          eleman("arsiv").hidden = !sonuc.length;
+        } catch (err) {
+          hata(err);
+        }
+      };
+      eleman("arsiv").onclick = async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try {
+          await indir(await listele(true));
+        } catch (err) {
+          hata(err);
+        } finally {
+          b.disabled = false;
+        }
+      };
+    }
+
+    // ZIP32, sıkıştırmasız kayıtlar. Gzip son bilgisinden CRC32 alınır.
+    function alan(...sayilar) {
+      const d = new DataView(new ArrayBuffer(sayilar.length * 2));
+      sayilar.forEach((n, i) => d.setUint16(i * 2, n, true));
+      return d.buffer;
+    }
+    async function indir(liste) {
+      const dosyalar = [],
+        dizin = [];
+      let konum = 0;
+      for (const p of liste) {
+        eleman("durum").textContent = "İndiriliyor… " + p.kod;
+        const ad = new TextEncoder().encode(
+          p.bilgisayar.replace(/[^a-zA-Z0-9_-]/g, "_") + "-" + p.kod + ".log",
+        );
+        const veri = await (await oku("/log/" + p.kod + "?indir=1")).blob();
+        const gzip = await new Response(
+          veri.stream().pipeThrough(new CompressionStream("gzip")),
+        ).blob();
+        const crc = gzip.slice(-8, -4),
+          n = veri.size;
+        const ortak = [
+          alan(20, 0, 0, 0, 33),
+          crc,
+          alan(n, n >>> 16, n, n >>> 16, ad.length, 0),
+        ];
+        dosyalar.push(alan(0x4b50, 0x0403), ...ortak, ad, veri);
+        dizin.push(
+          alan(0x4b50, 0x0201, 20),
+          ...ortak,
+          alan(0, 0, 0, 0, 0, konum, konum >>> 16),
+          ad,
+        );
+        konum += 30 + ad.length + n;
+      }
+      const merkez = new Blob(dizin),
+        m = merkez.size;
+      const son = alan(
+        0x4b50,
+        0x0605,
+        0,
+        0,
+        liste.length,
+        liste.length,
+        m,
+        m >>> 16,
+        konum,
+        konum >>> 16,
+        0,
+      );
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([...dosyalar, merkez, son], { type: "application/zip" }),
+      );
+      a.download = "KartOnarLoglar.zip";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      eleman("durum").textContent = "Arşiv hazır.";
+    }
+    baslat().catch(hata);
+  </script>
+</html>

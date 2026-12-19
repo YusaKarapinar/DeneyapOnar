@@ -21,6 +21,7 @@ namespace DeneyapOnar
 
     public sealed class Manifest
     {
+        public string logUrl;
         public Paket[] packages;
         public Kart[] boards, otherCandidates;
         private Kart[] Adaylar => boards.Concat(otherCandidates ?? Array.Empty<Kart>()).ToArray();

@@ -8,7 +8,7 @@ namespace DeneyapOnar
 {
     public sealed class BildirimBilgisi
     {
-        public string Bilgisayar, Surum, Windows, Log;
+        public string Bilgisayar, Surum, Windows, Log, LogKodu, LogUrl;
         public IList<(string Ad, string Durum, string Mesaj)> Satirlar = new List<(string, string, string)>();
         /// <summary>Gizlenecek hesaplar (ALAN\ad veya ad) ve profil kökleri.</summary>
         public IList<string> Hesaplar = new List<string>(), Yollar = new List<string>();
@@ -114,6 +114,7 @@ namespace DeneyapOnar
             int butce = sinir - on.Length;
 
             var govde = new StringBuilder();
+            if (b.LogKodu != null) govde.Append("Log: ").Append(b.LogKodu).Append(" ").AppendLine(b.LogUrl);
             govde.Append("**Bilgisayar:** ").Append(Kod(Gizli(b.Bilgisayar))).Append('\n')
                 .Append("**DeneyapOnar:** ").Append(Kod(Gizli(b.Surum))).Append('\n')
                 .Append("**Windows:** ").Append(Kod(Gizli(b.Windows))).Append("\n\n### Teşhis\n");

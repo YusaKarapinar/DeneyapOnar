@@ -63,6 +63,13 @@ namespace DeneyapOnar
                 }
 
                 var teshis = oturum.Tara();
+                if (secim.Islem == "--logu-gonder")
+                {
+                    var sonuc = LogAktarimi.Gonder(oturum, oturum.LogMetni);
+                    if (sonuc == null) { Console.WriteLine(LogAktarimi.Bekliyor); return 1; }
+                    Console.WriteLine(sonuc.kod + " " + sonuc.url);
+                    return 0;
+                }
                 if (secim.Islem == "--bildir")
                 {
                     // Link yalnız yazdırılır; SSH oturumunda tarayıcı açmak anlamsızdır.

@@ -17,11 +17,11 @@ namespace DeneyapOnar
         internal static string LogDizini => Path.Combine(Kok, "logs");
         public static readonly string Kok = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
-        private static readonly string[] altlar = { "surucu", "cache", "logs", "yedek" };
+        private static readonly string[] altlar = { "surucu", "cache", "kuyruk", "logs", "yedek" };
         // Yükseltilmiş kodun çalıştırdığı veya kurduğu içerik; ağacın tamamı denetlenir.
         // logs ve yedek yalnız dizin düzeyinde denetlenir: yedek, öğrenci profilinden taşınan
         // (sahibi öğrenci olan) klasörleri bilerek tutar.
-        private static readonly string[] agaclar = { "surucu", "cache" };
+        private static readonly string[] agaclar = { "surucu", "cache", "kuyruk" };
         private static SecurityIdentifier Kullanicilar => new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
 
         public static bool Guvenilir(FileSystemSecurity acl, bool benDe = false)

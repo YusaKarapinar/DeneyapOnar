@@ -140,7 +140,7 @@ namespace DeneyapOnar
             MinimumSize = new Size(640, 580);
             ClientSize = new Size(1120, 700);
             Padding = new Padding(12, 0, 12, 0);
-            foreach (var b in new[] { ac, kapat, guncelle, kopyala, iptal, bildir, konum }) Bicim(b);
+            foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir, konum }) Bicim(b);
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
             var ust = Serit(Baslik("DeneyapOnar", adres), guncelle, ac, kapat);
@@ -171,7 +171,7 @@ namespace DeneyapOnar
 
             var panel = bolme.Panel2;
             panel.Padding = new Padding(10, 0, 10, 0);
-            var eylemler = Serit(geriBildirim, kopyala, iptal);
+            var eylemler = Serit(geriBildirim, gonder, kopyala, iptal);
             eylemler.Dock = DockStyle.Bottom;
             bilgi.UseMnemonic = false;
             bilgi.Font = new Font(Font, FontStyle.Bold);

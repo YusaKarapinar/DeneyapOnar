@@ -33,6 +33,7 @@ namespace DeneyapOnar
                     s.OnSurum = args.Contains("--on-surum");
                     return args.Length == 1 + (s.Kontrol ? 1 : 0) + (s.OnSurum ? 1 : 0) ? s : null;
                 case "--surum":
+                case "--logu-gonder":
                 case "--bildir":
                     return args.Length == 1 ? s : null;
                 case "--uzak-destek":
