@@ -4,7 +4,7 @@ compatibility_date = "2026-06-01"
 
 [[kv_namespaces]]
 binding = "LOGS"
-id = "00000000000000000000000000000000"
+id = "2e1b9854c5424eb4b863e972b758b90f"
 
 [[ratelimits]]
 name = "HIZ"
