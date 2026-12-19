@@ -14,13 +14,20 @@ public class DestekTests
     public void HizmetGorulunceMsiAdimlariDurur(int hazir, string beklenen)
     {
         var komutlar = new System.Collections.Generic.List<string>();
-        Assert.False(DestekPlani.Bekliyor("Installed", hazir == 0 ? 0 : 1060));
-        DestekPlani.SshdKur(() => komutlar.Count == hazir, kip =>
+        var sorgular = new System.Collections.Generic.List<int>();
+        DestekPlani.SshdKur(() =>
+        {
+            sorgular.Add(komutlar.Count);
+            return komutlar.Count == hazir;
+        }, kip =>
         {
             komutlar.Add(kip);
             return 0;
         });
         Assert.Equal(beklenen, string.Join(" ", komutlar));
+        Assert.Equal(hazir, sorgular[sorgular.Count - 1]);
+        Assert.Single(sorgular, adim => adim == hazir);
+        Assert.DoesNotContain(3, sorgular);
     }
 
     [Theory]
