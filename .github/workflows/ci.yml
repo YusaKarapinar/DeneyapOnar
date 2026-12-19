@@ -1,11 +1,16 @@
 name: CI
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   dogrula:
@@ -14,37 +19,76 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: BOM ve Windows PowerShell 5.1 sözdizimi
-        shell: powershell
-        run: ./scripts/ps-kapi.ps1 -SkipAnalyzer
-      - shell: powershell
-        run: ./scripts/test-pilot.ps1
-      - name: PSScriptAnalyzer
-        shell: powershell
-        run: |
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
-          ./scripts/ps-kapi.ps1
-      - name: Değişen satırlarda boşluk denetimi
+      - name: Değişen satırlarda boşluk denetimi ve test seçimi
+        id: kapsam
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$BASE" == 0000000000000000000000000000000000000000 ]]; then
-            BASE=$(git merge-base HEAD origin/main)
-          elif ! git cat-file -e "$BASE^{commit}"; then
-            git fetch origin "$BASE"
+          set -euo pipefail
+          ps=false
+          dotnet=false
+          python=false
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            git diff --check HEAD^ HEAD
+            ps=true dotnet=true python=true
+          else
+            if ! git cat-file -e "$BASE^{commit}"; then
+              git fetch origin "$BASE"
+            fi
+            git diff --check "$BASE" HEAD
+            # Taşınan dosyanın eski ve yeni yollarını da değerlendir.
+            git diff --name-only --no-renames -z "$BASE" HEAD > "$RUNNER_TEMP/degisenler"
+            while IFS= read -r -d '' yol; do
+              case "$yol" in
+                README.md|AGENTS.md|CODING_STANDARDS.md|docs/*.md) ;;
+                scripts/*.ps1|scripts/*.cmd) ps=true python=true ;;
+                scripts/test_*.py|scripts/payload-hazirla.py) python=true ;;
+                src/*.cs|tests/*.cs|tests/Sozlesme/golden/*.txt) dotnet=true python=true ;;
+                *) ps=true dotnet=true python=true ;;
+              esac
+            done < "$RUNNER_TEMP/degisenler"
           fi
-          git diff --check "$BASE" HEAD
+          printf 'ps=%s\ndotnet=%s\npython=%s\n' "$ps" "$dotnet" "$python" >> "$GITHUB_OUTPUT"
+      - name: BOM ve Windows PowerShell 5.1 sözdizimi
+        if: steps.kapsam.outputs.ps == 'true'
+        shell: powershell
+        run: ./scripts/ps-kapi.ps1 -SkipAnalyzer
+      - name: Pilot SSH ayarları
+        if: steps.kapsam.outputs.ps == 'true'
+        shell: powershell
+        run: ./scripts/test-pilot.ps1
+      - name: PSScriptAnalyzer indir
+        if: steps.kapsam.outputs.ps == 'true'
+        shell: pwsh
+        run: Save-PSResource -Name PSScriptAnalyzer -Repository PSGallery -TrustRepository -Path $env:RUNNER_TEMP
+      - name: PSScriptAnalyzer (Windows PowerShell 5.1)
+        if: steps.kapsam.outputs.ps == 'true'
+        shell: powershell
+        run: |
+          $manifest = Get-ChildItem "$env:RUNNER_TEMP\PSScriptAnalyzer" -Filter PSScriptAnalyzer.psd1 -Recurse
+          if (@($manifest).Count -ne 1) { throw 'PSScriptAnalyzer modulu bulunamadi.' }
+          Import-Module $manifest.FullName -ErrorAction Stop
+          ./scripts/ps-kapi.ps1
       - uses: actions/setup-dotnet@v4
+        if: steps.kapsam.outputs.dotnet == 'true'
         with:
           dotnet-version: '10.0.x'
       - uses: actions/setup-python@v5
+        if: steps.kapsam.outputs.python == 'true'
         with:
           python-version: '3.x'
       - run: python scripts/msi-hazirla.py
+        if: steps.kapsam.outputs.dotnet == 'true'
       - run: dotnet build -c Release
+        if: steps.kapsam.outputs.dotnet == 'true'
       - run: dotnet test -c Release --no-build
+        if: steps.kapsam.outputs.dotnet == 'true'
       - run: python -m unittest discover -s scripts
-      - run: dotnet format --verify-no-changes
+        if: steps.kapsam.outputs.python == 'true'
+      - run: dotnet format --verify-no-changes --no-restore
+        if: steps.kapsam.outputs.dotnet == 'true'
       - run: python -m pip install ruff==0.17.8
+        if: steps.kapsam.outputs.python == 'true'
       - run: ruff check scripts
+        if: steps.kapsam.outputs.python == 'true'
