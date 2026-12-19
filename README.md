@@ -88,12 +88,19 @@ Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramDa
 Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki gibi bir boru hattı kullanın.
 
 ~~~powershell
+.\DeneyapOnar.exe --surum | Out-Host
+.\DeneyapOnar.exe --guncelle --kontrol | Out-Host
+.\DeneyapOnar.exe --guncelle | Out-Host
 .\DeneyapOnar.exe --teshis | Out-Host
 .\DeneyapOnar.exe --teshis --json | ConvertFrom-Json
 .\DeneyapOnar.exe --onar arduino:avr | Out-Host
 .\DeneyapOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
 .\DeneyapOnar.exe --uzak-destek durum | Out-Host
 ~~~
+
+`--surum` yalnız sürüm numarasını yazdırır. `--guncelle [--kontrol] [--on-surum]` GitHub Releases üzerinden çalışır. `--kontrol` dosya değiştirmeden `Güncel: 0.2.0` veya `Yeni sürüm var: 0.3.0` yazdırır. `--on-surum` ön sürümleri de değerlendirir. Kontrol bayrağı olmadan yeni sürüm varsa SHA256 ve çalışabilirlik doğrulanır, exe değiştirilir ve pencere açılmadan `Güncellendi: 0.2.0 → 0.3.0` yazdırılır. Ağ, özet veya çalıştırma hatasında çıkış kodu 1 olur.
+
+Arayüz açılışta yalnız kararlı sürümü denetler. Güncelle düğmesi onaydan sonra uygulamayı yeniden başlatır. Exe yanında `payload\` varsa açılış denetimi atlanır. Komut satırından yine güncelleme yapılabilir.
 
 `--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. `--zorla` ve `--json` seçenekleri onarım hedefinden sonra, herhangi bir sırada birer kez kullanılabilir. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
 

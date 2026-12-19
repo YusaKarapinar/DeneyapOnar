@@ -46,6 +46,7 @@ namespace DeneyapOnar
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             Text = "DeneyapOnar • Kurulum teşhisi";
             ArayuzuKur();
+            guncelle.Click += async (s, e) => await Guncelle();
             hepsi.Click += async (s, e) =>
             {
                 var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
@@ -92,7 +93,7 @@ namespace DeneyapOnar
             {
                 akit.Start();
                 saat.Start();
-                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()));
+                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()), SurumDenetle());
             };
         }
 
@@ -127,7 +128,7 @@ namespace DeneyapOnar
             destekIslem = true;
             var toplu = hepsi.Enabled;
             OnarDugmeleriniAyarla(false);
-            hepsi.Enabled = ac.Enabled = kapat.Enabled = bildir.Enabled = false;
+            hepsi.Enabled = ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = false;
             ilerleme.Visible = true;
             geriBildirim.Text = "";
             bilgi.Text = GunlukSatiri.DestekBasladi(baslat);
@@ -162,7 +163,7 @@ namespace DeneyapOnar
                 await DurumOku();
                 destekIslem = false;
                 OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = true;
+                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
                 hepsi.Enabled = toplu;
                 ilerleme.Visible = false;
             }
@@ -187,7 +188,7 @@ namespace DeneyapOnar
             }
             dur = new CancellationTokenSource();
             OnarDugmeleriniAyarla(false);
-            ac.Enabled = kapat.Enabled = hepsi.Enabled = bildir.Enabled = false;
+            ac.Enabled = kapat.Enabled = hepsi.Enabled = bildir.Enabled = guncelle.Enabled = false;
             ilerleme.Visible = true;
             iptal.Enabled = hedef != null;
             var bildirim = new List<string>();
@@ -243,7 +244,7 @@ namespace DeneyapOnar
                 Text = pencereBasligi;
                 ilerleme.Style = ProgressBarStyle.Marquee;
                 OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = true;
+                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
                 GunluguAkit();
                 ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();
