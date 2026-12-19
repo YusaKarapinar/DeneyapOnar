@@ -15,18 +15,18 @@ namespace DeneyapOnar
     {
         internal static string LogDizini => Path.Combine(KorumaliDizin.Kok, "logs");
 
-        internal static BildirimBilgisi Topla(IEnumerable<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> satirlar,
-            Profil profil, string guncelLog, string haricLog, bool logDizini)
+        internal static BildirimBilgisi Topla(TeshisSonucu teshis, string guncelLog, string logYolu)
         {
+            var profil = teshis?.Profil;
             var bilgi = new BildirimBilgisi
             {
                 Bilgisayar = Environment.MachineName,
                 Surum = FileVersionInfo.GetVersionInfo(typeof(Bildir).Assembly.Location).ProductVersion,
                 Windows = WindowsSurumu(),
                 // Log dizini KorumaliDizin.Hazirla ile doğrulanmadıysa yalnız oturum belleği kullanılır.
-                Log = (logDizini ? OncekiLog(haricLog) : "") + guncelLog,
+                Log = (logYolu != null ? OncekiLog(logYolu) : "") + guncelLog,
             };
-            foreach (var s in satirlar ?? Enumerable.Empty<(string, Sonuc, IKontrol)>())
+            foreach (var s in teshis?.Satirlar ?? Enumerable.Empty<TeshisSatiri>())
                 bilgi.Satirlar.Add((s.Ad, s.Sonuc.Durum.ToString(), s.Sonuc.Mesaj));
             bilgi.Hesaplar.Add(profil?.Ad);
             bilgi.Hesaplar.Add(Environment.UserDomainName + "\\" + Environment.UserName);

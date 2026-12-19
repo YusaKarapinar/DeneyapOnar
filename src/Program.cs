@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,12 +31,9 @@ namespace DeneyapOnar
         private readonly Button hepsi = new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true };
         private readonly Button iptal = new Button { Text = "İptal", Enabled = false, AutoSize = true };
         private readonly ProgressBar ilerleme = new ProgressBar { Style = ProgressBarStyle.Marquee };
+        private readonly Oturum oturum;
         private CanliGunluk log = new CanliGunluk();
         private CancellationTokenSource dur;
-        private Profil profil;
-        private Manifest manifest;
-        private List<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> satirlar;
-        private string logYolu;
         private readonly Label adres = new Label { AutoSize = true, Text = "Ağ bilgileri okunuyor…", UseMnemonic = false };
         private readonly Button ac = new Button { Text = "Uzak destek aç", AutoSize = true };
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
@@ -48,11 +43,14 @@ namespace DeneyapOnar
 
         private AnaPencere()
         {
+            oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             Text = "DeneyapOnar • Kurulum teşhisi";
             ArayuzuKur();
-            hepsi.Click += async (s, e) => await Calistir(satirlar
-                .Where(x => TopluOnarim.Uygun(x.Kontrol, x.Sonuc))
-                .Select(x => x.Kontrol).ToArray());
+            hepsi.Click += async (s, e) =>
+            {
+                var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
+                if (adaylar != null && adaylar.Length > 0) await Calistir(OnarimHedefi.Tumu(), adaylar);
+            };
             iptal.Click += (s, e) =>
             {
                 dur?.Cancel();
@@ -85,7 +83,7 @@ namespace DeneyapOnar
                 if (dur != null || destekIslem) return;
                 try
                 {
-                    using (var pencere = new BildirPenceresi(Bildir.Topla(satirlar, profil, log.ToString(), logYolu, logYolu != null)))
+                    using (var pencere = new BildirPenceresi(Bildir.Topla(oturum.SonTeshis, log.ToString(), oturum.LogYolu)))
                         pencere.ShowDialog(this);
                 }
                 catch (Exception hata) { MessageBox.Show(this, "Bildirim hazırlanamadı: " + hata.Message, Text); }
@@ -94,9 +92,11 @@ namespace DeneyapOnar
             {
                 akit.Start();
                 saat.Start();
-                await Task.WhenAll(DurumOku(), Calistir(Array.Empty<IKontrol>()));
+                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()));
             };
         }
+
+        private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
 
         private async Task DurumOku()
         {
@@ -136,21 +136,16 @@ namespace DeneyapOnar
             {
                 var islem = new UzakDestek(mesaj =>
                 {
-                    Kaydet(mesaj);
+                    oturum.Kaydet(mesaj);
                     if (mesaj.Length <= 80 && !mesaj.Contains("•") && !mesaj.Contains("\n"))
                         AdimiGoster(mesaj);
                 });
                 await Task.Run(() =>
                 {
-                    var oncekiYol = logYolu;
-                    logYolu = null;
                     // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
-                    var hazirlik = new List<string>();
-                    if (Hazirlik.Calistir(() => hazirlik = KorumaliDizin.Hazirla(), baslat, Kaydet))
-                        logYolu = oncekiYol;
-                    hazirlik.ForEach(Kaydet);
+                    oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
                     if (baslat) islem.Ac(); else islem.Kapat();
-                    Kaydet(baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.");
+                    oturum.Kaydet(baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.");
                 });
                 bilgi.Text = baslat ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
                 if (islem.YenidenBaslat) MessageBox.Show(this, "Windows yeniden başlatılmalı.", Text);
@@ -172,106 +167,57 @@ namespace DeneyapOnar
             }
         }
 
-        private static bool Onarilabilir(IKontrol k) => TopluOnarim.Onarilabilir(k);
-
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes));
 
-        private void Kaydet(string mesaj) => Kaydet(mesaj, false);
-
-        private void Kaydet(string mesaj, bool onarimHatasi)
-        {
-            var satir = $"{DateTime.Now:s} {mesaj}";
-            log.Ekle(satir, onarimHatasi);
-            if (logYolu == null) return;
-            try { File.AppendAllText(logYolu, satir + Environment.NewLine, Encoding.UTF8); }
-            catch (Exception hata)
-            {
-                log.Ekle("Log yazılamadı: " + hata.Message);
-                logYolu = null;
-            }
-        }
-
-        private async Task Calistir(IKontrol[] secim)
+        private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari)
         {
             if (dur != null || destekIslem) return;
-            if (secim.Length > 0 && !Sor($"{profil.Ad} • {profil.Kok}\n" +
-                string.Join(", ", secim.Select(k => k.Ad)) + " onarılsın mı?\n" +
-                "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
+            if (hedef != null)
+            {
+                var profil = oturum.SonTeshis?.Profil;
+                if (profil == null || !Sor($"{profil.Ad} • {profil.Kok}\n" +
+                    string.Join(", ", onayAdlari) + " onarılsın mı?\n" +
+                    (hedef.Hepsi ? "Onarım sırasında hataya düşen kontroller de onarılabilir.\n" : "") +
+                    "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
+            }
             dur = new CancellationTokenSource();
             OnarDugmeleriniAyarla(false);
             ac.Enabled = kapat.Enabled = hepsi.Enabled = bildir.Enabled = false;
             ilerleme.Visible = true;
-            iptal.Enabled = secim.Length > 0;
+            iptal.Enabled = hedef != null;
             var bildirim = new List<string>();
-            log = new CanliGunluk(manifest);
+            log = new CanliGunluk(oturum.SonTeshis?.Manifest);
+            oturum.LogSifirla(GunlugeYaz);
             gunluk.Clear();
             ozet.Clear();
             kopyala.Enabled = false;
             geriBildirim.Text = "";
-            bilgi.Text = secim.Length == 0 ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
+            bilgi.Text = hedef == null ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
             try
             {
                 await Task.Run(() =>
                 {
-                    var hazirlik = new List<string>();
-                    var dizin = Path.Combine(KorumaliDizin.Kok, "logs");
-                    logYolu = null;
-                    // İlk/salt okur tarama hazırlık hatasında logsuz sürer; onarım fail-closed.
-                    if (Hazirlik.Calistir(() =>
-                    {
-                        hazirlik = KorumaliDizin.Hazirla();
-                        Yollar.BaglantiEngelle(dizin);
-                        Directory.CreateDirectory(dizin);
-                    }, secim.Length > 0, uyari => { Kaydet(uyari); lock (bildirim) bildirim.Add(uyari); }))
-                        logYolu = Path.Combine(dizin, $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log");
-                    foreach (var satir in hazirlik) Kaydet(satir);
-                    if (secim.Length == 0) Yenile();
+                    oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: true,
+                        uyari: u => { lock (bildirim) bildirim.Add(u); });
+                    if (hedef == null)
+                        oturum.Tara(adim: AdimiGoster, guncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
                     else
                     {
-                        Kaydet($"DeneyapOnar {Application.ProductVersion} {Environment.MachineName} {profil.Ad} {profil.Kok}");
-                        var onarim = new WindowsOnarim(profil, manifest, Sor, Kaydet, dur.Token);
-                        foreach (var kontrol in secim)
-                        {
-                            if (dur.IsCancellationRequested) break;
-                            if (secim.Length > 1 && !satirlar.Any(x => x.Ad == kontrol.Ad && x.Sonuc.Durum == Durum.Hata))
-                                continue;
-                            Arayuzde(() => Onariliyor(kontrol.Ad));
-                            var sid = profil.Sid;
-                            try
-                            {
-                                if (WindowsProfil.Bul(Kaydet).Sid != sid)
-                                    throw new InvalidOperationException("Konsol kullanıcısı değişti.");
-                                Onarim.Calistir(kontrol, onarim, dur.Token, ad =>
-                                {
-                                    Kaydet(ad);
-                                    AdimiGoster(ad);
-                                });
-                            }
-                            catch (OperationCanceledException) { dur.Cancel(); }
-                            catch (Exception hata)
-                            {
-                                Kaydet(kontrol.Ad + " • " + hata.Message, true);
-                                bildirim.Add(kontrol.Ad + " • " + hata.Message);
-                            }
-                            Yenile();
-                            if (onarim.YenidenBaslat)
-                            {
-                                bildirim.Add("Bilgisayarı yeniden başlatın.");
-                                break;
-                            }
-                            if (profil?.Sid != sid || manifest == null) break;
-                        }
-                        if (dur.IsCancellationRequested) bildirim.Add("Onarım durduruldu.");
-                        foreach (var mesaj in bildirim) Kaydet(mesaj);
+                        var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, dur.Token,
+                            baslayanKontrol: ad => Arayuzde(() => Onariliyor(ad)),
+                            adim: AdimiGoster,
+                            teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
+                        lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
+                        if (sonuc.Durduruldu) dur.Cancel();
                     }
                 });
                 if (IsDisposed) return;
-                hepsi.Enabled = satirlar.Any(x => TopluOnarim.Uygun(x.Kontrol, x.Sonuc));
+                hepsi.Enabled = oturum.SonTeshis?.TopluOnarilabilir == true;
                 bilgi.Text = dur.IsCancellationRequested ? "Onarım durduruldu." :
-                    secim.Length == 0 ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
-                bilgi.Text += logYolu == null ? " Log yazılamadı. Logu kopyalayın." : " Log kaydedildi.";
+                    hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
+                bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Logu kopyalayın." : " Log kaydedildi.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);
             }
             catch (Exception hata)
@@ -289,18 +235,6 @@ namespace DeneyapOnar
                 dur.Dispose();
                 dur = null;
             }
-        }
-
-        private void Yenile()
-        {
-            AdimiGoster("Kurulum denetleniyor…");
-            var metin = new StringBuilder();
-            satirlar = Teshis.Tara(metin, out profil, out manifest);
-            foreach (var satir in satirlar)
-                metin.AppendLine($"{satir.Ad} | {satir.Sonuc.Durum} | {satir.Sonuc.Mesaj}");
-            Kaydet(metin.ToString());
-            var sonuc = satirlar;
-            Arayuzde(() => Listele(sonuc));
         }
     }
 }

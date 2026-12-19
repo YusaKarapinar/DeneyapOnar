@@ -137,5 +137,34 @@ namespace DeneyapOnar
             Assert.Contains("✕ Arduino IDE tamamlanamadı.", ozet);
             Assert.DoesNotContain("Arduino IDE’yi yükleyip", ozet);
         }
+
+        [Fact]
+        public void TopluOnarimdaAtlananPortHataDegilBilgiOlarakOzetlenir()
+        {
+            var log = new CanliGunluk();
+            log.Ekle("2026-01-01T10:00:00 Bilgi: Kart takılı değil. Port onarımı atlandı.");
+            log.Ekle("2026-01-01T10:00:05 CP210x | Tamam | Kurulu: 11.3.0.176\r\nCOM portu | Hata | Desteklenen kart takılı değil.\r\nArduino IDE | Hata | Kurulum bulunamadı.");
+            var ozet = log.YeniOzet();
+            Assert.Contains("– COM portu atlandı: kart takılı değil", ozet);
+            Assert.DoesNotContain("✕ COM portu", ozet);
+            Assert.Contains("✓ CP210x hazır", ozet);
+            Assert.Contains("✕ Arduino IDE", ozet);
+            Assert.Equal(1, ozet.Split('–').Length - 1);
+        }
+
+        [Fact]
+        public void AraYenidenTeshisHamLogdaKalirOzeteHataDusmez()
+        {
+            var log = new CanliGunluk();
+            const string ara = "2026-01-01T10:01:00 CP210x | Tamam | Kurulu: 11.3.0.176\r\nCH340 | Hata | Sürücü bulunamadı.";
+            log.Ekle(ara, onarimHatasi: false, ozetle: false);
+            Assert.Null(log.YeniOzet());
+            Assert.Contains("CH340 | Hata | Sürücü bulunamadı.", log.ToString());
+
+            log.Ekle("2026-01-01T10:01:10 CP210x | Tamam | Kurulu: 11.3.0.176\r\nCH340 | Tamam | Kurulu: 3.9.2024.09");
+            var ozet = log.YeniOzet();
+            Assert.DoesNotContain("✕ CH340", ozet);
+            Assert.Contains("✓ CH340 hazır", ozet);
+        }
     }
 }

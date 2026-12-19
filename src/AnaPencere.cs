@@ -246,7 +246,7 @@ namespace DeneyapOnar
             liste.ScrollControlIntoView(rozet);
         }
 
-        private void Listele(List<(string Ad, Sonuc Sonuc, IKontrol Kontrol)> sonuc)
+        private void Listele(IReadOnlyList<TeshisSatiri> sonuc)
         {
             int Say(Durum d) => sonuc.Count(x => x.Sonuc.Durum == d);
             sayac.Text = $"{Say(Durum.Tamam)} tamam · {Say(Durum.Hata)} hata · {Say(Durum.Uyari)} uyarı";
@@ -279,11 +279,11 @@ namespace DeneyapOnar
                     rozetler[x.Ad] = rozet;
                     liste.Controls.Add(rozet, 1, i);
                     liste.SetRowSpan(rozet, 2);
-                    if (!Onarilabilir(x.Kontrol)) continue;
+                    if (!x.Onarilabilir) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
                     onar.Enabled = dur == null && !destekIslem;
-                    onar.Click += async (s, e) => await Calistir(new[] { x.Kontrol });
+                    onar.Click += async (s, e) => await Calistir(OnarimHedefi.Tek(x.Kimlik), new[] { x.Ad });
                     liste.Controls.Add(onar, 2, i);
                     liste.SetRowSpan(onar, 2);
                 }
