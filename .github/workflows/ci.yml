@@ -14,7 +14,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: PowerShell 5.1 ve PSScriptAnalyzer
+      - name: BOM ve Windows PowerShell 5.1 sözdizimi
+        shell: powershell
+        run: ./scripts/ps-kapi.ps1 -SkipAnalyzer
+      - name: PSScriptAnalyzer
         shell: powershell
         run: |
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
