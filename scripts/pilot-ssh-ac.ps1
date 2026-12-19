@@ -1,4 +1,4 @@
-# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
+﻿# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
 # Calistirma (yonetici PowerShell):
 #   irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex
 # Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
@@ -71,21 +71,32 @@ try {
         if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $MsiSha) { Remove-Item $msi -Force; throw 'MSI SHA256 tutmadi, kurulum yapilmadi.' }
         Write-Host '      Kuruluyor...'
         $r = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+        if ($r.ExitCode -eq 1618) { Remove-Item $msi -Force -ErrorAction SilentlyContinue; throw 'Windows baska bir kurulum yapiyor. Bilgisayari yeniden baslatip tekrar deneyin.' }
+        if ($r.ExitCode -notin 0, 3010) { Remove-Item $msi -Force -ErrorAction SilentlyContinue; throw "msiexec cikis kodu: $($r.ExitCode)" }
+        if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+            Write-Host '      sshd hizmeti eksik, MSI yeniden kuruluyor...'
+            $r2 = Start-Process msiexec.exe -ArgumentList "/fa `"$msi`" /qn /norestart" -Wait -PassThru
+            if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+                Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait | Out-Null
+                $r2 = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+            }
+            if ($r2.ExitCode -notin 0, 3010) { Remove-Item $msi -Force -ErrorAction SilentlyContinue; throw "msiexec onarim cikis kodu: $($r2.ExitCode)" }
+        }
         Remove-Item $msi -Force -ErrorAction SilentlyContinue
-        if ($r.ExitCode -eq 1618) { throw 'Windows baska bir kurulum yapiyor. Bilgisayari yeniden baslatip tekrar deneyin.' }
-        if ($r.ExitCode -notin 0, 3010) { throw "msiexec cikis kodu: $($r.ExitCode)" }
     } else {
         Write-Host '[1/6] sshd zaten kurulu.'
     }
 
     Write-Host '[2/6] Servis hazirlaniyor...'
+    $svc = Get-CimInstance Win32_Service -Filter "Name='sshd'"
+    if (-not $svc -or -not $svc.PathName) { throw 'sshd hizmeti kurulumdan sonra da bulunamadi. Bilgisayari yeniden baslatip tekrar deneyin.' }
+    $sshdExe = ($svc.PathName -replace '^"?([^"]+?\.exe)"?.*$', '$1')
     $c = Join-Path $sshDir 'sshd_config'
     if (-not (Test-Path -LiteralPath $c)) {
         if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }   # ilk baslatma sshd_config'i uretir
         Start-Sleep -Seconds 2
         if (-not (Test-Path -LiteralPath $c)) { throw 'sshd_config olusmadi.' }
     }
-    $sshdExe = ((Get-CimInstance Win32_Service -Filter "Name='sshd'").PathName -replace '^"?([^"]+?\.exe)"?.*$', '$1')
     Write-Host "      Servis: $sshdExe"
 
     Write-Host '[3/6] Egitmen anahtari yaziliyor...'
