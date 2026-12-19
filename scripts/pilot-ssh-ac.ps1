@@ -1,49 +1,167 @@
-#Requires -RunAsAdministrator
-# Pilot icin gecici SSH kurulumu. M3'teki "Uzak destek" ozelligi gelene kadar kullanilir.
+# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
 # Calistirma (yonetici PowerShell):
-#   irm https://raw.githubusercontent.com/YusaKarapinar/DeneyapOnar/<commit>/scripts/pilot-ssh-ac.ps1 | iex
-# Kapatma:
-#   Stop-Service sshd; Disable-NetFirewallRule -Name DeneyapOnar-SSH
+#   irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex
+# Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
+# girisi acar, firewall'u yalniz yerel aga acar, 2 saat sonra veya yeniden baslatmada SSH'yi
+# kendiliginden kapatir. Hata olursa SSH'yi kapali birakir.
+# Hemen kapatma: Stop-Service sshd; Disable-NetFirewallRule -Name DeneyapOnar-SSH
 
+& {
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$MsiUrl = 'https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64-v10.4.0.0.msi'
+$MsiSha = '788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9'
 $AnahtarSatiri = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ deneyap-egitmen'
+$Sure = New-TimeSpan -Hours 2
+$Adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+$Sys = New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'
+$Ps = Join-Path $PSHOME 'powershell.exe'
+# Gorev adlari DeneyapOnar.exe (M3) ile ayni; exe bu gorevleri gorur ve temizler.
+$GorevSure = 'DeneyapOnar-SSH-Sure'
+$GorevAcilis = 'DeneyapOnar-SSH-Acilis'
+$Engel = 'DeneyapOnar-SSH-Hazirlik'
 
-Write-Host '[1/6] OpenSSH Server kuruluyor (internet gerekir)...'
-$cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
-if ($cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
-
-Write-Host '[2/6] Servis ilk kez baslatiliyor (config dosyalari olussun)...'
-Start-Service sshd
-
-Write-Host '[3/6] Egitmen anahtari yaziliyor...'
-$f = Join-Path $env:ProgramData 'ssh\administrators_authorized_keys'
-Set-Content -Path $f -Encoding ascii -Value $AnahtarSatiri
-# Turkce Windows'ta grup adlari yerellestirildigi icin SID kullanilir.
-icacls $f /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
-
-Write-Host '[4/6] Parola ile giris kapatiliyor...'
-$c = Join-Path $env:ProgramData 'ssh\sshd_config'
-(Get-Content $c) -replace '^#?PasswordAuthentication .*', 'PasswordAuthentication no' | Set-Content $c -Encoding ascii
-
-Write-Host '[5/6] Firewall yalniz yerel aga aciliyor...'
-Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue | Disable-NetFirewallRule
-if (-not (Get-NetFirewallRule -Name 'DeneyapOnar-SSH' -ErrorAction SilentlyContinue)) {
-    New-NetFirewallRule -Name 'DeneyapOnar-SSH' -DisplayName 'DeneyapOnar SSH' -Direction Inbound -Protocol TCP `
-        -LocalPort 22 -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
-} else {
-    Enable-NetFirewallRule -Name 'DeneyapOnar-SSH'
+function Bag([string]$yol) {
+    $i = Get-Item -LiteralPath $yol -Force -ErrorAction SilentlyContinue
+    return ($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+function Kapat {
+    Stop-Service sshd -Force -ErrorAction SilentlyContinue
+    Disable-NetFirewallRule -Name 'DeneyapOnar-SSH' -ErrorAction SilentlyContinue
 }
 
-Write-Host '[6/6] Servis yeniden baslatiliyor (Manual: reboot sonrasi kendiliginden acilmaz)...'
-Set-Service sshd -StartupType Manual
-Restart-Service sshd
+$p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'PowerShell YONETICI olarak acilmali.' }
 
-$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq 'Dhcp' -or $_.PrefixOrigin -eq 'Manual' } |
-       Where-Object { $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1' } | Select-Object -First 1).IPAddress
-$admin = [bool](whoami /groups | Select-String 'S-1-5-32-544')
+# Ogrenci C:\ProgramData\ssh'yi onceden olusturup sahibi olmussa anahtar/ayar dosyalarini degistirebilir.
+$sshDir = Join-Path $env:ProgramData 'ssh'
+if (Bag $sshDir) { throw "$sshDir bir baglanti (junction/symlink); guvenli degil, durduruldu." }
+if (Get-Item -LiteralPath $sshDir -Force -ErrorAction SilentlyContinue) {
+    $dacl = Get-Acl -LiteralPath $sshDir
+    $sahip = $dacl.GetOwner([Security.Principal.SecurityIdentifier])
+    if ($sahip -ne $Adm -and $sahip -ne $Sys) { throw "$sshDir sahibi Administrators/SYSTEM degil ($sahip); guvenli degil, durduruldu." }
+    $yaz = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, Delete, DeleteSubdirectoriesAndFiles, ChangePermissions, TakeOwnership'
+    foreach ($k in $dacl.Access) {
+        $sid = $k.IdentityReference.Translate([Security.Principal.SecurityIdentifier])
+        if ($k.AccessControlType -eq 'Allow' -and $sid -ne $Adm -and $sid -ne $Sys -and ($k.FileSystemRights -band $yaz)) {
+            throw "$sshDir uzerinde $sid yazma/silme hakkina sahip; guvenli degil, durduruldu."
+        }
+    }
+    foreach ($d in 'administrators_authorized_keys', 'sshd_config') {
+        if (Bag (Join-Path $sshDir $d)) { throw "$d bir baglanti; guvenli degil, durduruldu." }
+    }
+}
+
+# Takilan/bekleyen Windows OpenSSH kurulumu servisi 'silinmek uzere isaretli' (1072) birakabilir.
+$cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($cap -and $cap.State -in 'InstallPending', 'UninstallPending') {
+    throw 'Windows bekleyen bir OpenSSH kurulumunu tamamlamak icin YENIDEN BASLATILMALI. Yeniden baslatip tekrar calistirin.'
+}
+
+# Hazirlik bitene kadar TCP 22 kapali: sshd varsayilan (parolali) ayarla dinlerken disaridan erisilemez.
+Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
+New-NetFirewallRule -Name $Engel -DisplayName 'DeneyapOnar SSH hazirlik engeli' -Direction Inbound -Protocol TCP `
+    -LocalPort 22 -Profile Any -Action Block | Out-Null
+try {
+    if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
+        Write-Host '[1/6] OpenSSH indiriliyor (6,9 MB)...'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $msi = Join-Path $env:TEMP 'deneyap-openssh.msi'
+        Invoke-WebRequest -UseBasicParsing -Uri $MsiUrl -OutFile $msi
+        if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $MsiSha) { Remove-Item $msi -Force; throw 'MSI SHA256 tutmadi, kurulum yapilmadi.' }
+        Write-Host '      Kuruluyor...'
+        $r = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+        Remove-Item $msi -Force -ErrorAction SilentlyContinue
+        if ($r.ExitCode -eq 1618) { throw 'Windows baska bir kurulum yapiyor. Bilgisayari yeniden baslatip tekrar deneyin.' }
+        if ($r.ExitCode -notin 0, 3010) { throw "msiexec cikis kodu: $($r.ExitCode)" }
+    } else {
+        Write-Host '[1/6] sshd zaten kurulu.'
+    }
+
+    Write-Host '[2/6] Servis hazirlaniyor...'
+    $c = Join-Path $sshDir 'sshd_config'
+    if (-not (Test-Path -LiteralPath $c)) {
+        if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }   # ilk baslatma sshd_config'i uretir
+        Start-Sleep -Seconds 2
+        if (-not (Test-Path -LiteralPath $c)) { throw 'sshd_config olusmadi.' }
+    }
+    $sshdExe = ((Get-CimInstance Win32_Service -Filter "Name='sshd'").PathName -replace '^"?([^"]+?\.exe)"?.*$', '$1')
+    Write-Host "      Servis: $sshdExe"
+
+    Write-Host '[3/6] Egitmen anahtari yaziliyor...'
+    $f = Join-Path $sshDir 'administrators_authorized_keys'
+    Set-Content -LiteralPath $f -Encoding ascii -Value $AnahtarSatiri
+    $acl = New-Object Security.AccessControl.FileSecurity
+    $acl.SetOwner($Adm)
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($s in $Adm, $Sys) { $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($s, 'FullControl', 'Allow'))) }
+    Set-Acl -LiteralPath $f -AclObject $acl
+
+    Write-Host '[4/6] Yalniz anahtarla giris ayarlaniyor...'
+    # Ayarlar dosyanin EN BASINA yazilir: tum Match bloklarindan once gelir ve genel gecerli olur.
+    $eski = [IO.File]::ReadAllLines($c)
+    $kalan = $eski | Where-Object { $_ -notmatch '^\s*#?\s*(PasswordAuthentication|PubkeyAuthentication|AuthenticationMethods)[\s=]' }
+    $yeni = @('# DeneyapOnar', 'PasswordAuthentication no', 'PubkeyAuthentication yes', 'AuthenticationMethods publickey') + $kalan
+    $aday = "$c.deneyap-aday"
+    [IO.File]::WriteAllLines($aday, [string[]]$yeni, (New-Object Text.UTF8Encoding $false))
+    try {
+        # PS 5.1: 'Stop' altinda yerel exe'nin stderr'i sonlandirici hataya donusur; kararı cikis kodu verir.
+        $ErrorActionPreference = 'Continue'
+        $t = & $sshdExe -t -f $aday 2>&1
+        $kod = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($kod -ne 0) { throw "sshd_config dogrulanamadi: $t" }
+        Copy-Item -LiteralPath $c -Destination "$c.deneyap-yedek" -Force
+        Move-Item -LiteralPath $aday -Destination $c -Force
+    } finally {
+        $ErrorActionPreference = 'Stop'
+        Remove-Item -LiteralPath $aday -Force -ErrorAction SilentlyContinue
+    }
+
+    Write-Host '[5/6] Firewall yalniz yerel aga aciliyor...'
+    Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -eq '22' } | Get-NetFirewallRule |
+        Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Name -ne 'DeneyapOnar-SSH' } | Disable-NetFirewallRule
+    Remove-NetFirewallRule -Name 'DeneyapOnar-SSH' -ErrorAction SilentlyContinue
+    New-NetFirewallRule -Name 'DeneyapOnar-SSH' -DisplayName 'DeneyapOnar SSH' -Direction Inbound -Protocol TCP `
+        -LocalPort 22 -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
+
+    Write-Host '[6/6] Otomatik kapanma kuruluyor (2 saat / yeniden baslatma)...'
+    $kapat = 'Stop-Service sshd -Force -ErrorAction SilentlyContinue; Set-Service sshd -StartupType Manual -ErrorAction SilentlyContinue; ' +
+             'Disable-NetFirewallRule -Name DeneyapOnar-SSH -ErrorAction SilentlyContinue; ' +
+             "if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -ne 'Running') { " +
+             "Unregister-ScheduledTask -TaskName $GorevSure -Confirm:`$false -ErrorAction SilentlyContinue; " +
+             "Unregister-ScheduledTask -TaskName $GorevAcilis -Confirm:`$false -ErrorAction SilentlyContinue }"
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($kapat))
+    $eylem = New-ScheduledTaskAction -Execute $Ps -Argument "-NoProfile -NonInteractive -EncodedCommand $enc"
+    $kim = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $bitis = (Get-Date).Add($Sure)
+    Register-ScheduledTask -TaskName $GorevSure -Action $eylem -Principal $kim -Settings $ayar `
+        -Trigger (New-ScheduledTaskTrigger -Once -At $bitis) -Force | Out-Null
+    Register-ScheduledTask -TaskName $GorevAcilis -Action $eylem -Principal $kim -Settings $ayar `
+        -Trigger (New-ScheduledTaskTrigger -AtStartup) -Force | Out-Null
+    try {
+        Set-Service sshd -StartupType Manual
+        if ((Get-Service sshd).Status -eq 'Running') { Restart-Service sshd -Force } else { Start-Service sshd }
+    } catch {
+        if ("$_" -match '1072|silin|marked for delet') { throw 'sshd hizmeti silinmek uzere isaretli. Bilgisayari YENIDEN BASLATIP tekrar calistirin.' }
+        throw
+    }
+    Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
+} catch {
+    Kapat
+    Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
+    Write-Host ''
+    Write-Host "HATA: $_" -ForegroundColor Red
+    Write-Host 'SSH kapali birakildi.' -ForegroundColor Red
+    return
+}
+
+$ipler = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1' }).IPAddress -join ', '
 Write-Host ''
 Write-Host '===== EGITMENE SOYLE ====='
+Write-Host ("PC        : {0}" -f $env:COMPUTERNAME)
 Write-Host ("Kullanici : {0}" -f (whoami))
-Write-Host ("Yonetici  : {0}" -f $admin)
-Write-Host ("IP        : {0}" -f $ip)
-Write-Host ("sshd      : {0}" -f (Get-Service sshd).Status)
+Write-Host ("IP        : {0}" -f $ipler)
+Write-Host ("SSH       : {0}, {1:HH:mm}'e kadar acik" -f (Get-Service sshd).Status, $bitis)
+}
