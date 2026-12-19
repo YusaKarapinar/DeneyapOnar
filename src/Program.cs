@@ -179,6 +179,7 @@ namespace DeneyapOnar
                 var profil = oturum.SonTeshis?.Profil;
                 if (profil == null || !Sor($"{profil.Ad} • {profil.Kok}\n" +
                     string.Join(", ", onayAdlari) + " onarılsın mı?\n" +
+                    (hedef.Hepsi ? "Onarım sırasında hataya düşen kontroller de onarılabilir.\n" : "") +
                     "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
             }
             dur = new CancellationTokenSource();

@@ -113,6 +113,9 @@ namespace DeneyapOnar
 
     public sealed class Oturum
     {
+        internal const string ProfilDegisti = "Konsol kullanıcısı değişti.";
+        internal const string ManifestOkunamadi = "Manifest okunamadı; onarım durduruldu.";
+
         private readonly IOturumOrtami ortam;
         private readonly StringBuilder bellekLog = new StringBuilder();
         private readonly Action<string> logHatasi;
@@ -136,12 +139,12 @@ namespace DeneyapOnar
             logDinleyici = dinleyici;
         }
 
-        public void Kaydet(string mesaj, bool onarimHatasi = false, bool ozetle = true)
+        public string Kaydet(string mesaj, bool onarimHatasi = false, bool ozetle = true)
         {
             var satir = $"{ortam.Simdi():s} {mesaj}";
             lock (bellekLog) bellekLog.AppendLine(satir);
             logDinleyici?.Invoke(new OturumLogu(satir, onarimHatasi, ozetle));
-            if (LogYolu == null) return;
+            if (LogYolu == null) return satir;
             try { ortam.DosyayaEkle(LogYolu, satir + Environment.NewLine); }
             catch (Exception hata)
             {
@@ -151,6 +154,7 @@ namespace DeneyapOnar
                 logDinleyici?.Invoke(new OturumLogu(uyari));
                 logHatasi?.Invoke(uyari);
             }
+            return satir;
         }
 
         /// <summary>
@@ -302,7 +306,7 @@ namespace DeneyapOnar
                     {
                         sidUyusmadi = true;
                         if (iptaliYay) throw new OperationCanceledException("Hedef profil değişti.");
-                        throw new InvalidOperationException("Konsol kullanıcısı değişti.");
+                        throw new InvalidOperationException(ProfilDegisti);
                     }
                     Onarim.Calistir(kontrol, kurulum.Islem, iptal, ad =>
                     {
@@ -328,23 +332,24 @@ namespace DeneyapOnar
                 var sonraki = TaraIc(adim);
                 SonTeshis = sonraki.Teshis;
                 yenidenBaslat = kurulum.YenidenBaslat();
-                bool profilDegisti = sidUyusmadi || sonraki.Teshis.Profil?.Sid != sid || sonraki.Teshis.Manifest == null;
-                if (profilDegisti)
+                bool profilDegisti = sidUyusmadi || sonraki.Teshis.Profil?.Sid != sid;
+                bool hedefKayboldu = profilDegisti || sonraki.Teshis.Manifest == null;
+                if (hedefKayboldu)
                 {
                     hataVar = true;
-                    const string uyari = "Konsol kullanıcısı değişti.";
                     if (!sidUyusmadi)
                     {
+                        var uyari = profilDegisti ? ProfilDegisti : ManifestOkunamadi;
                         Kaydet(uyari, onarimHatasi: true);
                         mesaj?.Invoke(uyari);
                         bildirimler.Add(uyari);
                     }
                 }
-                aday = hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !profilDegisti
+                aday = hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !hedefKayboldu
                     ? Siradaki() : null;
                 // Ara teşhisi ham logda bir kez tut. Sonraki adım başlamazsa yalnız özetini yayımla.
-                if (aday != null) bekleyenOzet = sonraki.Log;
-                Kaydet(sonraki.Log, ozetle: aday == null);
+                var damgaliTeshis = Kaydet(sonraki.Log, ozetle: aday == null);
+                if (aday != null) bekleyenOzet = damgaliTeshis;
                 teshisGuncellendi?.Invoke(sonraki.Teshis);
 
                 if (yenidenBaslat)

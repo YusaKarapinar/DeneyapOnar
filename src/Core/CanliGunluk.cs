@@ -128,6 +128,8 @@ namespace DeneyapOnar
                 Adim(saat + "⚠ Kart takılı değil. USB kablosunu kontrol edip kartı yeniden bağlayın.");
             else if (satir.StartsWith("Uyarı") || satir.StartsWith("Log yazılamadı") || satir == "Onarım durduruldu.")
                 Adim(saat + "⚠ " + satir + " Logu kopyalayıp destek ekibiyle paylaşın.");
+            else if (satir == Oturum.ProfilDegisti || satir == Oturum.ManifestOkunamadi)
+                Adim(saat + "✕ " + satir, etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
             else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
                 satir.Contains("Exception:") || satir == DestekPlani.BekleyenKurulum || onarimHatasi)
             {

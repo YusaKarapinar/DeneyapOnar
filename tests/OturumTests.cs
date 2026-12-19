@@ -67,13 +67,14 @@ public class OturumTests
         public Profil Profil = new Profil("ogrenci", "S-1-5-21-1", "/home/ogrenci");
         public Func<Profil> ProfilSec;
         public Action HazirlaEylem;
+        public readonly List<string> HazirlikSatirlari = new List<string>();
         public Action<string, string> DosyaYaz;
         public SahteSistem Sistem = new SahteSistem();
         public SahteOnarim Onarim = new SahteOnarim();
         public readonly List<(string Yol, string Satir)> Yazilanlar = new List<(string, string)>();
 
         public DateTime Simdi() => Zaman;
-        public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return new List<string>(); }
+        public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
         public bool ManifestHatasi;
         public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Manifest.Oku();
@@ -140,6 +141,23 @@ public class OturumTests
             oturum.CalismaDiziniHazirla(yazan: true, yeniLogDosyasi: false));
         Assert.Contains("logs", hata.Message);
         Assert.Null(oturum.LogYolu);
+    }
+
+    [Fact]
+    public void YazanHazirlikYeniLogAcarVeHazirlikSatirlariniYazar()
+    {
+        var ortam = new SahteOrtam();
+        var oturum = new Oturum(ortam);
+        Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
+        var ilkYol = oturum.LogYolu;
+        Assert.NotNull(ilkYol);
+        ortam.HazirlikSatirlari.AddRange(new[] { "Dizin hazır", "İzinler hazır" });
+        Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
+        Assert.NotNull(oturum.LogYolu);
+        Assert.NotEqual(ilkYol, oturum.LogYolu);
+        Assert.All(ortam.Yazilanlar, kayit => Assert.Equal(oturum.LogYolu, kayit.Yol));
+        Assert.Equal(ortam.HazirlikSatirlari, ortam.Yazilanlar.Select(k => k.Satir.Substring(20).TrimEnd()));
+        Assert.Equal(oturum.LogMetni, string.Concat(ortam.Yazilanlar.Select(k => k.Satir)));
     }
 
     [Fact]
@@ -295,10 +313,14 @@ public class OturumTests
         var oturum = new Oturum(ortam, gunluk.Ekle);
         oturum.Tara(ozetle: false);
         var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, true, iptal.Token,
-            teshisGuncellendi: _ => iptal.Cancel());
+            teshisGuncellendi: _ =>
+            {
+                ortam.Zaman = ortam.Zaman.AddMinutes(1);
+                iptal.Cancel();
+            });
         Assert.True(sonuc.Durduruldu);
         Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
-        Assert.Contains("✓ CP210x hazır", gunluk.YeniOzet());
+        Assert.Contains("10:00  ✓ CP210x hazır", gunluk.YeniOzet());
         Assert.Equal(oturum.LogMetni, gunluk.ToString());
         Assert.Single(oturum.LogMetni.Split('\n'), s => s.Contains("CP210x | Tamam"));
     }
@@ -338,9 +360,9 @@ public class OturumTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AdimSonrasiProfilVeyaManifestKaybiHataBildirir(bool manifest)
+    [InlineData(true, "Manifest okunamadı; onarım durduruldu.")]
+    [InlineData(false, "Konsol kullanıcısı değişti.")]
+    public void AdimSonrasiProfilVeyaManifestKaybiHataBildirir(bool manifest, string beklenen)
     {
         var ortam = new SahteOrtam();
         ortam.Onarim.OnarimSonrasi = _ =>
@@ -349,12 +371,14 @@ public class OturumTests
             else ortam.Profil = new Profil("yeni", "S-2", "/yeni");
         };
         var mesajlar = new List<string>();
-        var sonuc = new Oturum(ortam).Onar(OnarimHedefi.Tumu(), _ => true, false,
+        var gunluk = new CanliGunluk();
+        var sonuc = new Oturum(ortam, gunluk.Ekle).Onar(OnarimHedefi.Tumu(), _ => true, false,
             CancellationToken.None, mesaj: mesajlar.Add);
         Assert.True(sonuc.HataVar);
         Assert.Equal("CP210x", Assert.Single(ortam.Onarim.Calisan));
-        Assert.Equal("Konsol kullanıcısı değişti.", Assert.Single(sonuc.Bildirimler));
-        Assert.Contains("Konsol kullanıcısı değişti.", mesajlar);
+        Assert.Equal(beklenen, Assert.Single(sonuc.Bildirimler));
+        Assert.Contains(beklenen, mesajlar);
+        Assert.Contains("✕ " + beklenen, gunluk.YeniOzet());
     }
 
     [Theory]
