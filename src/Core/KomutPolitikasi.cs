@@ -160,7 +160,7 @@ namespace DeneyapOnar
                         return new CikisKarari(true, "Sürücü kuruldu. Yeniden başlatma gerekli (pnputil 3010).");
                     throw HataOlustur(arac, kod, hata);
                 case KomutAraci.PowerShell:
-                    if (kod == 1072) throw new InvalidOperationException(DestekPlani.BekleyenKurulum);
+                    if (kod == 1072) throw new InvalidOperationException(UzakDestek.BekleyenKurulum);
                     throw KisaHataOlustur(kod, hata);
                 case KomutAraci.Varsayilan:
                 case KomutAraci.Takeown:

@@ -131,7 +131,7 @@ namespace DeneyapOnar
             else if (satir == Oturum.ProfilDegisti || satir == Oturum.ManifestOkunamadi)
                 Adim(saat + "✕ " + satir, etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
             else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
-                satir.Contains("Exception:") || satir == DestekPlani.BekleyenKurulum || onarimHatasi)
+                satir.Contains("Exception:") || satir == UzakDestek.BekleyenKurulum || onarimHatasi)
             {
                 if (hataYazildi) return;
                 hataYazildi = true;

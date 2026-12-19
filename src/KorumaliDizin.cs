@@ -30,24 +30,24 @@ namespace DeneyapOnar
             if (tanim.DiscretionaryAcl == null) return false;
             var yazabilenler = acl.GetAccessRules(true, true, typeof(SecurityIdentifier))
                 .Cast<FileSystemAccessRule>().Where(k => k.AccessControlType == AccessControlType.Allow &&
-                    DestekPlani.Acl.Degistirebilir((int)k.FileSystemRights))
+                    UzakDestek.Acl.Degistirebilir((int)k.FileSystemRights))
                 .Select(k => k.IdentityReference.Value);
             var sahip = acl.GetOwner(typeof(SecurityIdentifier)).Value;
             if (benDe)
                 using (var hesap = WindowsIdentity.GetCurrent())
-                    if (sahip == hesap.User.Value) sahip = DestekPlani.Yoneticiler;
-            return DestekPlani.Acl.Guvenilir(sahip, yazabilenler);
+                    if (sahip == hesap.User.Value) sahip = UzakDestek.Yoneticiler;
+            return UzakDestek.Acl.Guvenilir(sahip, yazabilenler);
         }
 
         /// <summary>Sahip Yöneticiler, miras kapalı, Yöneticiler ve SYSTEM tam yetki; Users yalnız dizinin kendisini okur.</summary>
-        public static void AclUygula(string yol)
+        private static void AclUygula(string yol)
         {
             Yollar.BaglantiEngelle(yol);
             var dizin = new DirectoryInfo(yol);
             var yeni = new DirectorySecurity();
-            yeni.SetOwner(new SecurityIdentifier(DestekPlani.Yoneticiler));
+            yeni.SetOwner(new SecurityIdentifier(UzakDestek.Yoneticiler));
             yeni.SetAccessRuleProtection(true, false);
-            foreach (var sid in DestekPlani.Acl.TamYetkili)
+            foreach (var sid in UzakDestek.Acl.TamYetkili)
                 yeni.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.FullControl,
                     InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
             yeni.AddAccessRule(new FileSystemAccessRule(Kullanicilar,
@@ -56,7 +56,7 @@ namespace DeneyapOnar
         }
 
         /// <summary>Öğrenci oturumunda çalışan CLI önbelleği okuyup çalıştırabilmeli.</summary>
-        public static void CacheOkunur(string cache)
+        private static void CacheOkunur(string cache)
         {
             Yollar.BaglantiEngelle(cache);
             var depo = Directory.CreateDirectory(cache);
@@ -69,13 +69,14 @@ namespace DeneyapOnar
 
         private static bool Bagli(string yol) => (File.GetAttributes(yol) & FileAttributes.ReparsePoint) != 0;
 
-        private static bool SahipGuvenilir(string yol)
+        private static bool SahipGuvenilir(string yol, bool benDe = true)
         {
             try
             {
                 var sahip = Directory.GetAccessControl(yol, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
-                using (var hesap = WindowsIdentity.GetCurrent())
-                    return DestekPlani.Acl.TamYetkili.Contains(sahip.Value) || sahip == hesap.User;
+                if (UzakDestek.Acl.TamYetkili.Contains(sahip.Value)) return true;
+                if (!benDe) return false;
+                using (var hesap = WindowsIdentity.GetCurrent()) return sahip == hesap.User;
             }
             catch (UnauthorizedAccessException) { return false; }
         }
@@ -130,9 +131,37 @@ namespace DeneyapOnar
             }
             if (!SahipGuvenilir(yol)) Sahiplen(yol, log);
             AclUygula(yol);
+            YedegeTasi(yol, log.Add, "Güvenilmeyen dizin ayrıldı: ");
+        }
+
+        private static void YedegeTasi(string yol, Action<string> log, string ileti)
+        {
+            Yollar.BaglantiEngelle(yol);
             var yedek = yol + "." + Guid.NewGuid().ToString("N") + ".bak";
             Directory.Move(yol, yedek);
-            log.Add("Güvenilmeyen dizin ayrıldı: " + yedek);
+            log(ileti + yedek);
+        }
+
+        // SSH dizininde mevcut kullanıcının sahipliği de yeterli değildir.
+        // Güvenilir dizindeki dosyalar miras değişmeden önce ayrıca denetlenir.
+        public static void KoruVeAyir(string yol, Action<string> log, Action oncesi)
+        {
+            Yollar.BaglantiEngelle(yol);
+            if (!Directory.Exists(yol) || SahipGuvenilir(yol, benDe: false)) return;
+            oncesi();
+            Yollar.BaglantiEngelle(yol);
+            new Komut(log).Calistir(KomutPolitikasi.SahiplenmeIstegi(Komut.SistemAraci, yol, TimeSpan.FromMinutes(10)));
+            Kilitle(yol);
+            YedegeTasi(yol, log, "Güvenilmeyen SSH dizini ayrıldı: ");
+        }
+
+        public static void Kilitle(string yol)
+        {
+            Yollar.BaglantiEngelle(yol);
+            Directory.CreateDirectory(yol);
+            if (!SahipGuvenilir(yol))
+                throw new UnauthorizedAccessException("Dizin sahibi güvenilir değil: " + yol);
+            AclUygula(yol);
         }
 
         /// <summary>Uygulama başında bir kez çağrılır. Log dizini henüz yokken mesajları döndürür.</summary>

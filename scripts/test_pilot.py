@@ -15,11 +15,11 @@ class PilotTest(unittest.TestCase):
     def test_paket_ve_anahtar(self):
         pilot = oku("scripts/pilot-ssh-ac.ps1")
         paket, = [p for p in json.loads(oku("manifest.json"))["packages"] if p["id"] == "Win32-OpenSSH"]
-        anahtar = re.search(r'const string Anahtar = "([^"]+)"', oku("src/Core/DestekPlani.cs"))[1]
+        anahtar = re.search(r'const string Anahtar = "([^"]+)"', oku("src/Core/UzakDestek.cs"))[1]
         for ad, deger in (("MsiUrl", paket["url"]), ("MsiSha", paket["sha256"]), ("AnahtarSatiri", anahtar)):
             self.assertIn(f"${ad} = '{deger}'", pilot.splitlines())
 
     def test_kapatma_adlari(self):
-        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Destek/UzakDestek.cs", "src/Destek/kapat.ps1"):
+        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Core/UzakDestek.cs", "src/Destek/kapat.ps1"):
             self.assertEqual(set(re.findall(r"\bDeneyapOnar-SSH[\w-]*", oku(yol))),
                              {"DeneyapOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}, yol)

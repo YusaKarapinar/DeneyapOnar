@@ -48,7 +48,7 @@ public class KomutPolitikasiTests
     [InlineData(KomutAraci.ArduinoCli, 1, "arduino-cli başarısız. Çıkış kodu 1")]
     [InlineData(KomutAraci.ArduinoCli, 3010, "arduino-cli başarısız. Çıkış kodu 3010")]
     [InlineData(KomutAraci.ArduinoCli, 1641, "arduino-cli başarısız. Çıkış kodu 1641")]
-    [InlineData(KomutAraci.PowerShell, 1072, DestekPlani.BekleyenKurulum)]
+    [InlineData(KomutAraci.PowerShell, 1072, UzakDestek.BekleyenKurulum)]
     [InlineData(KomutAraci.PowerShell, 1, "Çıkış 1")]
     [InlineData(KomutAraci.Expand, 5, "expand başarısız. Çıkış kodu 5")]
     [InlineData(KomutAraci.Netsh, 1, "Çıkış 1")]

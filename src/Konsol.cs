@@ -28,17 +28,16 @@ namespace DeneyapOnar
                 oturum.Kaydet($"{Environment.MachineName} " + string.Join(" ", args));
                 if (secim.Islem == "--uzak-destek")
                 {
-                    var destek = new UzakDestek(Yaz);
+                    var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
                     if (secim.Hedef == "ac") destek.Ac();
                     if (secim.Hedef == "kapat")
                     {
                         Yaz("Uyarı: SSH kapatılıyor. Mevcut SSH bağlantınız kesilecek.");
                         destek.Kapat();
                     }
-                    var durum = DestekDurumu.Oku();
-                    Yaz(durum.Metin);
-                    return destek.YenidenBaslat || durum.Acik && (durum.Bitis == null || durum.Bitis <= DateTime.Now) ||
-                        (secim.Hedef == "ac" && !durum.Acik) || (secim.Hedef == "kapat" && durum.Acik) ? 1 : 0;
+                    var durum = destek.DurumOku();
+                    Yaz(durum.Metin(DateTime.Now));
+                    return durum.CikisKodu(secim.Hedef, destek.YenidenBaslat, DateTime.Now);
                 }
 
                 var teshis = oturum.Tara();
