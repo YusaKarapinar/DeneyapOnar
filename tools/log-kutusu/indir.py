@@ -29,6 +29,8 @@ def indir(adres, anahtar, kok):
     ):
         raise ValueError("Worker HTTPS kök adresi gerekli.")
     istemci = build_opener(YonlendirmeYok())
+    # Cloudflare, Python-urllib kimliğini bot sayıp 403 döndürür.
+    istemci.addheaders = [("User-Agent", "KartOnar-indir/1")]
     istek = Request(
         adres.rstrip("/") + "/liste?tumu=1",
         headers={"Authorization": "Bearer " + anahtar},
