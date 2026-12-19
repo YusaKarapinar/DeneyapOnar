@@ -84,6 +84,8 @@ namespace DeneyapOnar
                         CancellationToken.None, baslayanKontrol: adim =>
                         {
                             etkin = adim;
+                            esik = new KonsolEsigi();
+                            sonKalpAtisi = TimeSpan.Zero;
                             if (secim.Json) Bildir("hazirlaniyor");
                             else cikti(adim.KonsolSatiri);
                         },

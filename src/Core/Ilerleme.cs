@@ -32,6 +32,11 @@ namespace DeneyapOnar
 
         internal bool Yaz(IndirmeDurumu durum)
         {
+            if (durum.Gecen < son)
+            {
+                basamak = 0;
+                son = TimeSpan.Zero;
+            }
             var yeni = (durum.Yuzde ?? 0) / 10;
             if (!durum.Son && yeni <= basamak && (durum.Gecen - son).TotalSeconds < 5) return false;
             basamak = durum.Son ? 0 : yeni;

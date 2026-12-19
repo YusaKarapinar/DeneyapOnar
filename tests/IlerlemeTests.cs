@@ -42,6 +42,18 @@ public class IlerlemeTests
         Assert.True(esik.Yaz(new IndirmeDurumu(4, -1, Sn(6), true)));
     }
 
+    [Theory]
+    [InlineData(1000, 200, 1)]
+    [InlineData(1000, 200, 5)]
+    [InlineData(-1, 200, 5)]
+    public void YarimKalanIndirmeSonrakiAktarimiSusturmaz(long toplam, long alinan, int saniye)
+    {
+        var esik = new KonsolEsigi();
+        Assert.True(esik.Yaz(new IndirmeDurumu(900, 1000, Sn(120), false)));
+        Assert.True(esik.Yaz(new IndirmeDurumu(alinan, toplam, Sn(saniye), false)));
+        Assert.False(esik.Yaz(new IndirmeDurumu(alinan + 1, toplam, Sn(saniye + 1), false)));
+    }
+
     [Fact]
     public void AkimSonundaIptalBasariBildirmez()
     {
@@ -86,7 +98,7 @@ public class IlerlemeTests
     }
 
     [Fact]
-    public void StagingYalnizBuyumeyiBildirir()
+    public void StagingKisaDuraklamadaIndirmeFaziniKorur()
     {
         using var ortam = new OnarimOrtami();
         var dizin = Directory.CreateDirectory(Path.Combine(ortam.KorumaliKok, "staging"));
@@ -96,9 +108,10 @@ public class IlerlemeTests
         Assert.Null(olcum.Olc(dizin.FullName, Sn(1)));
         File.WriteAllBytes(yol, [1, 2, 3, 4]);
         Assert.Equal(50, olcum.Olc(dizin.FullName, Sn(2))?.Yuzde);
-        Assert.Null(olcum.Olc(dizin.FullName, Sn(3)));
+        Assert.Equal(50, olcum.Olc(dizin.FullName, Sn(3))?.Yuzde);
         File.WriteAllBytes(yol, [1, 2, 3, 4, 5, 6]);
         Assert.True(olcum.Olc(dizin.FullName, Sn(4))?.Son);
+        Assert.Null(olcum.Olc(dizin.FullName, Sn(4.5)));
         dizin.Delete(true);
         Assert.Null(olcum.Olc(dizin.FullName, Sn(5)));
     }
@@ -129,14 +142,18 @@ public class IlerlemeTests
             File.WriteAllBytes(yol, new byte[12345]);
             k.KalpAtisi(Sn(1));
             k.KalpAtisi(Sn(2));
+            k.KalpAtisi(Sn(4));
+            k.KalpAtisi(Sn(5));
         };
         var olaylar = new List<IndirmeDurumu>();
         var sureler = new List<TimeSpan>();
         var sonuc = new Oturum(ortam).Onar(OnarimHedefi.Tek("deneyap:esp32"), _ => true, false,
             default, indirme: olaylar.Add, kalpAtisi: sureler.Add);
         Assert.False(sonuc.HataVar);
-        Assert.Null(Assert.Single(olaylar, o => o.Alinan == 12345).Yuzde);
-        Assert.Equal(Sn(2), Assert.Single(sureler));
+        var staging = olaylar.Where(o => o.Alinan == 12345).ToArray();
+        Assert.Equal(new[] { Sn(1), Sn(2), Sn(4) }, staging.Select(o => o.Gecen));
+        Assert.All(staging, o => Assert.Null(o.Yuzde));
+        Assert.Equal(Sn(5), Assert.Single(sureler));
     }
 
     [Fact]

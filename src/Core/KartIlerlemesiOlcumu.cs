@@ -10,6 +10,8 @@ namespace DeneyapOnar
         private readonly long? toplam;
         private readonly IlerlemeHesabi hesap = new IlerlemeHesabi();
         private long onceki;
+        private TimeSpan sonBuyume;
+        private static readonly TimeSpan Durgunluk = TimeSpan.FromSeconds(4);
 
         internal KartIlerlemesiOlcumu(IReadOnlyDictionary<string, long> baslangic, long? toplam)
         {
@@ -38,10 +40,15 @@ namespace DeneyapOnar
                     alinan = checked(alinan + Math.Max(0, dosya.Value - eski));
                 }
                 // Geçici arşiv yeniden adlandırılırken bir örnek eksik olabilir.
-                if (alinan < onceki) return null;
+                alinan = Math.Max(alinan, onceki);
                 var durum = hesap.Olc(sure, alinan, toplam ?? 0, alinan == toplam);
-                if (alinan == onceki) return null;
-                onceki = alinan;
+                if (alinan > onceki)
+                {
+                    sonBuyume = sure;
+                    onceki = alinan;
+                }
+                else if (onceki == 0 || durum.Son || sure - sonBuyume >= Durgunluk)
+                    return null;
                 return durum;
             }
             catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
