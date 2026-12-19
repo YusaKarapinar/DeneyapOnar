@@ -197,6 +197,17 @@ public class TeshisTests
     }
 
     [Fact]
+    public void MesgulPortSahibiGorunur()
+    {
+        var sistem = new Sahte { Aygitlar = new[] {
+            new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = 0, Ad = "COM4", Sahip = "terminal (42)" }
+        } };
+        var sonuc = new PortKontrol(sistem, m).Calistir();
+        Assert.Equal(Durum.Hata, sonuc.Durum);
+        Assert.Contains("terminal (42)", sonuc.Mesaj);
+    }
+
+    [Fact]
     public void BilesikAygit()
     {
         var s = new Sahte { Aygitlar = new[] {
