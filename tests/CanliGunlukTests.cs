@@ -65,7 +65,7 @@ namespace DeneyapOnar
             log.Ekle(@"C:\Windows\System32\expand.exe -F:* x");
             Assert.Contains("CH340 sürücüsü hazırlanıyor", log.YeniOzet());
             log.Ekle(@"C:\Windows\System32\pnputil.exe /add-driver x");
-            log.Ekle("pnputil çıkış 0 • 45 ms");
+            log.Ekle(KomutPolitikasi.BitisLogu(new KomutIstegi(KomutAraci.Pnputil, @"C:\Windows\System32\pnputil.exe", "/add-driver x"), 0, 45));
             var ara = log.YeniOzet();
             Assert.Contains("⟳ CH340 sürücüsü Windows’a kuruluyor", ara);
             Assert.DoesNotContain("hazırlanıyor", ara);
@@ -123,6 +123,19 @@ namespace DeneyapOnar
             log.Ekle("son");
             Assert.Equal("son" + Environment.NewLine, log.Sonraki(100));
             Assert.Equal("ab🔧cd\r\nef" + Environment.NewLine + "son" + Environment.NewLine, log.ToString());
+        }
+
+        [Fact]
+        public void NsisZamanAsimiEksikIdeOnerisiUretmez()
+        {
+            var istek = new KomutIstegi(KomutAraci.Nsis, @"C:\Program Files\Arduino IDE\Uninstall Arduino IDE.exe", "/S");
+            var mesaj = KomutPolitikasi.ZamanAsimiMesaji(istek);
+            Assert.Equal("NSIS 30 dakika içinde tamamlanmadı.", mesaj);
+            var log = new CanliGunluk();
+            log.Ekle("Arduino IDE • " + mesaj, onarimHatasi: true);
+            var ozet = log.YeniOzet();
+            Assert.Contains("✕ Arduino IDE tamamlanamadı.", ozet);
+            Assert.DoesNotContain("Arduino IDE’yi yükleyip", ozet);
         }
     }
 }

@@ -22,6 +22,7 @@ namespace DeneyapOnar
         public KomutAraci Arac { get; }
         public string Exe { get; }
         public string Arguman { get; }
+        public string Ad { get; set; }
         public string LogMetni { get; set; }
         public bool KullaniciOturumu { get; set; }
         public TimeSpan SureSiniri { get; set; } = TimeSpan.FromMinutes(30);
@@ -100,6 +101,28 @@ namespace DeneyapOnar
                 default: return "komut";
             }
         }
+
+        public static string GorunenAd(KomutIstegi istek) =>
+            !string.IsNullOrEmpty(istek.Ad) ? istek.Ad
+            : istek.CiktiyiLogla ? AracAdi(istek.Arac) : DosyaAdi(istek.Exe);
+
+        private static string DosyaAdi(string yol) =>
+            yol.Substring(Math.Max(yol.LastIndexOf('/'), yol.LastIndexOf('\\')) + 1);
+
+        public static string SureMetni(TimeSpan sure) =>
+            sure.TotalMinutes >= 1 && sure.Seconds == 0
+                ? (int)sure.TotalMinutes + " dakika"
+                : Math.Max(1, (int)Math.Ceiling(sure.TotalSeconds)) + " saniye";
+
+        public static string BitisLogu(KomutIstegi istek, int? kod, long ms)
+        {
+            var ad = GorunenAd(istek);
+            var ayirici = istek.CiktiyiLogla ? " " : " • ";
+            return ad + ayirici + "çıkış " + (kod?.ToString() ?? "alınamadı") + " • " + ms + " ms";
+        }
+
+        public static string ZamanAsimiMesaji(KomutIstegi istek) =>
+            GorunenAd(istek) + " " + SureMetni(istek.SureSiniri) + " içinde tamamlanmadı.";
 
         public static bool MsiYenidenBaslat(int kod) => kod == 3010 || kod == 1641;
 

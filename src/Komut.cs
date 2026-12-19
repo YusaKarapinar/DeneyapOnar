@@ -38,7 +38,6 @@ namespace DeneyapOnar
             if (istek == null) throw new ArgumentNullException(nameof(istek));
             if (istek.KullaniciOturumu && profil == null)
                 throw new InvalidOperationException("Kullanıcı oturumu için hedef profil gerekli.");
-            var exeAdi = Path.GetFileName(istek.Exe);
             var logSatiri = istek.LogMetni ?? (istek.Exe + " " + istek.Arguman).TrimEnd();
             if (logSatiri.Length > 0) log(logSatiri);
             var saat = Stopwatch.StartNew();
@@ -55,8 +54,8 @@ namespace DeneyapOnar
                     return sonuc;
                 }
                 catch (OperationCanceledException) when (!iptal.IsCancellationRequested)
-                { throw new TimeoutException(exeAdi + " " + SureMetni(istek.SureSiniri) + " içinde tamamlanmadı."); }
-                finally { log($"{exeAdi} • çıkış {kod?.ToString() ?? "alınamadı"} • {saat.ElapsedMilliseconds} ms"); }
+                { throw new TimeoutException(KomutPolitikasi.ZamanAsimiMesaji(istek)); }
+                finally { log(KomutPolitikasi.BitisLogu(istek, kod, saat.ElapsedMilliseconds)); }
         }
 
         private static Encoding Kodlama(KomutAraci arac)
@@ -66,11 +65,6 @@ namespace DeneyapOnar
             if (KomutPolitikasi.Utf8Kodlama(arac)) return Encoding.UTF8;
             return null;
         }
-
-        private static string SureMetni(TimeSpan sure) =>
-            sure.TotalMinutes >= 1 && sure.Seconds == 0
-                ? (int)sure.TotalMinutes + " dakika"
-                : Math.Max(1, (int)Math.Ceiling(sure.TotalSeconds)) + " saniye";
 
         private KomutSonucu Dogrudan(KomutIstegi istek, Encoding kodlama, CancellationToken token)
         {

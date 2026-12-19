@@ -184,4 +184,27 @@ public class KomutPolitikasiTests
             KomutPolitikasi.Sahiplen(eksik, _ => throw new FileNotFoundException("yok"), @"C:\x", _ => { }));
         Assert.IsType<FileNotFoundException>(h2.InnerException);
     }
+
+    [Fact]
+    public void BitisVeZamanAsimiBicimiCagiranYolunaGoreKorunur()
+    {
+        var nsis = new KomutIstegi(KomutAraci.Nsis, @"C:\Program Files\Arduino IDE\Uninstall Arduino IDE.exe", "/S");
+        Assert.Equal("NSIS çıkış 0 • 120 ms", KomutPolitikasi.BitisLogu(nsis, 0, 120));
+        Assert.Equal("NSIS 30 dakika içinde tamamlanmadı.", KomutPolitikasi.ZamanAsimiMesaji(nsis));
+
+        var pnp = new KomutIstegi(KomutAraci.Pnputil, @"C:\Windows\System32\pnputil.exe", "/add-driver x");
+        Assert.Equal("pnputil çıkış 0 • 45 ms", KomutPolitikasi.BitisLogu(pnp, 0, 45));
+
+        var ps = new KomutIstegi(KomutAraci.PowerShell, @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "-EncodedCommand x")
+        {
+            CiktiyiLogla = false,
+            SureSiniri = TimeSpan.FromMinutes(10)
+        };
+        Assert.Equal("powershell.exe • çıkış 0 • 42 ms", KomutPolitikasi.BitisLogu(ps, 0, 42));
+        Assert.Equal("powershell.exe • çıkış alınamadı • 10 ms", KomutPolitikasi.BitisLogu(ps, null, 10));
+        Assert.Equal("powershell.exe 10 dakika içinde tamamlanmadı.", KomutPolitikasi.ZamanAsimiMesaji(ps));
+
+        var ozel = new KomutIstegi(KomutAraci.Varsayilan, "foo.exe", "") { Ad = "özel-araç" };
+        Assert.Equal("özel-araç çıkış 0 • 5 ms", KomutPolitikasi.BitisLogu(ozel, 0, 5));
+    }
 }
