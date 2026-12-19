@@ -1,0 +1,89 @@
+{
+  "packages": [
+    {
+      "id": "arduino-ide",
+      "version": "2.3.11",
+      "url": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.msi",
+      "sha256": "5a5c69bb46c4f3cfcd64400f02e0e5cef62ddda31a234d73856f36727914006f"
+    },
+    {
+      "id": "arduino-cli",
+      "version": "1.6.1",
+      "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.1/arduino-cli_1.6.1_Windows_64bit.zip",
+      "sha256": "af2575009a30a0e7963985322857c8ec2439f8ed026c06f293219ee314f99d87"
+    },
+    {
+      "id": "Win32-OpenSSH",
+      "version": "10.4.0.0p1-Preview",
+      "url": "https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64-v10.4.0.0.msi",
+      "sha256": "788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9"
+    },
+    {
+      "id": "deneyap:esp32",
+      "version": "2.1.1",
+      "index": "https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json",
+      "url": "https://github.com/deneyapkart/deneyapkart-arduino-core/releases/download/2.1.1/deneyapkart-2.1.1.zip",
+      "sha256": "4ce44ea595615cacb1a13a46402bd99d7a779ec1685811b47f6233f5d242f4c5"
+    },
+    {
+      "id": "arduino:avr",
+      "version": "1.8.8",
+      "index": "https://downloads.arduino.cc/packages/package_index.json",
+      "url": "https://downloads.arduino.cc/cores/staging/avr-1.8.8.tar.bz2",
+      "sha256": "a234c2a43dcd01ce54be665806f183b8e6ec4e966d2e3e0c3358b63023d6390c"
+    },
+    {
+      "id": "CP210x",
+      "version": "11.6.0",
+      "url": "https://www.silabs.com/documents/public/software/CP210x_Universal_Windows_Driver.zip",
+      "sha256": null,
+      "dogrulanmadi": "Üreticinin sunucusu Access Denied döndürdü."
+    },
+    {
+      "id": "CH340",
+      "version": "4.0",
+      "url": "https://www.wch-ic.com/downloads/CH341SER_ZIP.html",
+      "sha256": null,
+      "dogrulanmadi": "Resmi indirme sayfasında özet yok. ZIP dosyası alınamadı."
+    }
+  ],
+  "boards": [
+    {
+      "name": "Deneyap Kart",
+      "chip": "CP210x",
+      "usb": [
+        "10C4:EA60"
+      ]
+    },
+    {
+      "name": "Deneyap Kart 1A",
+      "chip": "CP210x",
+      "usb": [
+        "10C4:EA60"
+      ]
+    },
+    {
+      "name": "Deneyap Kart 1A v2",
+      "chip": "ESP32-S3 USB CDC",
+      "usb": [
+        "303A:8147",
+        "303A:1001"
+      ]
+    },
+    {
+      "name": "Arduino Uno R3",
+      "chip": "ATmega16U2",
+      "usb": [
+        "2341:0043",
+        "2A03:0043"
+      ]
+    },
+    {
+      "name": "Arduino Uno klon",
+      "chip": "CH340",
+      "usb": [
+        "1A86:7523"
+      ]
+    }
+  ]
+}
