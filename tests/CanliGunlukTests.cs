@@ -24,6 +24,20 @@ namespace DeneyapOnar
             Assert.DoesNotContain("⟳", ozet);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TekKayittakiCokSatirliHataBirKezOzetlenir(bool onarimHatasi)
+        {
+            var log = new CanliGunluk();
+            const string mesaj = "Hata • CLI başarısız\r\nException: ayrıntı\nUSB | Hata | bağlantı yok";
+            log.Ekle(mesaj, onarimHatasi);
+            Assert.Equal(1, log.YeniOzet().Split('✕').Length - 1);
+            Assert.Equal(mesaj + Environment.NewLine, log.ToString());
+            log.Ekle("Hata ikinci kayıt");
+            Assert.Equal(2, log.YeniOzet().Split('✕').Length - 1);
+        }
+
         [Fact]
         public void PaketlerBagimsizBirlesirVeHamVeriKorunur()
         {

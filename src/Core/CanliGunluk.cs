@@ -63,7 +63,7 @@ namespace DeneyapOnar
             degisti = true;
         }
 
-        private void Ozetle(string satir, ref string saat, bool onarimHatasi)
+        private void Ozetle(string satir, ref string saat, bool onarimHatasi, ref bool hataYazildi)
         {
             if (satir.Length >= 20 && satir[10] == 'T' && satir[19] == ' ' &&
                 DateTime.TryParseExact(satir.Substring(0, 19), "s", System.Globalization.CultureInfo.InvariantCulture,
@@ -78,6 +78,8 @@ namespace DeneyapOnar
             else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
             {
                 bool hata = sonuc[1] == "Hata";
+                if (hata && hataYazildi) return;
+                hataYazildi |= hata;
                 var oneri = Regex.IsMatch(satir, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
                     ? "USB kablosunu kontrol edip kartı yeniden bağlayın."
                     : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
@@ -114,6 +116,8 @@ namespace DeneyapOnar
             else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
                 satir.Contains("Exception:") || satir == DestekPlani.BekleyenKurulum || onarimHatasi)
             {
+                if (hataYazildi) return;
+                hataYazildi = true;
                 var oneri = YenidenBaslatma(satir) ? "Bilgisayarı yeniden başlatın."
                     : satir.Contains("Arduino IDE.exe") ? "Arduino IDE’yi yükleyip yeniden deneyin."
                     : "Teknik detayı kontrol edin ve logu kopyalayıp destek ekibiyle paylaşın.";
@@ -135,8 +139,9 @@ namespace DeneyapOnar
                 metin.AppendLine(satir);
                 zaman = default;
                 string saat = "";
+                bool hataYazildi = false;
                 foreach (var parca in (satir ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                    Ozetle(parca, ref saat, onarimHatasi);
+                    Ozetle(parca, ref saat, onarimHatasi, ref hataYazildi);
             }
         }
 
