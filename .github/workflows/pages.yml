@@ -29,7 +29,7 @@ jobs:
           # .txt: GitHub Pages text/plain sunar; irm metin olarak alir.
           cp scripts/pilot-ssh-ac.ps1 site/ac.txt
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>DeneyapOnar</title>' \
-            '<p>Yonetici PowerShell: <code>irm yusakarapinar.github.io/DeneyapOnar/ac.txt | iex</code></p>' \
+            '<p>Yonetici PowerShell: <code>irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex</code></p>' \
             '<p><a href="https://github.com/YusaKarapinar/DeneyapOnar">Kaynak</a></p>' > site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
