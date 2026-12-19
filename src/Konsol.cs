@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace DeneyapOnar
 {
@@ -18,12 +19,32 @@ namespace DeneyapOnar
             if (handle == IntPtr.Zero || handle == new IntPtr(-1)) AttachConsole(uint.MaxValue);
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
             var secim = Secenekler.Oku(args);
+            if (secim?.Islem == "--surum")
+            {
+                Console.WriteLine(new WindowsGuncellemeOrtami().MevcutSurum);
+                return 0;
+            }
             var oturum = new Oturum(new WindowsOturumOrtami(), logHatasi: Console.Error.WriteLine);
             void Yaz(string satir) { Console.WriteLine(satir); oturum.Kaydet(satir); }
 
             try
             {
                 if (secim == null) return KullanimYaz(Console.WriteLine);
+                if (secim.Islem == "--guncelle")
+                {
+                    var ortam = new WindowsGuncellemeOrtami();
+                    var sonuc = Guncelleme.KontrolEt(ortam, secim.OnSurum, CancellationToken.None);
+                    if (!sonuc.GuncellemeVar) Console.WriteLine("Güncel: " + sonuc.MevcutSurum);
+                    else if (secim.Kontrol) Console.WriteLine("Yeni sürüm var: " + sonuc.YeniSurum.Surum);
+                    else
+                    {
+                        oturum.CalismaDiziniHazirla(secim.Yazan);
+                        var surum = Guncelleme.Uygula(ortam, sonuc.YeniSurum, false, s => oturum.Kaydet(s),
+                            null, CancellationToken.None);
+                        Yaz($"Güncellendi: {sonuc.MevcutSurum} → {surum}");
+                    }
+                    return 0;
+                }
                 oturum.CalismaDiziniHazirla(secim.Yazan, yeniLogDosyasi: true, uyari: Console.Error.WriteLine);
                 oturum.Kaydet($"{Environment.MachineName} " + string.Join(" ", args));
                 if (secim.Islem == "--uzak-destek")

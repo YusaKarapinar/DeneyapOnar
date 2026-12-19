@@ -6,9 +6,10 @@ namespace DeneyapOnar
     public sealed class Secenekler
     {
         public string Islem, Hedef;
-        public bool Json, Zorla;
+        public bool Json, Zorla, Kontrol, OnSurum;
 
-        public bool Yazan => Islem == "--onar" || (Islem == "--uzak-destek" && Hedef == "ac");
+        public bool Yazan => (Islem == "--guncelle" && !Kontrol) ||
+            Islem == "--onar" || (Islem == "--uzak-destek" && Hedef == "ac");
 
         public OnarimHedefi HedefSec() =>
             Hedef == "hepsi" ? OnarimHedefi.Tumu() : OnarimHedefi.Tek(Hedef);
@@ -27,6 +28,11 @@ namespace DeneyapOnar
                     s.Zorla = args.Skip(2).Contains("--zorla");
                     return args.Length == 2 + (s.Json ? 1 : 0) + (s.Zorla ? 1 : 0) &&
                         Kontroller.GecerliOnarimHedefi(s.Hedef) ? s : null;
+                case "--guncelle":
+                    s.Kontrol = args.Contains("--kontrol");
+                    s.OnSurum = args.Contains("--on-surum");
+                    return args.Length == 1 + (s.Kontrol ? 1 : 0) + (s.OnSurum ? 1 : 0) ? s : null;
+                case "--surum":
                 case "--bildir":
                     return args.Length == 1 ? s : null;
                 case "--uzak-destek":

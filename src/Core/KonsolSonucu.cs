@@ -12,7 +12,7 @@ namespace DeneyapOnar
     {
         internal static int KullanimYaz(Action<string> yaz)
         {
-            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] [--json] | --uzak-destek ac|kapat|durum | --bildir");
+            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] [--json] | --uzak-destek ac|kapat|durum | --bildir | --surum | --guncelle [--kontrol] [--on-surum]");
             return 2;
         }
 

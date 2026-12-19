@@ -46,6 +46,7 @@ namespace DeneyapOnar
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             Text = "DeneyapOnar • Kurulum teşhisi";
             ArayuzuKur();
+            guncelle.Click += async (s, e) => await Guncelle();
             hepsi.Click += async (s, e) =>
             {
                 var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
@@ -92,7 +93,7 @@ namespace DeneyapOnar
             {
                 akit.Start();
                 saat.Start();
-                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()));
+                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()), SurumDenetle());
             };
         }
 
