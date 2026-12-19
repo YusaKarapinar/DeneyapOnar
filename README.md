@@ -28,7 +28,7 @@ dotnet test
 
 ## Onarım
 
-Önce çalışmalarınızı kaydedin. Hedef hesabı onay ekranından kontrol edin. “Hepsini onar” yalnız kırmızı ve desteklenen satırları çalıştırır. Farklı sürümleri ve sağlıklı görünen IDE’yi satır düğmesinden onarabilirsiniz. İptal etkin kurucunun bitmesini bekler.
+Önce çalışmalarınızı kaydedin. Hedef hesabı onay ekranından kontrol edin. “Hepsini onar” yalnız kırmızı ve desteklenen satırları çalıştırır. Farklı sürümleri ve sağlıklı görünen IDE’yi satır düğmesinden onarabilirsiniz. Pencere başlığı etkin adımı gösterir (ör. `Adım 2/3 · Arduino IDE`). Her ara teşhiste kalan onarımlara göre toplam güncellenir. Uygulamanın doğrudan indirdiği dosyalar için pencere ve CLI aktarılan miktarı ve ortalama hızı gösterir. Sunucu boyutu bildirirse yüzde de görünür. 100 ms’den kısa indirmelerde hız gösterilmez. İptal etkin kurucunun bitmesini bekler.
 
 IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\DeneyapOnar\yedek\yyyyMMdd-HHmmss-fff-GUID altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız Deneyap URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
 
@@ -94,7 +94,7 @@ Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki
 .\DeneyapOnar.exe --uzak-destek durum | Out-Host
 ~~~
 
-Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+`--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. --zorla yalnız --onar komutunun sonunda kullanılır. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
 
 Çıkış kodu 0 başarı, 1 hata veya uyarı, 2 kullanım hatasıdır. Onarım sonundaki genel teşhis de çıkış koduna dahildir. JSON çıktısı id, durum ve mesaj alanlarını içerir. Loglar ProgramData\DeneyapOnar\logs altındadır.
 

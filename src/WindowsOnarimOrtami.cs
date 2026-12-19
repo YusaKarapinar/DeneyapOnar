@@ -18,31 +18,18 @@ namespace DeneyapOnar
         public void KorumaliYolDogrula(string yol) => KorumaliDizin.Dogrula(yol);
         public void OgrenciYazmaIzniDogrula(string yol, string sid) => YazmaIzni.Dogrula(yol, sid);
 
-        public void Indir(Uri url, Stream hedef, CancellationToken iptal)
+        public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir)
         {
             var istek = WebRequest.CreateHttp(url);
             istek.ReadWriteTimeout = 30000;
             using (iptal.Register(istek.Abort))
                 try
                 {
-                    Indir(istek, hedef, iptal);
+                    using (var yanit = istek.GetResponse())
+                    using (var kaynak = yanit.GetResponseStream())
+                        IndirmeDurumu.Kopyala(kaynak, hedef, yanit.ContentLength, iptal, bildir);
                 }
                 catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
-        }
-
-        private static void Indir(HttpWebRequest istek, Stream hedef, CancellationToken iptal)
-        {
-            using (var yanit = istek.GetResponse())
-            using (var kaynak = yanit.GetResponseStream())
-            {
-                var tampon = new byte[81920];
-                int n;
-                while ((n = kaynak.Read(tampon, 0, tampon.Length)) > 0)
-                {
-                    iptal.ThrowIfCancellationRequested();
-                    hedef.Write(tampon, 0, n);
-                }
-            }
         }
 
         private static void Kapat(Process surec, string neden, Func<string, bool> sor, Action<string> log)

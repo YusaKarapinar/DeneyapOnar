@@ -43,8 +43,17 @@ namespace DeneyapOnar
             catch (InvalidOperationException) when (!IsHandleCreated || IsDisposed || Disposing) { }
         }
 
+        private void IndirmeyiGoster(IndirmeDurumu durum) => Arayuzde(() =>
+        {
+            if (dur?.IsCancellationRequested != false) return;
+            bilgi.Text = durum.Metin;
+            ilerleme.Style = durum.Yuzde.HasValue ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            ilerleme.Value = durum.Yuzde ?? 0;
+        });
+
         private void AdimiGoster(string ad) => Arayuzde(() =>
         {
+            ilerleme.Style = ProgressBarStyle.Marquee;
             if (dur?.IsCancellationRequested != true) bilgi.Text = ad;
         });
 

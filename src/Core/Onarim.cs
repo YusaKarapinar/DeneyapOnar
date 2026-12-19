@@ -14,7 +14,7 @@ namespace DeneyapOnar
         string KorumaliKok { get; }
         string GenelIdeDizini { get; }
         string SistemAraci(string ad);
-        void Indir(Uri url, Stream hedef, CancellationToken iptal);
+        void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir);
         void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log);
         // İlk sahip sorgusunun hatası diğer portları engellemez. Kapatma hataları yayılır.
         string PortSahipleriniKapat(string port, Func<string, bool> sor, Action<string> log);
@@ -33,10 +33,12 @@ namespace DeneyapOnar
         private readonly Func<string, bool> sor;
         private readonly Action<string> log;
         private readonly bool etkilesimli;
+        private readonly Action<IndirmeDurumu> indirme;
         public bool YenidenBaslat { get; private set; }
 
         public OnarimMotoru(Profil profil, Manifest manifest, ISistem sistem, IKomut komut,
-            IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli)
+            IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli,
+            Action<IndirmeDurumu> indirme = null)
         {
             this.profil = profil;
             this.manifest = manifest;
@@ -46,6 +48,7 @@ namespace DeneyapOnar
             this.sor = sor;
             this.log = log;
             this.etkilesimli = etkilesimli;
+            this.indirme = indirme;
         }
 
         public void Calistir(IKontrol kontrol, CancellationToken iptal, Action<string> adim)
@@ -70,7 +73,7 @@ namespace DeneyapOnar
             new PaketDeposu(ortam.PayloadDizini, Path.Combine(ortam.KorumaliKok, "cache"), (url, hedef) =>
             {
                 log(GunlukSatiri.Indiriliyor(url));
-                ortam.Indir(url, hedef, iptal);
+                ortam.Indir(url, hedef, iptal, indirme);
             });
 
         private void IdeKapat() => ortam.SurecleriKapat(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" },

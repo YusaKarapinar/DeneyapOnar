@@ -60,6 +60,22 @@ namespace DeneyapOnar
         }
     }
 
+    public readonly struct OnarimAdimi
+    {
+        public string Ad { get; }
+        public int Sira { get; }
+        public int Toplam { get; }
+        public string Baslik => $"Adım {Sira}/{Toplam} · {Ad}";
+        public string KonsolSatiri => $"[{Sira}/{Toplam}] {Ad}";
+
+        public OnarimAdimi(string ad, int sira, int toplam)
+        {
+            Ad = ad;
+            Sira = sira;
+            Toplam = toplam;
+        }
+    }
+
     public sealed class OnarimOturumSonucu
     {
         public TeshisSonucu SonTeshis { get; }
@@ -241,11 +257,12 @@ namespace DeneyapOnar
             Func<string, bool> sor,
             bool etkilesimli,
             CancellationToken iptal,
-            Action<string> baslayanKontrol = null,
+            Action<OnarimAdimi> baslayanKontrol = null,
             Action<string> adim = null,
             Action<string> mesaj = null,
             Action<TeshisSonucu> teshisGuncellendi = null,
-            bool iptaliYay = false)
+            bool iptaliYay = false,
+            Action<IndirmeDurumu> indirme = null)
         {
             if (hedef == null) throw new ArgumentNullException(nameof(hedef));
             if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi);
@@ -284,11 +301,16 @@ namespace DeneyapOnar
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
+            void IndirmeBildir(IndirmeDurumu durum)
+            {
+                if (durum.Son) Kaydet(durum.Metin, ozetle: false);
+                indirme?.Invoke(durum);
+            }
             var profil = SonTeshis.Profil;
             var manifest = SonTeshis.Manifest;
             var araclar = ortam.OnarimOlustur(profil, Log, iptal);
             var motor = new OnarimMotoru(profil, manifest, ortam.SistemOlustur(manifest, profil),
-                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli);
+                araclar.Komut, araclar.Ortam, sor, Log, etkilesimli, IndirmeBildir);
             bool hataVar = false;
             bool yenidenBaslat = false;
             bool durduruldu = false;
@@ -301,7 +323,11 @@ namespace DeneyapOnar
                 var kontrol = aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
                 bool sidUyusmadi = false;
-                baslayanKontrol?.Invoke(kontrol.Ad);
+                // Ara teşhis kalan hedefleri değiştirebilir. Denenenleri tekrar sayma.
+                int kalan = hedef.Hepsi
+                    ? SonTeshis.Satirlar.Count(s => s.TopluUygun && !denenenler.Contains(s.Kimlik))
+                    : 0;
+                baslayanKontrol?.Invoke(new OnarimAdimi(kontrol.Ad, denenenler.Count, denenenler.Count + kalan));
                 try
                 {
                     if (ortam.ProfilBul(s => Kaydet(s)).Sid != sid)

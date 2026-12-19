@@ -71,10 +71,12 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public IEnumerable<string> PaketSurumleri(Paket paket) =>
         KuruluPaketler.Contains(paket.id) ? [paket.version] : [];
 
-    public void Indir(Uri url, Stream hedef, CancellationToken iptal)
+    public void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir)
     {
         hedef.Write(Dosyalar[url]);
         Indirmede?.Invoke(iptal);
+        var boyut = Dosyalar[url].LongLength;
+        bildir?.Invoke(new IndirmeDurumu(boyut, boyut, TimeSpan.Zero, true));
     }
 
     public void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log) => KapatmaSayisi++;

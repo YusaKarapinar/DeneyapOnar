@@ -47,7 +47,8 @@ namespace DeneyapOnar
                         return true;
                     }
                     var onarim = oturum.Onar(secim.HedefSec(), Onay, etkilesimli: false,
-                        CancellationToken.None, mesaj: cikti, iptaliYay: true);
+                        CancellationToken.None, baslayanKontrol: adim => cikti(adim.KonsolSatiri),
+                        mesaj: cikti, iptaliYay: true, indirme: durum => cikti(durum.Metin));
                     teshis = onarim.SonTeshis;
                     hataVar = onarim.HataVar || onarim.YenidenBaslat || onarim.Durduruldu;
                 }

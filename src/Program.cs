@@ -194,6 +194,7 @@ namespace DeneyapOnar
             ozet.Clear();
             kopyala.Enabled = false;
             geriBildirim.Text = "";
+            var pencereBasligi = Text;
             bilgi.Text = hedef == null ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
             try
             {
@@ -206,8 +207,13 @@ namespace DeneyapOnar
                     else
                     {
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, dur.Token,
-                            baslayanKontrol: ad => Arayuzde(() => Onariliyor(ad)),
+                            baslayanKontrol: adim => Arayuzde(() =>
+                            {
+                                Text = adim.Baslik + " • DeneyapOnar";
+                                Onariliyor(adim.Ad);
+                            }),
                             adim: AdimiGoster,
+                            indirme: IndirmeyiGoster,
                             teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
                         lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
                         if (sonuc.Durduruldu) dur.Cancel();
@@ -228,6 +234,8 @@ namespace DeneyapOnar
             }
             finally
             {
+                Text = pencereBasligi;
+                ilerleme.Style = ProgressBarStyle.Marquee;
                 OnarDugmeleriniAyarla(true);
                 ac.Enabled = kapat.Enabled = bildir.Enabled = true;
                 GunluguAkit();
