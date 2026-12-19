@@ -179,19 +179,24 @@ namespace DeneyapOnar
             return new KomutSonucu(ham.Kod, ham.Cikti, ham.Hata, karar.YenidenBaslat);
         }
 
-        /// <summary>KorumaliDizin sahiplik devri: 60 sn, yalnız hatada stderr loglanır, tüm arızalar UnauthorizedAccessException olur.</summary>
-        public static void Sahiplen(IKomut komut, Func<string, string> sistemAraci, string yol, Action<string> log)
+        internal static KomutIstegi SahiplenmeIstegi(Func<string, string> sistemAraci, string yol, TimeSpan sure)
         {
             // /R yok: özyineleme bağlantıları izleyip dizin dışındaki dosyaların sahipliğini alabilir.
             var arg = "/A /F \"" + yol + "\"";
+            return new KomutIstegi(KomutAraci.Takeown, sistemAraci("takeown.exe"), arg)
+            {
+                LogMetni = "takeown " + arg,
+                SureSiniri = sure,
+                CiktiyiLogla = false
+            };
+        }
+
+        /// <summary>KorumaliDizin sahiplik devri: 60 sn, yalnız hatada stderr loglanır, tüm arızalar UnauthorizedAccessException olur.</summary>
+        public static void Sahiplen(IKomut komut, Func<string, string> sistemAraci, string yol, Action<string> log)
+        {
             try
             {
-                var sonuc = komut.HamCalistir(new KomutIstegi(KomutAraci.Takeown, sistemAraci("takeown.exe"), arg)
-                {
-                    LogMetni = "takeown " + arg,
-                    SureSiniri = TimeSpan.FromSeconds(60),
-                    CiktiyiLogla = false
-                });
+                var sonuc = komut.HamCalistir(SahiplenmeIstegi(sistemAraci, yol, TimeSpan.FromSeconds(60)));
                 if (sonuc.Kod != 0)
                 {
                     if (!string.IsNullOrWhiteSpace(sonuc.Hata)) log?.Invoke(sonuc.Hata.Trim());

@@ -11,7 +11,7 @@ namespace DeneyapOnar
     {
         public string MakineAdi => Environment.MachineName;
         public string UygulamaSurumu => FileVersionInfo.GetVersionInfo(typeof(WindowsOturumOrtami).Assembly.Location).ProductVersion;
-        public string LogDizini => Path.Combine(KorumaliDizin.Kok, "logs");
+        public string LogDizini => KorumaliDizin.LogDizini;
         public DateTime Simdi() => DateTime.Now;
 
         public List<string> CalismaDiziniHazirla()

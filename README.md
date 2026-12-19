@@ -1,10 +1,22 @@
 # DeneyapOnar
 
-Windows 11 için Türkçe WinForms teşhis ve onarım aracı. M2, IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
+Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, Deneyap ESP32 ve Arduino AVR paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
+
+## Windows’ta indir
+
+Tarayıcının adres çubuğuna **[yusakarapinar.github.io/DeneyapOnar/i](https://yusakarapinar.github.io/DeneyapOnar/i)** yazıp Enter’a basın. `DeneyapOnar` adındaki büyük harflere dikkat edin.
+
+PowerShell’den de aynı adresi açabilirsiniz.
+
+```powershell
+start https://yusakarapinar.github.io/DeneyapOnar/i
+```
+
+Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [DeneyapOnar.exe’yi indir](https://github.com/YusaKarapinar/DeneyapOnar/releases/latest/download/DeneyapOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
 
 ## Linux üzerinde derleme
 
-.NET 10 SDK, Python 3 ve ilk kurulumda NuGet ile GitHub erişimi gerekir. İlk derlemeden önce hazırlama betiğini çalıştırın. Betik manifestteki OpenSSH MSI paketini indirir ve SHA256 değerini doğrular. Windows üzerinde python3 yerine python kullanın. Yerel kopya Git tarafından yok sayılır. Her derleme dosyayı indirmeden denetler. Eksik veya bozuk MSI derlemeyi durdurur. .NET Framework 4.8 başvuru derlemeleri NuGet üzerinden gelir.
+.NET 10 SDK, Python 3 ve ilk kurulumda NuGet ile GitHub erişimi gerekir. İlk derlemeden önce hazırlama betiğini çalıştırın. Betik manifestteki OpenSSH MSI paketini indirir ve SHA256 değerini doğrular. Windows üzerinde python3 yerine python kullanın. Yerel kopya Git tarafından yok sayılır. Her derleme dosyayı indirmeden denetler. Yerel MSI eksikse doğrulanmış ortak önbellekten kopyalanır. Geçerli kopya yoksa veya yerel dosya bozuksa derleme durur. .NET Framework 4.8 başvuru derlemeleri NuGet üzerinden gelir.
 
 ```sh
 python3 scripts/msi-hazirla.py
@@ -42,7 +54,7 @@ Komut satırında linki yazdırmak için aşağıdaki komutu kullanın. Bu komut
 
 ## Flaş paketi hazırlama
 
-DeneyapOnar-Tam.zip exe ile payload klasörünü birlikte taşır ve internetsiz çalışır. Hazırlama betiği manifest.json’daki her paketi indirir ve SHA256 değerini doğrular. Sürücü CAB dosyaları da URL’deki adıyla payload köküne konur. Özeti tutmayan dosya silinir, betik hata verir ve zip üretilmez. sha256 değeri null olan paketler atlanır ve listelenir. Kart araçları paket dizinlerinden Windows için seçilir. arduino-cli her başlangıçta builtin keşif araçlarının en yeni sürümünü kurar. Bu araçlar manifestteki builtinTools listesine pinlidir ve staging\packages altına konur. Pin dizindeki en yeni sürümle uyuşmazsa betik hata verir.
+DeneyapOnar-Tam.zip exe ile payload klasörünü birlikte taşır ve internetsiz çalışır. Hazırlama betiği manifest.json’daki her paketi indirir ve SHA256 değerini doğrular. Sürücü CAB dosyaları da URL’deki adıyla payload köküne konur. Özeti tutmayan dosya silinir, betik hata verir ve zip üretilmez. Mevcut manifestte tüm paketlerin SHA256 değeri tanımlıdır. Betik özeti tanımsız paketleri atlar ve listeler. Kart araçları paket dizinlerinden Windows için seçilir. arduino-cli her başlangıçta builtin keşif araçlarının en yeni sürümünü kurar. Bu araçlar manifestteki builtinTools listesine pinlidir ve staging\packages altına konur. Pin dizindeki en yeni sürümle uyuşmazsa betik hata verir.
 
 ~~~sh
 dotnet build -c Release

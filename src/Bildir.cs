@@ -13,7 +13,7 @@ namespace DeneyapOnar
 {
     internal static class Bildir
     {
-        internal static string LogDizini => Path.Combine(KorumaliDizin.Kok, "logs");
+        internal static string LogDizini => KorumaliDizin.LogDizini;
 
         internal static BildirimBilgisi Topla(TeshisSonucu teshis, string guncelLog, string logYolu)
         {

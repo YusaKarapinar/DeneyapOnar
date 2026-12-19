@@ -61,7 +61,6 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - Win32-OpenSSH MSI her iki dağıtımda da exe'ye gömülüdür, çünkü uzak destek internetsiz çalışmalıdır.
 - Repo public'tir. `v*` tag'i atılınca GitHub Actions yalnız küçük exe'yi Releases'a yükler. Büyük zip birincil olarak yerelde, flaş için üretilir. İş akışı elle çalıştırılıp `tam_paket` seçilirse ve zip 1.95 GiB altındaysa aynı sürüme eklenir. Aşarsa iş akışı açık hatayla durur. Böylece her etiket yaklaşık 2 GiB indirme yapmaz.
 - Büyük paketi `scripts/payload-hazirla.py` hazırlar. Kart platformlarının Windows araç bağımlılıkları paket dizinlerinden çözülür ve `payload\Arduino15\staging\packages` altına konur.
-- Exe kendini güncellemez. Açılışta GitHub Releases'ta yeni sürüm görürse yalnız uyarı gösterir.
 
 ## 5. Kullanıcı akışı
 
@@ -136,6 +135,7 @@ Yavaş ağdaki OpenSSH.Server Capability kurulumu arka planda sürerek MSI kurul
 
 ## 9. Sonraki sürümler
 
+- Açılışta GitHub Releases üzerinden yeni sürüm uyarısı gösterilmesi.
 - UDP yayınıyla talepleri listeleyen eğitmen paneli.
 - Aracı sunucu (ör. Cloudflare Worker) ile otomatik issue gönderimi.
 - Birden çok eğitmen anahtarı.
