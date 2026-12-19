@@ -38,7 +38,7 @@ namespace DeneyapOnar
         {
             using (var sorgu = new ManagementObjectSearcher(
                 @"SELECT PNPDeviceID, ConfigManagerErrorCode FROM Win32_PnPEntity
-                  WHERE Present=True AND PNPDeviceID LIKE 'USB\\VID_%'"))
+                  WHERE Present=True AND PNPDeviceID LIKE 'USB\\VID[_]%'"))
             using (var sonuc = sorgu.Get())
             {
                 foreach (ManagementObject aygit in sonuc)
@@ -54,10 +54,29 @@ namespace DeneyapOnar
                         yield return new Port {
                             Ad = Regex.IsMatch(ad ?? "", @"^COM[1-9][0-9]*$") ? ad : null,
                             Kapsayici = dugum?.GetValue("ContainerID") as string,
-                            Kimlik = id, Kod = (uint)aygit["ConfigManagerErrorCode"]
+                            Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint?
                         };
                     }
                 }
+            }
+        }
+
+        private static string IdeSurumu(string dizin, string surum = null)
+        {
+            try
+            {
+                if (!Path.IsPathRooted(dizin)) return null;
+                var exe = Path.Combine(dizin, "Arduino IDE.exe");
+                if (!File.Exists(exe)) return null;
+                if (string.IsNullOrWhiteSpace(surum))
+                    surum = FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+                return string.IsNullOrWhiteSpace(surum) ? "Bilinmiyor" : surum;
+            }
+            catch (Exception hata) when (hata is ArgumentException || hata is IOException ||
+                hata is NotSupportedException || hata is UnauthorizedAccessException)
+            {
+                // Geçersiz veya artık erişilemeyen bir kurulum diğerlerini gizlemesin.
+                return null;
             }
         }
 
@@ -66,9 +85,8 @@ namespace DeneyapOnar
             foreach (var dizin in new[] { Path.Combine(GetFolderPath(SpecialFolder.ProgramFiles), "Arduino IDE"),
                 Hedef.IdeKurulum })
             {
-                var exe = Path.Combine(dizin, "Arduino IDE.exe");
-                if (File.Exists(exe))
-                    yield return FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? "Bilinmiyor";
+                var surum = IdeSurumu(dizin);
+                if (surum != null) yield return surum;
             }
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
@@ -87,12 +105,7 @@ namespace DeneyapOnar
                         var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
                         var surum = kayit.GetValue("DisplayVersion") as string;
                         if (!string.IsNullOrWhiteSpace(dizin))
-                        {
-                            var exe = Path.Combine(dizin, "Arduino IDE.exe");
-                            if (!File.Exists(exe)) continue;
-                            if (string.IsNullOrWhiteSpace(surum))
-                                surum = FileVersionInfo.GetVersionInfo(exe).ProductVersion;
-                        }
+                            surum = IdeSurumu(dizin, surum);
                         if (!string.IsNullOrWhiteSpace(surum)) yield return surum;
                     }
                 }

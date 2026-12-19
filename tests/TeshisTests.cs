@@ -69,7 +69,7 @@ public class TeshisTests
         public IEnumerable<Port> Portlar()
         {
             if (Aygitlar != null) foreach (var aygit in Aygitlar) yield return aygit;
-            if (Kurulu) yield return new Port { Ad = "COM8", Kimlik = @"USB\VID_10C4&PID_EA60\abc" };
+            if (Kurulu) yield return new Port { Kod = 0, Ad = "COM8", Kimlik = @"USB\VID_10C4&PID_EA60\abc" };
         }
     }
 
@@ -181,15 +181,33 @@ public class TeshisTests
         Assert.Contains("takılı değil", new PortKontrol(new Sahte(), m).Calistir().Mesaj);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("COM7")]
+    public void BilinmeyenKodTaramayiKesmez(string ad)
+    {
+        var sistem = new Sahte { Aygitlar = new[] {
+            new Port { Kimlik = @"USB\VID_2341&PID_0043", Kod = null, Ad = ad },
+            new Port { Kimlik = @"USB\VID_10C4&PID_EA60", Kod = 0, Ad = "COM8" }
+        } };
+        var sonuc = new PortKontrol(sistem, m).Calistir();
+        Assert.Equal(Durum.Hata, sonuc.Durum);
+        Assert.Contains("hata kodu bilinmiyor", sonuc.Mesaj);
+        Assert.Contains("COM8", sonuc.Mesaj);
+    }
+
     [Fact]
     public void BilesikAygit()
     {
         var s = new Sahte { Aygitlar = new[] {
-            new Port { Kimlik = @"USB\VID_303A&PID_1001", Kapsayici = "A" },
-            new Port { Kimlik = @"USB\VID_303A&PID_1001&MI_00", Kapsayici = "A", Ad = "COM5" }
+            new Port { Kimlik = @"USB\VID_303A&PID_1001", Kod = 0, Kapsayici = "A" },
+            new Port { Kimlik = @"USB\VID_303A&PID_1001&MI_00", Kod = 0, Kapsayici = "a", Ad = "COM5" }
         } };
         var kontrol = new PortKontrol(s, m);
         Assert.Equal(Durum.Tamam, kontrol.Calistir().Durum);
+        s.Aygitlar[1].Ad = "";
+        Assert.Equal(2, kontrol.Calistir().Mesaj.Split("kod 0").Length - 1);
+        s.Aygitlar[1].Ad = "COM5";
         s.Aygitlar[0].Kapsayici = "B";
         Assert.Equal(Durum.Hata, kontrol.Calistir().Durum);
     }

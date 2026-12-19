@@ -16,7 +16,7 @@ namespace DeneyapOnar
     public sealed class Port
     {
         public string Ad, Kimlik, Kapsayici;
-        public uint Kod;
+        public uint? Kod;
     }
 
     public enum Durum { Tamam, Hata, Uyari }
@@ -70,9 +70,15 @@ namespace DeneyapOnar
                 else
                 {
                     // Bileşik USB aygıtının üst düğümü ve JTAG arayüzü COM açmaz.
-                    if (port.Kod == 0 && port.Kapsayici != null && aygitlar.Any(a => a.Kod == 0 && a.Ad != null &&
-                        a.Kapsayici == port.Kapsayici)) continue;
+                    if (port.Kod == 0 && !string.IsNullOrEmpty(port.Kapsayici) &&
+                        aygitlar.Any(a => a.Kod == 0 && !string.IsNullOrEmpty(a.Ad) &&
+                            string.Equals(a.Kapsayici, port.Kapsayici, StringComparison.OrdinalIgnoreCase))) continue;
                     hata = true;
+                    if (!port.Kod.HasValue)
+                    {
+                        liste.Add($"Takılı, hata kodu bilinmiyor • {adaylar}");
+                        continue;
+                    }
                     liste.Add(port.Kod == 0
                         ? $"Takılı, COM portu bulunamadı (kod 0) • {adaylar}"
                         : $"Takılı, sürücü eksik veya aygıt hatalı (kod {port.Kod}) • {adaylar}");

@@ -48,7 +48,17 @@ namespace DeneyapOnar
                 try { Clipboard.SetText(log); bilgi.Text = "Log kopyalandı."; }
                 catch (System.Runtime.InteropServices.ExternalException) { bilgi.Text = "Pano meşgul. Tekrar deneyin."; }
             };
-            liste.SizeChanged += (s, e) => GenislikleriAyarla();
+            // Kaydırma çubuğu değişince sütunlar yerleşim sonrasında güncellenir.
+            liste.ClientSizeChanged += (s, e) =>
+            {
+                if (!liste.IsHandleCreated || ayarBekliyor) return;
+                ayarBekliyor = true;
+                liste.BeginInvoke(new Action(() =>
+                {
+                    ayarBekliyor = false;
+                    if (!liste.IsDisposed) GenislikleriAyarla();
+                }));
+            };
             Shown += async (s, e) =>
             {
                 var metin = new StringBuilder();
@@ -97,16 +107,24 @@ namespace DeneyapOnar
                 liste.Controls.Add(new Button { Text = "Onar", Dock = DockStyle.Fill, Enabled = false }, 3, satir);
         }
 
+        private bool ayarBekliyor;
+
         private void GenislikleriAyarla()
         {
+            if (liste.ClientSize.Width <= 0) return;
             var genislikler = liste.GetColumnWidths();
-            foreach (Control kontrol in liste.Controls)
-                if (kontrol is Label)
+            liste.SuspendLayout();
+            try
+            {
+                foreach (Control kontrol in liste.Controls)
                 {
+                    if (!(kontrol is Label)) continue;
                     var sutun = liste.GetColumn(kontrol);
                     if (sutun >= 0 && sutun < genislikler.Length)
                         kontrol.MaximumSize = new Size(Math.Max(1, genislikler[sutun] - 2), 0);
                 }
+            }
+            finally { liste.ResumeLayout(true); }
         }
 
         private static List<(string Ad, Sonuc Sonuc)> Teshis(StringBuilder log)
@@ -115,7 +133,7 @@ namespace DeneyapOnar
             try
             {
                 log.AppendLine($"{DateTime.Now:s} {Environment.MachineName} DeneyapOnar {Application.ProductVersion}");
-                var profil = WindowsProfil.Bul();
+                var profil = WindowsProfil.Bul(mesaj => log.AppendLine(mesaj));
                 log.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
                 if (profil.YoneticiyeDonuldu)
                     sonuc.Add(("Profil", new Sonuc(Durum.Uyari,
