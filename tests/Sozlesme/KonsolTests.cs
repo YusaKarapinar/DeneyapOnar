@@ -7,6 +7,16 @@ using Xunit;
 
 public class KonsolTests
 {
+    [Fact]
+    public void SistemBilgisiYokkenTemelSatirKorunur()
+    {
+        var satir = new TeshisSatiri("Sistem", new Sonuc(Durum.Bilgi, "Bilinmiyor"), kimlik: "sistem");
+        var sonuc = Assert.Single(Konsol.TeshisSatirlari(new TeshisSonucu([satir], null, null, null)));
+        Assert.Equal("sistem", sonuc.id);
+        Assert.Equal("Bilinmiyor", sonuc.mesaj);
+        Assert.Null(sonuc.build);
+    }
+
     [Theory]
     [InlineData("tamam", "--teshis")]
     [InlineData("port-hata", "--teshis")]

@@ -135,9 +135,7 @@ namespace DeneyapOnar
             string cikti = Path.Combine(profil.Arduino15, ad);
             if (cli)
             {
-                var surum = Microsoft.Win32.Registry.GetValue(
-                    @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", null);
-                int.TryParse(surum?.ToString(), out int build);
+                int build = WindowsSistem.WindowsOku().WindowsBuild;
                 var komut = OturumKomutu.Hazirla(Environment.SystemDirectory, istek.Exe, istek.Arguman, cikti, build);
                 eylem.Path = komut.Yol;
                 eylem.Arguments = komut.Argumanlar;

@@ -178,9 +178,11 @@ namespace DeneyapOnar
             if (hedef != null)
             {
                 var profil = oturum.SonTeshis?.Profil;
+                var disk = oturum.SonTeshis?.Sistem == null ? null : oturum.SonTeshis.DiskDurumu(hedef, oturum.SonTeshis.Sistem);
                 if (profil == null || !Sor($"{profil.Ad} • {profil.Kok}\n" +
                     string.Join(", ", onayAdlari) + " onarılsın mı?\n" +
                     (hedef.Hepsi ? "Onarım sırasında hataya düşen kontroller de onarılabilir.\n" : "") +
+                    (disk?.Durum == Durum.Uyari ? "Uyarı: " + disk.Mesaj + "\n" : "") +
                     "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
             }
             dur = new CancellationTokenSource();

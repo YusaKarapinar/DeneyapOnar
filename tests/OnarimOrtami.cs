@@ -14,6 +14,18 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public string KorumaliKok { get; } = Directory.CreateTempSubdirectory().FullName;
     public string PayloadDizini => Path.Combine(KorumaliKok, "payload");
     public string GenelIdeDizini => Path.Combine(KorumaliKok, "Arduino IDE");
+    public SistemBilgisi Bilgi = new()
+    {
+        WindowsAd = "Windows 11 Pro",
+        WindowsBuild = 26200,
+        Sac = SacDurumu.Acik,
+        RamToplamMb = 16384,
+        RamBosMb = 5300,
+        Diskler = [new DiskBilgisi { Kok = "C:", Profil = true, Sistem = true, BosBayt = 42100L << 20 }]
+    };
+    public CakisimBilgisi Cakisim = new();
+    public SistemBilgisi SistemBilgisiOku() => Bilgi;
+    public CakisimBilgisi CakisimlariOku() => Cakisim;
     public Profil Hedef { get; set; }
     public Manifest Liste { get; } = Manifest.Oku();
     public readonly Dictionary<Uri, byte[]> Dosyalar = new();

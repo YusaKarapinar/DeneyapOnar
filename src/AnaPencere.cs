@@ -271,7 +271,7 @@ namespace DeneyapOnar
                     int i = liste.RowCount++;
                     liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                     var ad = Etiket(x.Ad);
-                    ad.ForeColor = ForeColor;
+                    ad.ForeColor = x.Bolum == KontrolBolumu.Sistem ? Mavi : ForeColor;
                     ad.Font = bilgi.Font;
                     ad.Margin = new Padding(6, 10, 6, 0);
                     liste.Controls.Add(ad, 0, i);
@@ -281,14 +281,14 @@ namespace DeneyapOnar
                     liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                     liste.Controls.Add(mesaj, 0, i + 1);
                     var d = x.Sonuc.Durum;
-                    var rozet = Etiket(d == Durum.Tamam ? "✓ Tamam" : d == Durum.Hata ? "× Hata" : "! Uyarı");
+                    var rozet = Etiket(d == Durum.Bilgi ? "Bilgi" : d == Durum.Tamam ? "✓ Tamam" : d == Durum.Hata ? "× Hata" : "! Uyarı");
                     rozet.Padding = new Padding(6, 3, 6, 3);
-                    rozet.ForeColor = d == Durum.Tamam ? Color.DarkGreen : d == Durum.Hata ? Color.Firebrick : Color.SaddleBrown;
-                    rozet.BackColor = d == Durum.Tamam ? Color.Honeydew : d == Durum.Hata ? Color.MistyRose : Color.Cornsilk;
+                    rozet.ForeColor = d == Durum.Bilgi ? Mavi : d == Durum.Tamam ? Color.DarkGreen : d == Durum.Hata ? Color.Firebrick : Color.SaddleBrown;
+                    rozet.BackColor = d == Durum.Bilgi ? Color.AliceBlue : d == Durum.Tamam ? Color.Honeydew : d == Durum.Hata ? Color.MistyRose : Color.Cornsilk;
                     rozetler[x.Ad] = rozet;
                     liste.Controls.Add(rozet, 1, i);
                     liste.SetRowSpan(rozet, 2);
-                    if (x.Kontrol == null) continue;
+                    if (x.Kontrol?.Onarilabilir != true) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
                     onar.Enabled = dur == null && !destekIslem;

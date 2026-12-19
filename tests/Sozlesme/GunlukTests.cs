@@ -32,6 +32,8 @@ public class GunlukTests
         Ekle(GunlukSatiri.Dogrulandi(@"C:\cache\CH340.cab"), "✓ CH340 sürücüsü doğrulandı");
         Ekle(GunlukSatiri.Kuruluyor("CH340"), "⟳ CH340 sürücüsü hazırlanıyor…");
         Ekle(GunlukSatiri.Kuruldu("CH340", "1.0"), "✓ CH340 sürücüsü kuruldu");
+        Ekle(GunlukSatiri.Uyari("Alan az."), "⚠ Uyarı: Alan az." + paylas, ham: "Uyarı: Alan az.");
+        Ekle(GunlukSatiri.OnarimHatasi("Disk alanı", "Yetersiz disk alanı."), "✕ Disk alanı" + teknik, true);
         Ekle(GunlukSatiri.Bilgi(PortKontrol.KartYok), "– COM portu atlandı: kart takılı değil");
         Ekle(GunlukSatiri.Teshis("IDE", new Sonuc(Durum.Tamam, "Kurulu")), "✓ IDE hazır");
         Ekle(GunlukSatiri.Teshis("IDE", new Sonuc(Durum.Uyari, "Eski")),

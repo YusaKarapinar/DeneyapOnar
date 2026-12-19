@@ -10,7 +10,7 @@ using static System.Environment;
 
 namespace DeneyapOnar
 {
-    internal sealed class WindowsSistem : ISistem
+    internal sealed partial class WindowsSistem : ISistem
     {
         private readonly Manifest manifest;
         public Profil Hedef { get; }
@@ -53,7 +53,12 @@ namespace DeneyapOnar
                     using (aygit)
                     {
                         var id = (string)aygit["PNPDeviceID"];
-                        if (manifest.Eslesmeler(id).Length == 0) continue;
+                        if (manifest.Eslesmeler(id).Length == 0)
+                        {
+                            if (aygit["ConfigManagerErrorCode"] is uint kod && kod != 0)
+                                yield return new Port { Kimlik = id, Kod = kod };
+                            continue;
+                        }
                         var yol = @"SYSTEM\CurrentControlSet\Enum\" + id;
                         var port = new Port { Kimlik = id, Kod = aygit["ConfigManagerErrorCode"] as uint? };
                         try
@@ -99,28 +104,41 @@ namespace DeneyapOnar
             yield return new IdeKurulum(genel, IdeSurumu(genel));
             yield return new IdeKurulum(Hedef.IdeKurulum, IdeSurumu(Hedef.IdeKurulum), kullaniciKapsami: true);
 
+            foreach (var kurulum in KurulumKayitlari(IdeKaydi))
+                if (kurulum != null) yield return kurulum;
+        }
+
+        private static IdeKurulum IdeKaydi(RegistryKey kayit, string id, bool kullanici)
+        {
+            var ad = kayit.GetValue("DisplayName") as string;
+            if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return null;
+            var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
+            var surum = kayit.GetValue("DisplayVersion") as string;
+            if (!string.IsNullOrWhiteSpace(dizin)) surum = IdeSurumu(dizin, surum);
+            Guid? msi = Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1)
+                ? guid : (Guid?)null;
+            return new IdeKurulum(dizin, surum, msi, kullanici);
+        }
+
+        private IEnumerable<T> KurulumKayitlari<T>(Func<RegistryKey, string, bool, T> oku)
+        {
             foreach (var gorunum in new[] { RegistryView.Registry64, RegistryView.Registry32 })
                 foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.Users })
                 {
-                    var onEk = hive == RegistryHive.Users ? Hedef.Sid + @"\" : "";
-                    using (var kok = RegistryKey.OpenBaseKey(hive, gorunum))
-                    using (var liste = kok.OpenSubKey(onEk + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"))
+                    bool kullanici = hive == RegistryHive.Users;
+                    var yol = (kullanici ? Hedef.Sid + @"\" : "") + @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+                    using (var kok = TeshisOkuma.Dene(() => RegistryKey.OpenBaseKey(hive, gorunum)))
+                    using (var liste = TeshisOkuma.Dene(() => kok?.OpenSubKey(yol)))
                     {
-                        if (liste == null) continue;
-                        foreach (var id in liste.GetSubKeyNames())
-                            using (var kayit = liste.OpenSubKey(id))
+                        var kimlikler = TeshisOkuma.Dene(() => liste?.GetSubKeyNames());
+                        if (kimlikler == null) continue;
+                        foreach (var id in kimlikler)
+                            yield return TeshisOkuma.Dene(() =>
                             {
-                                var ad = kayit?.GetValue("DisplayName") as string;
-                                if (ad == null || !Regex.IsMatch(ad, @"^Arduino IDE(?:\s+\d.*)?$",
-                                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) continue;
-                                var dizin = (kayit.GetValue("InstallLocation") as string)?.Trim('"');
-                                var surum = kayit.GetValue("DisplayVersion") as string;
-                                if (!string.IsNullOrWhiteSpace(dizin))
-                                    surum = IdeSurumu(dizin, surum);
-                                Guid? msi = Guid.TryParse(id, out var guid) && Equals(kayit.GetValue("WindowsInstaller"), 1)
-                                    ? guid : (Guid?)null;
-                                yield return new IdeKurulum(dizin, surum, msi, hive == RegistryHive.Users);
-                            }
+                                using (var kayit = liste.OpenSubKey(id))
+                                    return kayit == null ? default(T) : oku(kayit, id, kullanici);
+                            });
                     }
                 }
         }
