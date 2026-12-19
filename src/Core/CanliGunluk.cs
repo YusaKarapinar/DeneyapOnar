@@ -15,7 +15,7 @@ namespace DeneyapOnar
         private readonly Dictionary<string, int> etkin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> paketler = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private string surucu = "Sürücü";
-        private bool degisti;
+        private bool degisti, portAtlandi;
         private readonly Dictionary<string, DateTime> baslangic = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private DateTime zaman;
 
@@ -78,12 +78,27 @@ namespace DeneyapOnar
             else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
             {
                 bool hata = sonuc[1] == "Hata";
+                if (hata && portAtlandi && sonuc[0] == "COM portu" &&
+                    sonuc[2].IndexOf("kart takılı değil", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
+                    return;
+                }
                 if (hata && hataYazildi) return;
                 hataYazildi |= hata;
                 var oneri = Regex.IsMatch(satir, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
                     ? "USB kablosunu kontrol edip kartı yeniden bağlayın."
                     : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
                 Adim(saat + (hata ? "✕ " : "⚠ ") + sonuc[0] + "  " + sonuc[2] + "  " + oneri);
+            }
+            else if (satir.StartsWith("Bilgi: ") && satir.IndexOf("atlandı", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                if (satir.IndexOf("kart takılı değil", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    portAtlandi = true;
+                    Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
+                }
+                else Adim(saat + "– " + satir.Substring("Bilgi: ".Length));
             }
             else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı "))
             {
@@ -132,11 +147,12 @@ namespace DeneyapOnar
         private static bool YenidenBaslatma(string satir) =>
             satir.IndexOf("yeniden başlat", StringComparison.OrdinalIgnoreCase) >= 0;
 
-        public void Ekle(string satir, bool onarimHatasi = false)
+        public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true)
         {
             lock (metin)
             {
                 metin.AppendLine(satir);
+                if (!ozetle) return;
                 zaman = default;
                 string saat = "";
                 bool hataYazildi = false;
