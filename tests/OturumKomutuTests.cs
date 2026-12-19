@@ -8,6 +8,21 @@ namespace DeneyapOnar
     public class OturumKomutuTests
     {
         [Fact]
+        public void CikisKoduEksikVeyaGecersizseBasariDonmez()
+        {
+            string yol = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(yol, "1603\r\n");
+                Assert.Equal(1603, OturumKomutu.KodOku(yol));
+                File.WriteAllText(yol, "bozuk");
+                Assert.Throws<InvalidDataException>(() => OturumKomutu.KodOku(yol));
+            }
+            finally { File.Delete(yol); }
+            Assert.Throws<FileNotFoundException>(() => OturumKomutu.KodOku(yol));
+        }
+
+        [Fact]
         public void KonsolsuzOturumCiktilariVeCikisKodunuKorur()
         {
             const string sistem = @"C:\Windows Test\System32";
@@ -21,6 +36,7 @@ namespace DeneyapOnar
             Assert.Contains("-NoNewWindow -Wait -PassThru", betik);
             Assert.Contains(@"-RedirectStandardOutput 'C:\Özel Alan\sonuç.out'", betik);
             Assert.Contains(@"-RedirectStandardError 'C:\Özel Alan\sonuç.err'", betik);
+            Assert.Contains(@"Set-Content -LiteralPath 'C:\Özel Alan\sonuç.kod' -Encoding ASCII -Value $p.ExitCode", betik);
             Assert.EndsWith("exit $p.ExitCode", betik);
         }
     }

@@ -117,7 +117,11 @@ namespace DeneyapOnar
                 {
                     gorev = kok.GetTask(ad);
                     int kod = gorev.LastTaskResult;
-                    if (Onarim.GorevBitti((int)gorev.State, kod)) return kod;
+                    if (!Onarim.GorevBitti((int)gorev.State, kod)) continue;
+                    if (!cli) return kod;
+                    log($"Görev sonucu {kod}");
+                    Yollar.Yazilabilir(profil, cikti + ".kod");
+                    return OturumKomutu.KodOku(cikti + ".kod");
                 }
                 try { gorev.Stop(0); }
                 catch (Exception hata) { log(hata.Message); calisan.Stop(); }
@@ -127,12 +131,12 @@ namespace DeneyapOnar
             {
                 try { kok.DeleteTask(ad, 0); } catch (Exception hata) { log(hata.Message); }
                 if (cli)
-                    foreach (var yol in new[] { cikti + ".out", cikti + ".err" })
+                    foreach (var yol in new[] { cikti + ".out", cikti + ".err", cikti + ".kod" })
                         try
                         {
                             Yollar.Yazilabilir(profil, yol);
                             if (!File.Exists(yol)) continue;
-                            log(File.ReadAllText(yol));
+                            if (yol != cikti + ".kod") log(File.ReadAllText(yol));
                             File.Delete(yol);
                         }
                         catch (Exception hata) { log("Çıktı okunamadı: " + hata.Message); }
