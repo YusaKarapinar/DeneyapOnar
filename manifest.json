@@ -1,5 +1,5 @@
 {
-  "logUrl": null,
+  "logUrl": "https://kartonar-log.nisa5403.workers.dev",
   "packages": [
     {
       "id": "arduino-ide",
