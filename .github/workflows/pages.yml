@@ -3,7 +3,7 @@ name: Uygulama indirme ve SSH (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['scripts/pilot-ssh-ac.ps1', 'src/Destek/kapat.ps1', 'src/Destek/tunel.ps1', 'scripts/pilot-paketle.py', 'scripts/ps-kapi.ps1', 'scripts/test-pilot.ps1', '.github/workflows/pages.yml']
+    paths: ['scripts/tunel-kod.ps1', 'scripts/pilot-ssh-ac.ps1', 'src/Destek/kapat.ps1', 'src/Destek/tunel.ps1', 'scripts/pilot-paketle.py', 'scripts/ps-kapi.ps1', 'scripts/test-pilot.ps1', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -50,6 +50,7 @@ jobs:
           HTML
           # .txt: GitHub Pages text/plain sunar; irm metin olarak alir.
           python scripts/pilot-paketle.py > site/ac.txt
+          cp scripts/tunel-kod.ps1 site/t.txt
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>KartOnar</title>' \
             "<p><a href=\"$exe\">KartOnar.exe’yi indir</a></p>" \
             '<p>Yonetici PowerShell: <code>irm https://yusakarapinar.github.io/KartOnar/ac.txt | iex</code></p>' \

@@ -6,7 +6,7 @@
 # kendiliginden kapatir. Hata olursa SSH'yi kapali birakir.
 # Istege bagli: .\pilot-ssh-ac.ps1 -Tunel -Protokol http2
 # Hemen kapatma: Start-ScheduledTask -TaskName KartOnar-SSH-Sure
-param([switch]$Tunel, [ValidateSet('auto','http2')][string]$Protokol = 'auto')
+param([switch]$Tunel, [ValidateSet('auto','http2')][string]$Protokol = 'auto', [switch]$AdresDondur)
 
 & {
 $ErrorActionPreference = 'Stop'
@@ -218,6 +218,7 @@ try {
 } catch {
     Kapat
     Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
+    if ($AdresDondur) { throw }
     Write-Host ''
     Write-Host "HATA: $_" -ForegroundColor Red
     Write-Host 'SSH kapali birakildi.' -ForegroundColor Red
@@ -250,6 +251,7 @@ if ($Tunel) {
         [IO.File]::Delete($adres)
         $url = & ([scriptblock]::Create($tunelBetigi)) -Exe $exe -Protokol $Protokol
         [IO.File]::WriteAllText($adres, $url, [Text.Encoding]::ASCII)
+        if ($AdresDondur) { return $url }
         Write-Host "Tunel     : $url"
     } catch {
         Write-Warning "Yerel ag SSH acik, tunel acilamadi: $_"
