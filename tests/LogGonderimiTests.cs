@@ -17,11 +17,39 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
         kuyruk = new LogKuyrugu(kok);
     }
     public void Dispose() => Directory.Delete(kok, true);
+    public string KokAdres => "https://ornek.test";
     public string Gonder(byte[] json)
     {
         cagrilar++;
         if (kalan-- <= 0) throw new WebException();
-        return Yanit;
+        return json[0] == 1 ? yanit : Yanit;
+    }
+
+    private string yanit = Yanit.Replace("ornek.test", "baska.test");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GecersizYanitBasariOlarakKaydedilmez(bool tarih)
+    {
+        if (tarih) yanit = Yanit.Replace("2027-01-01T00:00:00Z", "bozuk");
+        kalan = 1;
+        Assert.Throws<InvalidDataException>(() => kuyruk.Gonder("x", new byte[] { 1 }, this));
+        Assert.False(File.Exists(Path.Combine(kok, "logs", "gonderilenler.json")));
+    }
+
+    [Fact]
+    public void TekrardaFarkliSunucuBekleyenDosyayiKorur()
+    {
+        Assert.Null(kuyruk.Gonder("x", new byte[] { 1 }, this));
+        kalan = 2;
+        Assert.Throws<InvalidDataException>(() => kuyruk.Gonder("y", new byte[1], this));
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Path.Combine(kok, "kuyruk", "x.json")));
+        yanit = Yanit;
+        kalan = 1;
+        kuyruk.Gonder("y", new byte[1], this);
+        Assert.Equal(4, cagrilar);
+        Assert.Equal(0, kuyruk.Adet);
     }
 
     [Fact]
@@ -81,9 +109,9 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
         Assert.False(LogGonderimi.Adres(null));
         Assert.False(LogGonderimi.Adres("http://ornek.test"));
         Assert.True(LogGonderimi.Adres("https://ornek.test"));
-        Assert.Throws<InvalidDataException>(() => LogGonderimi.SonucOku(Yanit.Replace("https", "http")));
-        Assert.Throws<InvalidDataException>(() => LogGonderimi.SonucOku(Yanit.Replace("K7M2QX", "000000")));
-        var s = LogGonderimi.SonucOku(Yanit);
+        Assert.Throws<InvalidDataException>(() => LogGonderimi.SonucOku(Yanit.Replace("https", "http"), KokAdres));
+        Assert.Throws<InvalidDataException>(() => LogGonderimi.SonucOku(Yanit.Replace("K7M2QX", "000000"), KokAdres));
+        var s = LogGonderimi.SonucOku(Yanit, KokAdres);
         var b = new BildirimBilgisi { LogKodu = s.kod, LogUrl = s.url, Bilgisayar = "PC", Surum = "1", Windows = "11", Log = "" };
         Assert.Contains(s.url, Uri.UnescapeDataString(SorunBildirimi.Url(b)));
     }
