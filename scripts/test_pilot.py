@@ -37,7 +37,7 @@ class PilotTest(unittest.TestCase):
     def test_paket_ascii_disi_karakteri_dosya_ve_satirla_reddeder(self):
         with tempfile.TemporaryDirectory() as dizin:
             kok = Path(dizin)
-            for ad in ("scripts/pilot-paketle.py", "scripts/pilot-ssh-ac.ps1",
+            for ad in ("scripts/pilot-paketle.py", "scripts/pilot-ssh-ac.ps1", "scripts/tunel-kod.ps1",
                        "src/Destek/kapat.ps1", "src/Destek/tunel.ps1"):
                 yol = kok / ad
                 yol.parent.mkdir(parents=True, exist_ok=True)

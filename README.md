@@ -105,6 +105,22 @@ ssh -o ProxyCommand="cloudflared access ssh --hostname ornek.trycloudflare.com" 
 
 Çalışan tünelde süre yenileme adresi ve bağlantıyı korur. Tünel görevi ilk başlatmadan en geç altı saat sonra durur. Yeni tünel için varsayılan protokol `auto` olur. Pilot ağda karşılaştırmak için desteği kapatıp `--uzak-destek ac --protokol http2` kullanın. Farklı Wi-Fi ağları arasında canlı doğrulama henüz yapılmadı.
 
+**Kısa kodla tünel açmak için** öğrenci yönetici PowerShell’de şu satırı çalıştırır.
+
+```powershell
+irm yusakarapinar.github.io/KartOnar/t.txt|iex
+```
+
+Betik bilgisayar adını, Windows kullanıcı adını ve tünel adresini log kutusuna gönderir. Kodu bilenler bu bilgileri okuyabilir. Altı karakterli kodu yalnız eğitmenle paylaşın. Kod alınamazsa ekrandaki adresi iletin. Tünel iki saat sonra kendiliğinden kapanır.
+
+Eğitmen, `ssh`, `cloudflared` ve `~/.ssh/deneyap_ed25519` anahtarının bulunduğu bilgisayarda depo kökünden örnek kodu değiştirerek çalıştırır.
+
+```sh
+python3 -I scripts/baglan.py K7M2QX
+```
+
+Bağlanmadan komutu görmek için `--yalniz-yazdir` ekleyin.
+
 Pilot betiği varsayılan olarak yalnız yerel SSH açar. Tünel için yönetici PowerShell’de depo kökünden `.\scripts\pilot-ssh-ac.ps1 -Tunel` çalıştırın. Pages sürümünde `& ([scriptblock]::Create((irm https://yusakarapinar.github.io/KartOnar/ac.txt))) -Tunel -Protokol http2` kullanılabilir. Hemen kapatmak için `Start-ScheduledTask -TaskName KartOnar-SSH-Sure` çalıştırın.
 
 Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramData\ssh içinde .bak uzantısıyla yedekler. Kapatma önceki SSH ayarlarını veya diğer TCP 22 izin kurallarını geri yüklemez. Yalnız bu yönetim biçimi için ayrılmış atölye bilgisayarlarında kullanın. Anahtar izinleri [Microsoft Windows OpenSSH kılavuzuna](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration) göre SID ile ayarlanır. Özel Include veya sertifika ayarları varsa otomatik değişiklik durur.
