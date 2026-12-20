@@ -2,7 +2,9 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Security.Principal;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace KartOnar
@@ -13,10 +15,12 @@ namespace KartOnar
         private int okumaSirasi;
         private string destekMesaji;
         private Form baglanti;
-        private Label erisim, yerel;
+        private Label erisim, yerel, destekKodu;
+        private Font kodFontu;
         private PictureBox qr;
         private Button adresKopyala, yenile, sonlandir;
         private string gosterilenAdres;
+        private readonly TunelKoduDurumu tunelKodu = new TunelKoduDurumu();
 
         protected override void WndProc(ref Message m)
         {
@@ -143,7 +147,10 @@ namespace KartOnar
             sonlandir.Click += async (s, e) => await DestegiDegistir(false);
             var uyari = Etiket("Bu pencereyi kapatsan da uzak destek açık kalır.");
             uyari.MaximumSize = erisim.MaximumSize;
-            panel.Controls.AddRange(new Control[] { erisim, adresKopyala, yerel, Etiket("Destek kodu kullanılamıyor"), yenile, sonlandir, uyari });
+            var font = kodFontu = new Font(FontFamily.GenericMonospace, 20, FontStyle.Bold);
+            destekKodu = Etiket("");
+            destekKodu.MaximumSize = erisim.MaximumSize;
+            panel.Controls.AddRange(new Control[] { erisim, adresKopyala, destekKodu, yerel, yenile, sonlandir, uyari });
             satir.Controls.AddRange(new Control[] { qr, panel });
             baglanti.Controls.Add(satir);
             baglanti.DpiChanged += (s, e) =>
@@ -155,6 +162,7 @@ namespace KartOnar
                 DestekGoster();
             };
             baglanti.FormClosed += (s, e) => { qr.Image?.Dispose(); gosterilenAdres = null; baglanti = null; };
+            baglanti.Disposed += (s, e) => font.Dispose();
             DestekGoster();
             baglanti?.Show(this);
         }
@@ -179,11 +187,33 @@ namespace KartOnar
                 gosterilenAdres = url;
                 adresKopyala.Text = "Adresi kopyala";
             }
-            qr.Visible = adresKopyala.Visible = url != null;
+            qr.Visible = adresKopyala.Visible = destekKodu.Visible = url != null;
+            destekKodu.Font = tunelKodu.KodVar(url) ? kodFontu : Font;
+            destekKodu.Text = tunelKodu.Metin(url);
             erisim.Text = destekIslem || !acik ? destekBilgi.Text : url ??
                 (destek.TunelAdresi == null ? "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı");
             yerel.Text = adres.Text + Environment.NewLine + destekBilgi.Text;
             yenile.Enabled = sonlandir.Enabled = !destekIslem && dur == null && !gonderiliyor;
+        }
+
+        /// <summary>Tünel adresi değişince kaydı bir kez gönderir; okunamayan durum (null) kodu silmez.</summary>
+        private void TunelKoduGuncelle()
+        {
+            var sira = tunelKodu.Guncelle(destek?.Acik, destek?.TunelAdresi);
+            if (sira != null) _ = TunelKoduAl(tunelKodu.Adres, sira.Value);
+        }
+
+        private async Task TunelKoduAl(string url, int sira)
+        {
+            string kod = null;
+            try
+            {
+                kod = await Task.Run(() => TunelKaydi.KodAl(new HttpLogAktarici(Manifest.Oku().logUrl),
+                    TunelKaydi.Olustur(Environment.MachineName, url, WindowsIdentity.GetCurrent().Name)));
+                oturum.Kaydet(GunlukSatiri.DestekKodu(kod));
+            }
+            catch (Exception hata) { oturum.Kaydet(GunlukSatiri.DestekKoduYok(TunelKaydi.Neden(hata))); }
+            if (!IsDisposed && tunelKodu.Tamamla(sira, kod)) DestekGoster();
         }
     }
 }
