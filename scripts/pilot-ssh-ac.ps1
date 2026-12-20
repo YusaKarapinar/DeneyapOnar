@@ -172,7 +172,7 @@ try {
     $aday = "$c.kartonar-aday"
     [IO.File]::WriteAllLines($aday, [string[]]$yeni, (New-Object Text.UTF8Encoding $false))
     try {
-        # PS 5.1: 'Stop' altinda yerel exe'nin stderr'i sonlandirici hataya donusur; kararı cikis kodu verir.
+        # PS 5.1: 'Stop' altinda yerel exe'nin stderr'i sonlandirici hataya donusur; karari cikis kodu verir.
         $ErrorActionPreference = 'Continue'
         $t = & $sshdExe -t -f $aday 2>&1
         $kod = $LASTEXITCODE
