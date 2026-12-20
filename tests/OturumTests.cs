@@ -201,8 +201,23 @@ public class OturumTests
         };
         var oturum = new Oturum(ortam);
         var adimlar = new List<OnarimAdimi>();
+        var olaylar = new List<string>();
         oturum.Onar(OnarimHedefi.Tumu(), _ => true, false, CancellationToken.None,
-            baslayanKontrol: adimlar.Add);
+            mesaj: satir =>
+            {
+                if (satir == GunlukSatiri.Bilgi(PortKontrol.KartYok)) olaylar.Add("port");
+            },
+            baslayanKontrol: adim =>
+            {
+                adimlar.Add(adim);
+                olaylar.Add(adim.KonsolSatiri);
+            });
+
+        Assert.Equal(yeniHata
+            ? new[] { "[1/2] CP210x", "[2/3] CH340", "port", "[3/3] arduino:avr" }
+            : new[] { "[1/3] CP210x", "[2/2] CH340", "port" }, olaylar);
+        Assert.Equal(son, sistem.Calisan.Count);
+        Assert.Single(sistem.Calisan, ad => ad == "CP210x");
 
         Assert.Equal(son, adimlar.Count);
         Assert.Equal($"Adım 1/{ilk} · CP210x", adimlar[0].Baslik);

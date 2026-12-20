@@ -11,16 +11,16 @@ namespace KartOnar
 {
     internal sealed class HttpLogAktarici : ILogAktarici
     {
-        private readonly string adres;
+        public string KokAdres { get; }
         public HttpLogAktarici(string url)
         {
             if (!LogGonderimi.Adres(url)) throw new InvalidOperationException("Log gönderimi yapılandırılmamış.");
-            adres = url.TrimEnd('/') + "/log";
+            KokAdres = url.TrimEnd('/');
         }
 
         public string Gonder(byte[] json)
         {
-            var istek = WebRequest.CreateHttp(adres);
+            var istek = WebRequest.CreateHttp(KokAdres + "/log");
             istek.Method = "POST";
             istek.AllowAutoRedirect = false;
             istek.Timeout = istek.ReadWriteTimeout = 15000;
@@ -31,10 +31,7 @@ namespace KartOnar
             using (var oku = new StreamReader(yanit.GetResponseStream()))
             {
                 if (yanit.StatusCode != HttpStatusCode.Created) throw new InvalidDataException("Log gönderimi reddedildi.");
-                var metin = oku.ReadToEnd();
-                var sonuc = LogGonderimi.SonucOku(metin);
-                if (sonuc.url != adres + "/" + sonuc.kod) throw new InvalidDataException("Beklenmeyen log adresi.");
-                return metin;
+                return oku.ReadToEnd();
             }
         }
     }

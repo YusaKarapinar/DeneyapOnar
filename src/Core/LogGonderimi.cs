@@ -21,7 +21,7 @@ namespace KartOnar
         public string kod, url, silinme, dosya, zaman, sonuc;
     }
 
-    public interface ILogAktarici { string Gonder(byte[] json); }
+    public interface ILogAktarici { string KokAdres { get; } string Gonder(byte[] json); }
 
     public static class LogGonderimi
     {
@@ -65,13 +65,15 @@ namespace KartOnar
 
         internal static bool KodGecerli(string kod) => Regex.IsMatch(kod ?? "", @"\A[2-9A-HJ-KM-NP-Z]{6}\z");
 
-        public static LogSonucu SonucOku(string json)
+        public static LogSonucu SonucOku(string json, string kokAdres)
         {
             var s = Oku<LogSonucu>(Encoding.UTF8.GetBytes(json));
             if (!KodGecerli(s?.kod) ||
                 !Uri.TryCreate(s.url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
                 uri.AbsolutePath != "/log/" + s.kod || !DateTimeOffset.TryParse(s.silinme, out _))
                 throw new InvalidDataException("Log yanıtı geçersiz.");
+            if (!Adres(kokAdres) || s.url != kokAdres.TrimEnd('/') + "/log/" + s.kod)
+                throw new InvalidDataException("Beklenmeyen log adresi.");
             return s;
         }
     }
@@ -137,6 +139,7 @@ namespace KartOnar
                 var kayitlar = File.Exists(defter) ? LogGonderimi.Oku<List<LogSonucu>>(File.ReadAllBytes(defter)) : new List<LogSonucu>();
                 var ad = Path.GetFileName(logYolu);
                 LogSonucu Bul(string isim) => kayitlar.LastOrDefault(k => k.dosya == isim && k.kod != null);
+                LogSonucu Aktar(byte[] veri) => LogGonderimi.SonucOku(aktarici.Gonder(veri), aktarici.KokAdres);
                 void Kaydet(LogSonucu s, string isim)
                 {
                     s.dosya = isim;
@@ -151,7 +154,7 @@ namespace KartOnar
                 {
                     try
                     {
-                        sonuc = LogGonderimi.SonucOku(aktarici.Gonder(json));
+                        sonuc = Aktar(json);
                         Kaydet(sonuc, ad);
                     }
                     catch (WebException)
@@ -175,7 +178,7 @@ namespace KartOnar
                             var veri = File.ReadAllBytes(bekleyen);
                             if (onayli != null && (!onayli.TryGetValue(bekleyen, out var gosterilen) ||
                                 !veri.SequenceEqual(gosterilen))) continue;
-                            Kaydet(LogGonderimi.SonucOku(aktarici.Gonder(veri)), isim);
+                            Kaydet(Aktar(veri), isim);
                         }
                         File.Delete(bekleyen);
                     }

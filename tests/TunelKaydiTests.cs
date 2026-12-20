@@ -15,6 +15,7 @@ public sealed class TunelKaydiTests : ILogAktarici
     private const string BaglanKullanici = @"[\w][\w. -]*";
     private byte[] giden;
 
+    public string KokAdres => "https://ornek.test";
     public string Gonder(byte[] json)
     {
         giden = json;

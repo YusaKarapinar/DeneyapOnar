@@ -58,7 +58,7 @@ namespace KartOnar
             hata is IOException || hata is UnauthorizedAccessException || hata is InvalidDataException;
 
         public static string KodAl(ILogAktarici aktarici, LogPaketi paket) =>
-            LogGonderimi.SonucOku(aktarici.Gonder(LogGonderimi.HazirlaJson(paket))).kod;
+            LogGonderimi.SonucOku(aktarici.Gonder(LogGonderimi.HazirlaJson(paket)), aktarici.KokAdres).kod;
 
         /// <summary>Günlük için dilden bağımsız kısa neden; özet ayrıştırıcısını hata satırına çevirmez.</summary>
         public static string Neden(Exception hata)
