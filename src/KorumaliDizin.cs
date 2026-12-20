@@ -246,7 +246,9 @@ namespace KartOnar
                 else
                 {
                     // Dosya bağlantısında File.Delete hedefe değil bağlantıya uygulanır.
-                    File.SetAttributes(yol, FileAttributes.Normal);
+                    // SetAttributes bağlantının hedefini izler; kırık bağlantıda hata verir.
+                    if ((oz & (FileAttributes.ReparsePoint | FileAttributes.ReadOnly)) == FileAttributes.ReadOnly)
+                        File.SetAttributes(yol, FileAttributes.Normal);
                     File.Delete(yol);
                 }
             }
