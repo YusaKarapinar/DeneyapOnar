@@ -172,13 +172,34 @@ namespace KartOnar
             return betik;
         }
 
-        public void KapatBetigiCalistir() =>
+        public void KapatBetigiCalistir() => KapatBetigiCalistir(false);
+        public void TunelDurdur() => KapatBetigiCalistir(true);
+
+        private void KapatBetigiCalistir(bool yalnizTunel) =>
             komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
-                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"")
+                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"" +
+                (yalnizTunel ? " -YalnizTunel" : ""))
             {
                 SureSiniri = SureSiniri,
                 CiktiyiLogla = false
             });
+
+        private static readonly string tunel = Path.Combine(kok, "tunel.txt");
+
+        public string TunelBaslat(string protokol)
+        {
+            var paket = Manifest.Oku().Bul("cloudflared");
+            var windows = new WindowsOnarimOrtami();
+            var depo = new PaketDeposu(windows.PayloadDizini, Path.Combine(kok, "cache"),
+                (url, hedef) => windows.Indir(url, hedef, default, d => log(d.Metin), paket.size));
+            var exe = depo.Al(paket);
+            KorumaliDizin.Dogrula(exe);
+            Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
+            return Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +
+                "\n} -Exe '" + exe.Replace("'", "''") + "' -Protokol '" + protokol.Replace("'", "''") + "'").Trim();
+        }
+
+        public void TunelAdresiYaz(string adres) => Yaz(tunel, Encoding.ASCII.GetBytes(adres));
 
         public SshDurumAnlik DurumOku()
         {
@@ -208,6 +229,21 @@ namespace KartOnar
                 try { durum.Bitis = (DateTime)zamanlayici.GetFolder(@"\").GetTask("KartOnar-SSH-Sure").NextRunTime; }
                 catch (System.Runtime.InteropServices.COMException) { }
                 catch (System.IO.FileNotFoundException) { }
+                durum.TunelDenenmis = File.Exists(tunel);
+                if (durum.TunelDenenmis)
+                {
+                    try
+                    {
+                        KorumaliDizin.Dogrula(tunel);
+                        var boyut = new FileInfo(tunel).Length;
+                        if (boyut > 0 && boyut <= 100 &&
+                            (int)zamanlayici.GetFolder(@"\").GetTask(UzakDestek.TunelGorevi).State == 4)
+                            durum.TunelAdresi = File.ReadAllText(tunel);
+                    }
+                    catch (FileNotFoundException) { }
+                    catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { }
+                    catch (Exception hata) { log("Tünel durumu okunamadı. " + hata.Message); }
+                }
             }
             return durum;
         }

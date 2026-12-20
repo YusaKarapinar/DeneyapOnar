@@ -15,6 +15,7 @@
     <Reference Include="System.Management" />
     <Reference Include="System.ServiceProcess" />
     <EmbeddedResource Include="Destek/OpenSSH.msi" LogicalName="OpenSSH.msi" />
+    <EmbeddedResource Include="Destek/tunel.ps1" LogicalName="tunel.ps1" />
     <EmbeddedResource Include="Destek/kapat.ps1" LogicalName="kapat.ps1" />
     <EmbeddedResource Include="Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
     <Reference Include="System.IO.Compression" />

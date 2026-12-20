@@ -12,7 +12,7 @@ namespace KartOnar
     {
         internal static int KullanimYaz(Action<string> yaz)
         {
-            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] [--json] | --uzak-destek ac|kapat|durum | --bildir | --logu-gonder | --surum | --guncelle [--kontrol] [--on-surum]");
+            yaz($"Kullanım: --teshis [--json] | --onar <{Kontroller.HedefListesiMetni}> [--zorla] [--json] | --uzak-destek ac [--protokol auto|http2]|kapat|durum | --bildir | --logu-gonder | --surum | --guncelle [--kontrol] [--on-surum]");
             return 2;
         }
 

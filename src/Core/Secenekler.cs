@@ -5,7 +5,7 @@ namespace KartOnar
 {
     public sealed class Secenekler
     {
-        public string Islem, Hedef;
+        public string Islem, Hedef, Protokol = "auto";
         public bool Json, Zorla, Kontrol, OnSurum;
 
         public bool Yazan => (Islem == "--guncelle" && !Kontrol) ||
@@ -37,6 +37,12 @@ namespace KartOnar
                 case "--bildir":
                     return args.Length == 1 ? s : null;
                 case "--uzak-destek":
+                    if (args.Length == 4 && s.Hedef == "ac" && args[2] == "--protokol" &&
+                        (args[3] == "auto" || args[3] == "http2"))
+                    {
+                        s.Protokol = args[3];
+                        return s;
+                    }
                     return args.Length == 2 && new[] { "ac", "kapat", "durum" }.Contains(s.Hedef) ? s : null;
                 default: return null;
             }

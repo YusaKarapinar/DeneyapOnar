@@ -124,7 +124,7 @@ namespace KartOnar
         private async Task DestegiDegistir(bool baslat)
         {
             if (gonderiliyor || dur != null || destekIslem) return;
-            if (baslat && !Sor("Eğitmenin anahtarıyla yerel ağdan iki saat yönetici erişimi açılsın mı? " +
+            if (baslat && !Sor("Eğitmenin anahtarıyla yerel ağ ve Cloudflare tüneli üzerinden iki saat yönetici erişimi açılsın mı? " +
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir.")) return;
             destekIslem = true;
             var toplu = hepsi.Enabled;

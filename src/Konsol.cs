@@ -50,7 +50,7 @@ namespace KartOnar
                 if (secim.Islem == "--uzak-destek")
                 {
                     var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
-                    if (secim.Hedef == "ac") destek.Ac();
+                    if (secim.Hedef == "ac") destek.Ac(secim.Protokol);
                     if (secim.Hedef == "kapat")
                     {
                         Yaz("Uyarı: SSH kapatılıyor. Mevcut SSH bağlantınız kesilecek.");
