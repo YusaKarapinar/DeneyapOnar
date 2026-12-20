@@ -86,6 +86,7 @@ namespace KartOnar
         {
             try
             {
+                if (Bagli(Kok)) return false;
                 var acl = Directory.GetAccessControl(Kok);
                 return acl.AreAccessRulesProtected && Guvenilir(acl, true);
             }
@@ -175,6 +176,8 @@ namespace KartOnar
             // Taşıma hatası yukarı iletilir ve yeni kök oluşturulmaz; geçiş sonraki açılışta yinelenir.
             AdGecisi.VeriDizini(new GecisDizini(log), EskiKok, Kok, log.Add);
             Directory.CreateDirectory(Kok);
+            Yollar.BaglantiEngelle(Kok);
+            AdGecisi.KokuDogrula(new GecisDizini(log), Kok);
             // Kökün ACL'i değişince miras alınan Users/CREATOR OWNER izinleri alt öğelerden de kalkar.
             if (!KokKorumali()) AclUygula(Kok);
             foreach (var ad in altlar)
@@ -212,6 +215,46 @@ namespace KartOnar
                 Yollar.BaglantiEngelle(kaynak);
                 Yollar.BaglantiEngelle(hedef);
                 Directory.Move(kaynak, hedef);
+            }
+
+            public void Kilitle(string yol) => KorumaliDizin.Kilitle(yol);
+        }
+
+        /// <summary>Kök hazırlandıktan sonra kullanılır; işaret dosyasının kendisi de denetlenir.</summary>
+        internal sealed class GecisIsareti : IGecisIsareti
+        {
+            private readonly string yol;
+            private readonly List<string> log;
+            public GecisIsareti(string yol, List<string> log) { this.yol = yol; this.log = log; }
+
+            public IsaretDurumu Oku()
+            {
+                Yollar.BaglantiEngelle(Path.GetDirectoryName(yol));
+                FileAttributes oz;
+                try { oz = File.GetAttributes(yol); }
+                catch (FileNotFoundException) { return IsaretDurumu.Yok; }
+                catch (DirectoryNotFoundException) { return IsaretDurumu.Yok; }
+                if ((oz & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return IsaretDurumu.Guvenilmez;
+                try { return Guvenilir(File.GetAccessControl(yol), true) ? IsaretDurumu.Guvenilir : IsaretDurumu.Guvenilmez; }
+                catch (UnauthorizedAccessException) { return IsaretDurumu.Guvenilmez; }
+            }
+
+            public void Kaldir()
+            {
+                var oz = File.GetAttributes(yol);
+                if ((oz & FileAttributes.Directory) != 0) Ayir(yol, log); // Bağlantıysa yalnız bağlantı silinir.
+                else
+                {
+                    // Dosya bağlantısında File.Delete hedefe değil bağlantıya uygulanır.
+                    File.SetAttributes(yol, FileAttributes.Normal);
+                    File.Delete(yol);
+                }
+            }
+
+            public void Yaz()
+            {
+                Yollar.BaglantiEngelle(yol);
+                using (new FileStream(yol, FileMode.CreateNew, FileAccess.Write)) { }
             }
         }
 

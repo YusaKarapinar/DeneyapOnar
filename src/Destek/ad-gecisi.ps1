@@ -12,10 +12,21 @@ foreach ($k in @(@('DeneyapOnar-SSH', 'KartOnar-SSH', 'KartOnar SSH'), @('Deneya
     }
 }
 # Gorevler yeni kapatma betigiyle ve ayni tetikleyiciyle (ornegin iki saatlik sure) yeniden kaydedilir.
-foreach ($k in @(@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis'), @('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure'))) {
+# Yeni adli gorev varsa (sonradan destek yeniden acildi) o gorev guncel kabul edilir; eski gorev yalniz silinir.
+foreach ($k in @(@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis', $false), @('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure', $true))) {
     $gorev = Get-ScheduledTask -TaskPath '\' -TaskName $k[0] -ErrorAction SilentlyContinue
-    if ($gorev) {
-        Register-ScheduledTask -TaskName $k[1] -Trigger $gorev.Triggers -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-        Unregister-ScheduledTask -TaskPath '\' -TaskName $k[0] -Confirm:$false
+    if (-not $gorev) { continue }
+    if (-not (Get-ScheduledTask -TaskPath '\' -TaskName $k[1] -ErrorAction SilentlyContinue)) {
+        if ($k[2]) {
+            # Gecmis tarihli tek seferlik tetikleyici yeni gorevde guvenilir calismaz (ornegin bilgisayar
+            # uyurken kapanis kacti). Sure dolmussa hata verilir; cagiran destegi kapatir.
+            $simdi = [DateTimeOffset]::Now
+            $gelecek = @($gorev.Triggers | Where-Object {
+                $_.StartBoundary -and [DateTimeOffset]::Parse($_.StartBoundary, [Globalization.CultureInfo]::InvariantCulture) -gt $simdi
+            })
+            if ($gelecek.Count -eq 0) { throw 'Eski destek suresi dolmus; destek kapatilacak.' }
+        }
+        Register-ScheduledTask -TaskName $k[1] -Trigger $gorev.Triggers -Principal $hesap -Action $eylem -Settings $ayar | Out-Null
     }
+    Unregister-ScheduledTask -TaskPath '\' -TaskName $k[0] -Confirm:$false
 }

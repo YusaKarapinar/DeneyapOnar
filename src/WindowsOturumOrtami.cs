@@ -17,9 +17,8 @@ namespace KartOnar
         public List<string> CalismaDiziniHazirla()
         {
             var hazirlik = KorumaliDizin.Hazirla();
-            var isaret = Path.Combine(KorumaliDizin.Kok, AdGecisi.SshIsareti);
-            AdGecisi.Ssh(() => File.Exists(isaret), () => File.WriteAllText(isaret, ""),
-                new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir);
+            AdGecisi.Ssh(new KorumaliDizin.GecisIsareti(Path.Combine(KorumaliDizin.Kok, AdGecisi.SshIsareti), hazirlik),
+                new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir, hazirlik.Add);
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
             try { LogKuyrugu.Temizle(LogDizini); }

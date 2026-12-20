@@ -16,6 +16,20 @@ namespace KartOnar
         void Ayir(string yol);
 
         void Tasi(string kaynak, string hedef);
+
+        /// <summary>Dizini yalnız Yöneticiler ve SYSTEM yazacak biçimde kilitler; miras kapatılır.</summary>
+        void Kilitle(string yol);
+    }
+
+    public enum IsaretDurumu { Yok, Guvenilir, Guvenilmez }
+
+    /// <summary>Korumalı kökteki geçiş işareti dosyası.</summary>
+    public interface IGecisIsareti
+    {
+        /// <summary>Bağlantı, dizin veya sahibi/ACL'i güvenilmeyen dosya Guvenilmez sayılır.</summary>
+        IsaretDurumu Oku();
+        void Kaldir();
+        void Yaz();
     }
 
     /// <summary>
@@ -34,6 +48,16 @@ namespace KartOnar
         /// Yeni kökün güvenilirliği çağırandan önce denetlenmiş olmalıdır.
         /// Taşıma hatası yukarı iletilir; çağıran yeni kökü bu çalıştırmada oluşturmamalıdır.
         /// </summary>
+        /// <summary>
+        /// Yeni kök oluşturulduktan hemen sonra çağrılır. Denetim ile oluşturma arasında konan bağlantı
+        /// veya standart kullanıcının oluşturduğu dizin sahiplenilmez; işlem durur, sonraki açılış ayırır.
+        /// </summary>
+        public static void KokuDogrula(IGecisDizini dizin, string kok)
+        {
+            if (!dizin.Guvenilir(kok))
+                throw new UnauthorizedAccessException("Veri dizini bağlantı veya sahibi güvenilir değil: " + kok);
+        }
+
         public static bool VeriDizini(IGecisDizini dizin, string eski, string yeni, Action<string> log)
         {
             if (!dizin.Var(eski)) return false;
@@ -73,6 +97,8 @@ namespace KartOnar
                 }
                 var hedef = Path.Combine(yedek, EskiAd + "-" + Guid.NewGuid().ToString("N"));
                 dizin.Tasi(eski, hedef);
+                // Taşınan ağaç eski kökün ACL'ini taşır; yedekte yalnız Yöneticiler ve SYSTEM yazabilmeli.
+                dizin.Kilitle(hedef);
                 log("Eski veri dizini yedeğe taşındı: " + eski + " → " + hedef);
             }
             catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException || hata is InvalidDataException)
@@ -81,11 +107,26 @@ namespace KartOnar
             }
         }
 
-        /// <summary>İşaret yoksa SSH adlarını geçirir; geçiş veya güvenli kapatma tamamlanınca işaretler.</summary>
-        public static void Ssh(Func<bool> isaretVar, Action isaretle, Func<bool> gecir)
+        /// <summary>
+        /// Güvenilir işaret yoksa SSH adlarını geçirir; geçiş veya güvenli kapatma tamamlanınca işaretler.
+        /// Güvenilmeyen işaret (öğrencinin koyduğu dosya, dizin veya bağlantı) kaldırılır ve geçiş çalışır.
+        /// İşaret yazılamazsa yalnız günlüğe yazılır; geçiş sonraki açılışta yinelenir.
+        /// </summary>
+        public static void Ssh(IGecisIsareti isaret, Func<bool> gecir, Action<string> log)
         {
-            if (isaretVar()) return;
-            if (gecir()) isaretle();
+            var durum = isaret.Oku();
+            if (durum == IsaretDurumu.Guvenilir) return;
+            if (durum == IsaretDurumu.Guvenilmez)
+            {
+                log("Güvenilmeyen geçiş işareti kaldırılıyor: " + SshIsareti);
+                isaret.Kaldir();
+            }
+            if (!gecir()) return;
+            try { isaret.Yaz(); }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException || hata is InvalidDataException)
+            {
+                log("Geçiş işareti yazılamadı: " + hata.Message);
+            }
         }
     }
 }

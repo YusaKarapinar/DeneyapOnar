@@ -20,7 +20,7 @@ Uygulamanın eski adı DeneyapOnar idi. Eski `yusakarapinar.github.io/DeneyapOna
 
 KartOnar ilk açılışta `C:\ProgramData\DeneyapOnar` dizinini `C:\ProgramData\KartOnar` adına taşır. Eski dizin bağlantıysa veya sahibi Yöneticiler, SYSTEM ya da çalışan hesap değilse taşınmaz; korumalı dizinlerdeki gibi `.bak` adıyla ayrılır. Yeni dizin zaten varsa iki dizin birleştirilmez. Eski dizin, yeni dizin hazırlandıktan sonra `C:\ProgramData\KartOnar\yedek\DeneyapOnar-<GUID>` altına taşınır. Taşıma başarısız olursa yeni dizin bu açılışta oluşturulmaz ve geçiş sonraki açılışta yinelenir.
 
-Eski adlı `DeneyapOnar-SSH` güvenlik duvarı kuralları yeni ada taşınır. `DeneyapOnar-SSH-Acilis` ve `DeneyapOnar-SSH-Sure` görevleri yeni kapatma betiğiyle ve aynı tetikleyiciyle yeniden kaydedilir. Böylece açık destek oturumu kesilmez ve iki saatlik süre korunur. Bu adım başarısız olursa destek kapatılır. Adım tamamlanınca `ad-gecisi-ssh.tamam` işareti yazılır ve adım bir daha çalışmaz. Kapatma betiği eski adları da temizler.
+Eski adlı `DeneyapOnar-SSH` güvenlik duvarı kuralları yeni ada taşınır. `DeneyapOnar-SSH-Acilis` ve `DeneyapOnar-SSH-Sure` görevleri yeni kapatma betiğiyle ve aynı tetikleyiciyle yeniden kaydedilir. Böylece açık destek oturumu kesilmez ve iki saatlik süre korunur. Eski sürenin zamanı geçmişse (örneğin bilgisayar uyurken kapanış kaçtıysa) görev taşınmaz ve destek kapatılır. Yeni adlı görev zaten varsa ezilmez, yalnız eski görev silinir. Bu adım başarısız olursa destek kapatılır. Adım tamamlanınca `ad-gecisi-ssh.tamam` işareti yazılır ve adım bir daha çalışmaz. Bağlantı, dizin veya sahibi güvenilmeyen bir işaret kaldırılır ve adım yeniden çalışır. Kapatma betiği eski adları da temizler.
 
 ## Linux üzerinde derleme
 

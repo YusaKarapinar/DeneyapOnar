@@ -34,6 +34,29 @@ namespace KartOnar
                 Dizinler[hedef] = Dizinler[kaynak];
                 Dizinler.Remove(kaynak);
             }
+
+            public void Kilitle(string yol) => Islemler.Add("kilitle " + yol);
+        }
+
+        private sealed class SahteIsaret : IGecisIsareti
+        {
+            public IsaretDurumu Durum;
+            public bool YazmaHatasi;
+            public readonly List<string> Islemler = new();
+            public IsaretDurumu Oku() => Durum;
+
+            public void Kaldir()
+            {
+                Islemler.Add("kaldır");
+                Durum = IsaretDurumu.Yok;
+            }
+
+            public void Yaz()
+            {
+                Islemler.Add("yaz");
+                if (YazmaHatasi) throw new UnauthorizedAccessException("dizin");
+                Durum = IsaretDurumu.Guvenilir;
+            }
         }
 
         [Fact]
@@ -75,12 +98,14 @@ namespace KartOnar
             var yedek = Path.Combine(Yeni, "yedek");
             AdGecisi.EskiyiYedegeAl(d, Eski, yedek, log.Add);
             Assert.False(d.Dizinler.ContainsKey(Eski));
+            // Taşınan ağaç yedekte kilitlenir; eski ACL'den kalan izinler sürmez.
+            Assert.Equal(new[] { "taşı", "kilitle " + Assert.Single(d.Dizinler.Keys, k => k != Yeni) }, d.Islemler);
             Assert.Contains(d.Dizinler.Keys, k => k.StartsWith(Path.Combine(yedek, AdGecisi.EskiAd + "-"), StringComparison.Ordinal));
             Assert.Contains(log, s => s.StartsWith("Eski veri dizini yedeğe taşındı"));
 
             // Eski kök kalmadıysa yeniden çalıştırma bir şey yapmaz.
             AdGecisi.EskiyiYedegeAl(d, Eski, yedek, log.Add);
-            Assert.Equal(new[] { "taşı" }, d.Islemler);
+            Assert.Equal(2, d.Islemler.Count);
         }
 
         [Fact]
@@ -130,16 +155,48 @@ namespace KartOnar
         }
 
         [Theory]
-        [InlineData(true, false, 0, false)]
-        [InlineData(false, false, 1, false)]
-        [InlineData(false, true, 1, true)]
-        public void SshGecisiIsaretleTekKezCalisir(bool isaretVar, bool basarili, int cagri, bool isaretlendi)
+        [InlineData(IsaretDurumu.Guvenilir, true, 0, "")]
+        [InlineData(IsaretDurumu.Yok, false, 1, "")]
+        [InlineData(IsaretDurumu.Yok, true, 1, "yaz")]
+        // Öğrencinin önceden koyduğu dosya, dizin veya bağlantı geçişi engelleyemez.
+        [InlineData(IsaretDurumu.Guvenilmez, true, 1, "kaldır yaz")]
+        [InlineData(IsaretDurumu.Guvenilmez, false, 1, "kaldır")]
+        public void SshGecisiYalnizGuvenilirIsaretleAtlanir(IsaretDurumu durum, bool basarili, int cagri, string islemler)
         {
             int sayi = 0;
-            bool isaret = false;
-            AdGecisi.Ssh(() => isaretVar, () => isaret = true, () => { sayi++; return basarili; });
+            var isaret = new SahteIsaret { Durum = durum };
+            var log = new List<string>();
+            AdGecisi.Ssh(isaret, () => { sayi++; return basarili; }, log.Add);
             Assert.Equal(cagri, sayi);
-            Assert.Equal(isaretlendi, isaret);
+            Assert.Equal(islemler, string.Join(" ", isaret.Islemler));
+            Assert.Equal(durum == IsaretDurumu.Guvenilmez, log.Exists(s => s.StartsWith("Güvenilmeyen geçiş işareti")));
+        }
+
+        [Fact]
+        public void IsaretYazilamazsaHazirlikKirilmazGecisYinelenir()
+        {
+            var isaret = new SahteIsaret { YazmaHatasi = true };
+            var log = new List<string>();
+            int sayi = 0;
+            AdGecisi.Ssh(isaret, () => { sayi++; return true; }, log.Add);
+            Assert.Contains(log, s => s.StartsWith("Geçiş işareti yazılamadı") && s.EndsWith("dizin"));
+            isaret.YazmaHatasi = false;
+            AdGecisi.Ssh(isaret, () => { sayi++; return true; }, log.Add);
+            Assert.Equal(2, sayi);
+            Assert.Equal(IsaretDurumu.Guvenilir, isaret.Durum);
+        }
+
+        [Fact]
+        public void OlusturulanKokBaglantiVeyaGuvenilmezseDurulur()
+        {
+            // Denetim ile CreateDirectory arasında konan bağlantı veya öğrenci dizini sahiplenilmez.
+            var d = new SahteDizin();
+            d.Dizinler[Yeni] = false;
+            var hata = Assert.Throws<UnauthorizedAccessException>(() => AdGecisi.KokuDogrula(d, Yeni));
+            Assert.Contains(Yeni, hata.Message);
+            Assert.Empty(d.Islemler);
+            d.Dizinler[Yeni] = true;
+            AdGecisi.KokuDogrula(d, Yeni);
         }
     }
 }

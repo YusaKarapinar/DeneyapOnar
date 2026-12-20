@@ -312,6 +312,15 @@ public class DestekTests
             betik.IndexOf("Rename-NetFirewallRule", StringComparison.Ordinal));
         Assert.True(betik.IndexOf("Register-ScheduledTask", StringComparison.Ordinal) <
             betik.IndexOf("Unregister-ScheduledTask", StringComparison.Ordinal));
+        // Süre görevi: geçmiş tarihli tetikleyici taşınmaz, hata destek kapatmaya döner.
+        var sure = betik.IndexOf("Eski destek suresi dolmus", StringComparison.Ordinal);
+        Assert.True(sure > 0 && sure < betik.IndexOf("Register-ScheduledTask -TaskName $k[1]", StringComparison.Ordinal));
+        Assert.Contains("@('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure', $true)", betik);
+        Assert.Contains("@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis', $false)", betik);
+        // Yeni adlı görev varsa ezilmez; yalnız eski görev silinir.
+        var gorevler = betik.Substring(betik.IndexOf("foreach ($k in @(@('DeneyapOnar-SSH-Acilis'", StringComparison.Ordinal));
+        Assert.Contains("if (-not (Get-ScheduledTask -TaskPath '\\' -TaskName $k[1]", gorevler);
+        Assert.DoesNotContain("-Force", gorevler);
         Assert.DoesNotContain(log, s => s.Contains("başarısız"));
     }
 
