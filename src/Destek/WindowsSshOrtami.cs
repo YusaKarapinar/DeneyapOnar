@@ -192,7 +192,20 @@ namespace KartOnar
             var windows = new WindowsOnarimOrtami();
             var depo = new PaketDeposu(windows.PayloadDizini, Path.Combine(kok, "cache"),
                 (url, hedef) => windows.Indir(url, hedef, default, d => log(d.Metin), paket.size));
-            var exe = depo.Al(paket);
+            var exe = depo.Al(paket, hedef =>
+            {
+                try
+                {
+                    var kod = Encoding.ASCII.GetString(Kaynak("yerel.ps1"));
+                    return Ps("& {\n" + kod + "\n} -Paket tunel -Hedef '" + hedef.Replace("'", "''") +
+                        "' -Sha '" + paket.sha256 + "'").Trim() == "True";
+                }
+                catch (Exception hata)
+                {
+                    log("Yerel indirme başarısız. " + hata.Message);
+                    return false;
+                }
+            });
             KorumaliDizin.Dogrula(exe);
             Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
             return Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +

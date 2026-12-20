@@ -16,9 +16,10 @@ $MsiSha = '788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9'
 $AnahtarSatiri = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ kartonar-egitmen'
 $TunelUrl = 'https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe'
 $TunelSha = '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264'
-# Pages, ac.txt icinde iki betigi de metin olarak gomuyor.
+# Pages, ac.txt icinde ortak betikleri metin olarak gomuyor.
 $kapat = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Destek\kapat.ps1'))
 $tunelBetigi = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Destek\tunel.ps1'))
+$yerelBetigi = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Destek\yerel.ps1'))
 $Sure = New-TimeSpan -Hours 2
 $Adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $Sys = New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'
@@ -27,6 +28,37 @@ $Ps = Join-Path $PSHOME 'powershell.exe'
 $GorevSure = 'KartOnar-SSH-Sure'
 $GorevAcilis = 'KartOnar-SSH-Acilis'
 $Engel = 'KartOnar-SSH-Hazirlik'
+
+function PaketIndir($Paket, $Hedef, $Url, $Sha) {
+    if (& ([scriptblock]::Create($yerelBetigi)) -Paket $Paket -Hedef $Hedef -Sha $Sha) {
+        Write-Host '      Yerel agdan alindi.'
+        return
+    }
+    [IO.File]::Delete($Hedef)
+    Write-Host '      GitHub indiriliyor...'
+    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Hedef -TimeoutSec 600
+    if ((Get-FileHash -LiteralPath $Hedef -Algorithm SHA256).Hash -ne $Sha) {
+        [IO.File]::Delete($Hedef)
+        throw "$Paket SHA256 tutmadi."
+    }
+}
+
+function TunelDene($Exe, $Protokol, $AdresDondur) {
+    $secenekler = @($Protokol)
+    if ($AdresDondur -and $Protokol -eq 'auto') { $secenekler += 'http2' }
+    foreach ($secenek in $secenekler) {
+        Write-Host "Tunel aciliyor ($secenek)..."
+        try {
+            $sonuc = & ([scriptblock]::Create($tunelBetigi)) -Exe $Exe -Protokol $secenek
+            if ($sonuc -is [string] -and $sonuc -cmatch '^https://((?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com)\z') { return $sonuc }
+            throw 'Gecersiz tunel adresi.'
+        } catch {
+            if ($secenek -eq $secenekler[-1]) { throw }
+            Write-Warning "Tunel acilamadi: $_"
+            & ([scriptblock]::Create($kapat)) -YalnizTunel
+        }
+    }
+}
 
 function YeniSshAyari([string[]]$satirlar, [string]$grup) {
     if ($grup -cnotmatch '\A[\p{L}\p{M}\p{N} _-]+\z') { throw 'Gecersiz yonetici grubu.' }
@@ -125,9 +157,8 @@ try {
     if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
         Write-Host '[1/6] OpenSSH indiriliyor (6,9 MB)...'
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $msi = Join-Path $env:TEMP 'kartonar-openssh.msi'
-        Invoke-WebRequest -UseBasicParsing -Uri $MsiUrl -OutFile $msi
-        if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $MsiSha) { Remove-Item $msi -Force; throw 'MSI SHA256 tutmadi, kurulum yapilmadi.' }
+        $msi = Join-Path $env:TEMP "kartonar-$([guid]::NewGuid()).msi"
+        PaketIndir msi $msi $MsiUrl $MsiSha
         Write-Host '      Kuruluyor...'
         $r = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
         if ($r.ExitCode -eq 1618) { Remove-Item $msi -Force -ErrorAction SilentlyContinue; throw 'Windows baska bir kurulum yapiyor. Bilgisayari yeniden baslatip tekrar deneyin.' }
@@ -241,15 +272,15 @@ if ($Tunel) {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
             $gecici = "$exe.$([guid]::NewGuid()).part"
             try {
-                Invoke-WebRequest -UseBasicParsing -Uri $TunelUrl -OutFile $gecici -TimeoutSec 600
-                if ((Get-FileHash -LiteralPath $gecici -Algorithm SHA256).Hash -ne $TunelSha) { throw 'Tunel SHA256 tutmadi.' }
+                Write-Host 'cloudflared indiriliyor (56 MB)...'
+                PaketIndir tunel $gecici $TunelUrl $TunelSha
                 [IO.File]::Move($gecici, $exe)
             } finally { [IO.File]::Delete($gecici) }
         }
         KorumaliYol $exe -Dosya
         if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $TunelSha) { throw 'Tunel SHA256 tutmadi.' }
         [IO.File]::Delete($adres)
-        $url = & ([scriptblock]::Create($tunelBetigi)) -Exe $exe -Protokol $Protokol
+        $url = TunelDene $exe $Protokol $AdresDondur
         [IO.File]::WriteAllText($adres, $url, [Text.Encoding]::ASCII)
         if ($AdresDondur) { return $url }
         Write-Host "Tunel     : $url"

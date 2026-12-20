@@ -36,14 +36,14 @@ class PilotTest(unittest.TestCase):
     def test_pages_paketi(self):
         metin = subprocess.check_output([sys.executable, KOK / "scripts/pilot-paketle.py"], encoding="ascii")
         self.assertNotIn("$PSScriptRoot", metin)
-        for ad in ("kapat", "tunel"):
+        for ad in ("kapat", "tunel", "yerel"):
             self.assertIn(oku(f"src/Destek/{ad}.ps1"), metin)
 
     def test_paket_ascii_disi_karakteri_dosya_ve_satirla_reddeder(self):
         with tempfile.TemporaryDirectory() as dizin:
             kok = Path(dizin)
             for ad in ("scripts/pilot-paketle.py", "scripts/pilot-ssh-ac.ps1", "scripts/tunel-kod.ps1",
-                       "src/Destek/kapat.ps1", "src/Destek/tunel.ps1"):
+                       "src/Destek/kapat.ps1", "src/Destek/tunel.ps1", "src/Destek/yerel.ps1"):
                 yol = kok / ad
                 yol.parent.mkdir(parents=True, exist_ok=True)
                 yol.write_bytes((KOK / ad).read_bytes())

@@ -3,7 +3,7 @@ name: Uygulama indirme ve SSH (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['scripts/tunel-kod.ps1', 'scripts/pilot-ssh-ac.ps1', 'src/Destek/kapat.ps1', 'src/Destek/tunel.ps1', 'scripts/pilot-paketle.py', 'scripts/ps-kapi.ps1', 'scripts/test-pilot.ps1', '.github/workflows/pages.yml']
+    paths: ['scripts/tunel-kod.ps1', 'scripts/pilot-ssh-ac.ps1', 'src/Destek/kapat.ps1', 'src/Destek/tunel.ps1', 'src/Destek/yerel.ps1', 'scripts/pilot-paketle.py', 'scripts/ps-kapi.ps1', 'scripts/test-pilot.ps1', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
