@@ -41,11 +41,14 @@ namespace KartOnar
 
     internal static class LogAktarimi
     {
-        internal const string Bekliyor = "Log kuyruğa alındı. İnternet gelince yeniden deneyin veya Logu kopyala kullanın.";
-        internal static LogSonucu Gonder(Oturum oturum, string metin)
+        internal const string Bekliyor = "Kuyruğa alındı. İnternet gelince Günlüğü paylaş ile yeniden dene.";
+        internal static LogSonucu Gonder(Oturum oturum, string metin) =>
+            Gonder(oturum, Hazirla(oturum, metin), null);
+
+        internal static byte[] Hazirla(Oturum oturum, string metin)
         {
             var t = oturum.SonTeshis;
-            var aktarici = new HttpLogAktarici(t?.Manifest?.logUrl);
+
             if (oturum.LogYolu == null) throw new IOException("Güvenli log dizini hazır değil.");
             var paket = new LogPaketi
             {
@@ -57,7 +60,13 @@ namespace KartOnar
                 teshis = t.Satirlar.Select(s => new LogPaketi.Satir
                 { ad = s.Ad, durum = s.Sonuc.Durum.ToString(), mesaj = s.Sonuc.Mesaj ?? "" }).ToArray()
             };
-            var sonuc = new LogKuyrugu(KorumaliDizin.Kok).Gonder(oturum.LogYolu, LogGonderimi.HazirlaJson(paket), aktarici);
+            return LogGonderimi.HazirlaJson(paket);
+        }
+
+        internal static LogSonucu Gonder(Oturum oturum, byte[] json, System.Collections.Generic.Dictionary<string, byte[]> onay)
+        {
+            var aktarici = new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl);
+            var sonuc = new LogKuyrugu(KorumaliDizin.Kok).Gonder(oturum.LogYolu, json, aktarici, onay);
             oturum.Kaydet(sonuc == null ? "Log gönderilemedi, kuyruğa alındı." : "Log gönderildi: " + sonuc.kod);
             return sonuc;
         }
@@ -65,13 +74,16 @@ namespace KartOnar
 
     internal sealed partial class AnaPencere
     {
-        private readonly Button gonder = new Button { Text = "Logu gönder", AutoSize = true, Visible = false };
+        private readonly Button gonder = new Button { Text = "Günlüğü paylaş", AutoSize = true, Visible = false };
+        private readonly Button paylasim = new Button { Text = "Önceki paylaşım bilgileri", AutoSize = true, Visible = false };
         private LogSonucu sonLog;
+        private string paylasilanYol;
         private bool gonderiliyor;
 
         private BildirimBilgisi BildirimHazirla()
         {
             var b = Bildir.Topla(oturum.SonTeshis, log.ToString(), oturum.LogYolu);
+            if (paylasilanYol != oturum.LogYolu) return b;
             b.LogKodu = sonLog?.kod;
             b.LogUrl = sonLog?.url;
             return b;
@@ -80,7 +92,11 @@ namespace KartOnar
         private void KuyrukGoster()
         {
             gonder.Visible = oturum.LogYolu != null && LogGonderimi.Adres(oturum.SonTeshis?.Manifest?.logUrl);
-            if (!gonder.Visible) return;
+            if (!gonder.Visible)
+            {
+                geriBildirim.Text = oturum.LogYolu == null ? "Paylaşım için güvenli günlük dizini yok." : "Paylaşım sunucusu tanımlı değil.";
+                return;
+            }
             try
             {
                 int adet = new LogKuyrugu(KorumaliDizin.Kok).Adet;
@@ -92,34 +108,50 @@ namespace KartOnar
         private async Task LogGonder()
         {
             if (dur != null || destekIslem || gonderiliyor) return;
+            if (sonLog != null && paylasilanYol == oturum.LogYolu) { KodGoster(); return; }
             gonderiliyor = true;
             gonder.Enabled = false;
-            geriBildirim.Text = "Gönderiliyor…";
+            geriBildirim.Text = "Önizleme hazırlanıyor…";
             try
             {
                 var metin = log.ToString();
-                sonLog = await Task.Run(() => LogAktarimi.Gonder(oturum, metin));
-                if (sonLog == null) MessageBox.Show(this, LogAktarimi.Bekliyor, Text);
-                else KodGoster();
+                var json = await Task.Run(() => LogAktarimi.Hazirla(oturum, metin));
+                var ekler = new LogKuyrugu(KorumaliDizin.Kok).Onizle(oturum.LogYolu);
+                var icerik = new StringBuilder(Encoding.UTF8.GetString(json));
+                foreach (var ek in ekler.Values) icerik.AppendLine().AppendLine().Append(Encoding.UTF8.GetString(ek));
+                bool kirpildi = LogGonderimi.Oku<LogPaketi>(json).log != metin;
+                if (!Onay("Bu oturumun teknik günlüğü maskelenmeden gönderilecek. Bilgisayar adı, kullanıcı adı ve dosya yolları kayıtta yer alabilir. " +
+                    "Kodu veya bağlantıyı bilen herkes günlüğü 7 gün okuyabilir. Yalnızca eğitmeninle paylaş.\n\n" +
+                    oturum.SonTeshis.Manifest.logUrl.TrimEnd('/') + "/log\n" +
+                    (kirpildi ? "Günlüğün başı 1 MB sınırı için kırpıldı.\n" : "") +
+                    $"Kuyruktan {ekler.Count} ek kayıt gönderilecek.", "Gönder", icerik.ToString())) return;
+                geriBildirim.Text = "Gönderiliyor…";
+                var sonuc = await Task.Run(() => LogAktarimi.Gonder(oturum, json, ekler));
+                if (sonuc == null) MessageBox.Show(this, LogAktarimi.Bekliyor, Text);
+                else
+                {
+                    sonLog = sonuc;
+                    paylasilanYol = oturum.LogYolu;
+                    paylasim.Visible = false;
+                    gonder.Text = "Paylaşım bilgileri";
+                    KodGoster();
+                }
             }
-            catch (Exception hata) { MessageBox.Show(this, hata.Message, Text); }
+            catch (Exception hata) { MessageBox.Show(this, "Gönderilemedi. " + hata.Message, Text); }
             finally { gonderiliyor = false; gonder.Enabled = true; KuyrukGoster(); }
         }
 
         private void KodGoster()
         {
-            using (var pencere = new Form { Text = "Log gönderildi", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, StartPosition = FormStartPosition.CenterParent })
-            using (var resim = BildirPenceresi.Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(sonLog.url))))
+            using (var pencere = new Form { Text = "Paylaşım bilgileri", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, StartPosition = FormStartPosition.CenterParent })
+            using (var resim = BildirPenceresi.Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(sonLog.url)), 300))
             using (var font = new Font(FontFamily.GenericMonospace, 36, FontStyle.Bold))
             {
-                var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12) };
-                var kopya = new Button { Text = "Kodu kopyala", AutoSize = true };
-                kopya.Click += (s, e) =>
-                {
-                    try { Clipboard.SetText(sonLog.kod); kopya.Text = "Kopyalandı"; }
-                    catch (System.Runtime.InteropServices.ExternalException) { kopya.Text = "Pano meşgul"; }
-                };
-                var github = new Button { Text = "GitHub sorunu aç", AutoSize = true };
+                var panel = Sutun();
+                var kopya = Kopyalama("Kodu kopyala", () => sonLog.kod);
+                var link = Etiket(sonLog.url);
+                link.MaximumSize = new Size(Font.Height * 22, 0);
+                var github = new Button { Text = "GitHub sorunu aç", AutoSize = true, Visible = paylasilanYol == oturum.LogYolu };
                 github.Click += (s, e) =>
                 {
                     try { using (var b = new BildirPenceresi(BildirimHazirla())) b.ShowDialog(pencere); }
@@ -128,10 +160,13 @@ namespace KartOnar
                 var kapat = new Button { Text = "Kapat", DialogResult = DialogResult.Cancel };
                 panel.Controls.AddRange(new Control[] {
                     new Label { Text = sonLog.kod, AutoSize = true, Font = font },
-                    new PictureBox { Image = resim, SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "Log QR kodu" },
-                    new Label { AutoSize = true, Text = "Kodu bilenler 7 gün boyunca maskesiz logu okuyabilir." },
-                    kopya, github, kapat });
-                pencere.Controls.Add(panel);
+                    kopya, link, Kopyalama("Bağlantıyı kopyala", () => sonLog.url),
+                    Etiket("7 günlük erişim · " + DateTimeOffset.Parse(sonLog.silinme).LocalDateTime.ToString("g") + " tarihine kadar"),
+                    github, kapat });
+                var satir = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+                satir.Controls.Add(new PictureBox { Image = resim, SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "Günlük QR kodu" });
+                satir.Controls.Add(panel);
+                pencere.Controls.Add(satir);
                 pencere.CancelButton = kapat;
                 pencere.ShowDialog(this);
             }

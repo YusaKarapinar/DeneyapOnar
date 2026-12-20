@@ -146,7 +146,9 @@ namespace KartOnar
             if (teshis.Count == 0) { teshisMetni.Append("_Teşhis yok._\n"); butce -= Uzunluk("_Teşhis yok._\n"); }
 
             // Log sondan eklenir; eski satırlar atılır.
-            var log = Gizli(b.Log).TrimEnd('\n').Split('\n').Where(s => s.Trim().Length > 0)
+            // Önceki oturumun paylaşım kodu da otomatik olarak taslağa girmemeli.
+            var temizLog = Regex.Replace(b.Log ?? "", @"Log gönderildi: [A-Z2-9]{6}\b", "Log gönderildi.");
+            var log = Gizli(temizLog).TrimEnd('\n').Split('\n').Where(s => s.Trim().Length > 0)
                 .Select(s => Kisalt(s.Replace("```", "'''"), LogSatirSiniri)).ToArray();
             var son = new List<string>();
             string Kirpma(int alinan) => "_Log kırpıldı: son " + alinan + " / " + log.Length + " satır._\n";

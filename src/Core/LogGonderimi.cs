@@ -110,7 +110,22 @@ namespace KartOnar
             else File.Move(gecici, yol);
         }
 
-        public LogSonucu Gonder(string logYolu, byte[] json, ILogAktarici aktarici)
+        internal Dictionary<string, byte[]> Onizle(string logYolu)
+        {
+            var ayni = Path.GetFileName(logYolu) + ".json";
+            var sonuc = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var yol in Bekleyenler())
+            {
+                Yollar.BaglantiEngelle(yol);
+                if (string.Equals(Path.GetFileName(yol), ayni, StringComparison.OrdinalIgnoreCase)) continue;
+                if (new FileInfo(yol).Length > LogGonderimi.Sinir) throw new InvalidDataException("Kuyruk kaydı çok büyük.");
+                sonuc.Add(yol, File.ReadAllBytes(yol));
+            }
+            return sonuc;
+        }
+
+        public LogSonucu Gonder(string logYolu, byte[] json, ILogAktarici aktarici,
+            IReadOnlyDictionary<string, byte[]> onayli = null)
         {
             if (json.Length > LogGonderimi.Sinir) throw new InvalidDataException("Log çok büyük.");
             var kilit = Path.Combine(dizin, "kilit");
@@ -155,7 +170,10 @@ namespace KartOnar
                         if (Bul(isim) == null)
                         {
                             if (new FileInfo(bekleyen).Length > LogGonderimi.Sinir) throw new InvalidDataException();
-                            Kaydet(LogGonderimi.SonucOku(aktarici.Gonder(File.ReadAllBytes(bekleyen))), isim);
+                            var veri = File.ReadAllBytes(bekleyen);
+                            if (onayli != null && (!onayli.TryGetValue(bekleyen, out var gosterilen) ||
+                                !veri.SequenceEqual(gosterilen))) continue;
+                            Kaydet(LogGonderimi.SonucOku(aktarici.Gonder(veri)), isim);
                         }
                         File.Delete(bekleyen);
                     }

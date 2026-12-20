@@ -8,11 +8,15 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
-        private static readonly Color Mavi = Color.FromArgb(9, 95, 191);
+        private static readonly Color Mavi = Color.FromArgb(20, 40, 68);
         private static readonly Color Soluk = Color.FromArgb(82, 101, 123);
         private readonly Label sayac = Etiket("Taranıyor…");
         private readonly Label geriBildirim = Etiket("");
-        private readonly Button konum = new Button { AutoSize = true };
+        private readonly Label durumBasligi = Etiket("Kontrol ediliyor…");
+        private readonly Label destekBilgi = Etiket("Destek denetleniyor…");
+        private readonly Label etkinAdim = Etiket("");
+        private AnaIslem anaIslem;
+        private readonly Font satirFontu = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         private readonly SplitContainer bolme = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 8 };
         private readonly RichTextBox gunluk = GunlukKutusu("Teknik detay");
         private readonly RichTextBox ozet = GunlukKutusu("İşlem özeti");
@@ -28,7 +32,7 @@ namespace KartOnar
         };
         private readonly Timer akit = new Timer { Interval = 75 };
         private readonly Dictionary<string, Label> rozetler = new Dictionary<string, Label>();
-        private bool altta, sarmaBekliyor;
+        private bool sarmaBekliyor;
 
         private void Arayuzde(Action islem)
         {
@@ -62,7 +66,19 @@ namespace KartOnar
             var yeni = log.YeniOzet();
             if (yeni != null)
             {
-                ozet.Text = yeni;
+                ozet.Clear();
+                foreach (var satir in yeni.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int bas = satir.Length > 7 && satir[2] == ':' ? 7 : 0;
+                    ozet.SelectionColor = Soluk;
+                    ozet.AppendText(satir.Substring(0, bas));
+                    if (satir.Length <= bas) continue;
+                    char simge = satir[bas];
+                    ozet.SelectionColor = simge == '✓' ? Color.SeaGreen : simge == '✕' ? Color.Firebrick : Color.DarkOrange;
+                    ozet.AppendText(simge.ToString());
+                    ozet.SelectionColor = Mavi;
+                    ozet.AppendText(" " + satir.Substring(bas + 1) + "\n\n");
+                }
                 ozet.Select(ozet.TextLength, 0);
                 ozet.ScrollToCaret();
             }
@@ -93,6 +109,30 @@ namespace KartOnar
             dugme.FlatAppearance.MouseOverBackColor = ana ? Color.FromArgb(0, 75, 155) : Color.AliceBlue;
             dugme.Padding = new Padding(6, 3, 6, 3);
             dugme.Anchor = AnchorStyles.Right;
+            dugme.FlatAppearance.BorderSize = 0;
+            dugme.Paint += (s, e) =>
+            {
+                int d = Math.Min(dugme.Height - 2, 20 * dugme.DeviceDpi / 96);
+                if (d < 2 || dugme.Width <= d) return;
+                using (var yol = new System.Drawing.Drawing2D.GraphicsPath())
+                using (var kalem = new Pen(ana ? Mavi : Color.FromArgb(211, 222, 236)))
+                {
+                    int x = dugme.Width - d - 1, y = dugme.Height - d - 1;
+                    yol.AddArc(0, 0, d, d, 180, 90);
+                    yol.AddArc(x, 0, d, d, 270, 90);
+                    yol.AddArc(x, y, d, d, 0, 90);
+                    yol.AddArc(0, y, d, d, 90, 90);
+                    yol.CloseFigure();
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (var dis = new Region(dugme.ClientRectangle))
+                    using (var firca = new SolidBrush(dugme.Parent.BackColor))
+                    {
+                        dis.Exclude(yol);
+                        e.Graphics.FillRegion(firca, dis);
+                    }
+                    e.Graphics.DrawPath(kalem, yol);
+                }
+            };
         }
 
         private static TableLayoutPanel Serit(params Control[] ogeler)
@@ -114,18 +154,15 @@ namespace KartOnar
             return tablo;
         }
 
-        private Control Baslik(string ad, Label alt)
+        private Control Baslik(Label baslik, Label alt)
         {
-            var baslik = Etiket(ad);
-            baslik.Font = new Font(Font.FontFamily, 12, FontStyle.Bold);
-            baslik.ForeColor = ForeColor;
+            baslik.Font = new Font(Font.FontFamily, alt == null ? 13 : 17, FontStyle.Bold);
+            baslik.ForeColor = Mavi;
             if (alt == null) return baslik;
             var kutu = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
             kutu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             kutu.Controls.Add(baslik);
             kutu.Controls.Add(alt);
-            kutu.ClientSizeChanged += (s, e) =>
-                alt.MaximumSize = new Size(Math.Max(1, kutu.ClientSize.Width - alt.Margin.Horizontal), 0);
             return kutu;
         }
 
@@ -134,27 +171,60 @@ namespace KartOnar
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Font = new Font("Segoe UI", 10);
-            BackColor = Color.FromArgb(240, 245, 251);
+            Font = new Font("Segoe UI", 9.75f);
+            BackColor = Color.FromArgb(241, 245, 250);
             ForeColor = Color.FromArgb(24, 40, 62);
             MinimumSize = new Size(640, 580);
             ClientSize = new Size(1120, 700);
-            Padding = new Padding(12, 0, 12, 0);
-            foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir, konum }) Bicim(b);
+
+            foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir }) Bicim(b);
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
-            var ust = Serit(Baslik("KartOnar", adres), guncelle, ac, kapat);
-            var alt = Serit(Etiket("KartOnar  " + Application.ProductVersion), bildir);
+            var marka = Etiket("KartOnar");
+            marka.Font = new Font(Font.FontFamily, 17, FontStyle.Bold);
+            marka.Padding = new Padding(40, 0, 14, 0);
+            marka.Paint += (s, e) =>
+            {
+                float u = marka.Height / 32f;
+                e.Graphics.ScaleTransform(u, u);
+                using (var kalem = new Pen(Color.SkyBlue, 2))
+                {
+                    e.Graphics.DrawRectangle(kalem, 2, 3, 26, 26);
+                    e.Graphics.DrawLines(kalem, new[] { new Point(2, 12), new Point(10, 12), new Point(10, 19), new Point(20, 19) });
+                    e.Graphics.DrawLines(kalem, new[] { new Point(17, 3), new Point(17, 11), new Point(28, 11) });
+                    e.Graphics.DrawEllipse(kalem, 19, 17, 4, 4);
+                }
+            };
+            adres.Anchor = AnchorStyles.Left;
+            marka.ForeColor = adres.ForeColor = destekBilgi.ForeColor = Color.White;
+            var ust = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Mavi, Padding = new Padding(16, 10, 16, 10) };
+            ust.Controls.AddRange(new Control[] { marka, adres, destekBilgi, ac, kapat });
+            ust.ClientSizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(1, ust.ClientSize.Width / 3), 0);
+            ac.BackColor = kapat.BackColor = Color.FromArgb(41, 67, 102);
+            ac.ForeColor = kapat.ForeColor = Color.White;
+            ac.FlatAppearance.MouseOverBackColor = kapat.FlatAppearance.MouseOverBackColor = Color.SteelBlue;
+            var surum = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Left };
+            surum.Controls.AddRange(new Control[] { Etiket("KartOnar v" + Application.ProductVersion.Split('+')[0]), guncelle });
+            var alt = Serit(surum, bildir);
             alt.Dock = DockStyle.Bottom;
-            Controls.Add(bolme);
+            var govde = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 16, 16, 0) };
+            bolme.IsSplitterFixed = true;
+            bolme.SplitterWidth = 16;
+            govde.Controls.Add(bolme);
+            Controls.Add(govde);
             Controls.Add(ust);
             Controls.Add(alt);
 
             bolme.Panel1.BackColor = bolme.Panel2.BackColor = Color.White;
+            liste.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             liste.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            liste.Padding = new Padding(8, 0, 8, 0);
+            liste.Padding = new Padding(12, 0, 12, 0);
+            liste.CellPaint += (s, e) =>
+            {
+                if (e.Row % 2 == 0) e.Graphics.DrawLine(Pens.AliceBlue, e.CellBounds.Left, e.CellBounds.Top, e.CellBounds.Right, e.CellBounds.Top);
+            };
             // Kaydırma çubuğu yerleştikten sonra yeni sütun genişliğini kullan.
             liste.ClientSizeChanged += (s, e) =>
             {
@@ -167,12 +237,23 @@ namespace KartOnar
                 });
             };
             bolme.Panel1.Controls.Add(liste);
-            bolme.Panel1.Controls.Add(Serit(Baslik("Kurulum teşhisi", sayac), hepsi));
+            bolme.Panel1.Controls.Add(Serit(Baslik(durumBasligi, sayac), hepsi));
 
             var panel = bolme.Panel2;
             panel.Padding = new Padding(10, 0, 10, 0);
-            var eylemler = Serit(geriBildirim, gonder, kopyala, iptal);
+            var eylemler = Serit(gonder, kopyala, iptal);
+            Bicim(paylasim);
+            paylasim.Dock = DockStyle.Bottom;
+            paylasim.Click += (s, e) => KodGoster();
+            gonder.Anchor = AnchorStyles.Left;
             eylemler.Dock = DockStyle.Bottom;
+            geriBildirim.Dock = DockStyle.Bottom;
+            geriBildirim.TextChanged += (s, e) => geriBildirim.Visible = geriBildirim.Text.Length != 0;
+            geriBildirim.Visible = false;
+            etkinAdim.Dock = DockStyle.Top;
+            etkinAdim.Visible = false;
+            iptal.Visible = false;
+            iptal.EnabledChanged += (s, e) => iptal.Visible = iptal.Enabled;
             bilgi.UseMnemonic = false;
             bilgi.Font = new Font(Font, FontStyle.Bold);
             bilgi.ForeColor = Mavi;
@@ -195,46 +276,49 @@ namespace KartOnar
             panel.Controls.Add(gunluk);
             panel.Controls.Add(ilerleme);
             panel.Controls.Add(bilgi);
-            panel.Controls.Add(Serit(Baslik("İşlem günlüğü", null), detay, konum));
+            panel.Controls.Add(etkinAdim);
+            panel.Controls.Add(geriBildirim);
+            panel.Controls.Add(Serit(Baslik(Etiket("▤  İşlem günlüğü"), null), detay));
             panel.Controls.Add(eylemler);
+            panel.Controls.Add(paylasim);
             akit.Tick += (s, e) => GunluguAkit();
-            konum.Click += (s, e) => { altta = !altta; Yerlesim(true); };
-            ClientSizeChanged += (s, e) => Yerlesim(false);
-            bolme.SizeChanged += (s, e) => Yerlesim(false);
-            DpiChanged += (s, e) => Arayuzde(() => Yerlesim(true));
-            Shown += (s, e) => Yerlesim(true);
+            bolme.SizeChanged += (s, e) => Yerlesim();
+            DpiChanged += (s, e) => Arayuzde(Yerlesim);
+            Load += (s, e) =>
+            {
+                var alan = Screen.FromControl(this).WorkingArea;
+                MinimumSize = new Size(Math.Min(MinimumSize.Width, alan.Width), Math.Min(MinimumSize.Height, alan.Height));
+                Size = new Size(Math.Min(Width, alan.Width), Math.Min(Height, alan.Height));
+                CenterToScreen();
+                Yerlesim();
+            };
             ResumeLayout(true);
         }
 
-        private void Yerlesim(bool sifirla)
+        private void Yerlesim()
         {
-            int birim = Font.Height;
-            bool dar = ClientSize.Width - Padding.Horizontal < 44 * birim;
-            bool yatay = dar || altta;
-            konum.Enabled = !dar;
-            konum.Text = yatay ? "Yana al" : "Alta al";
-            var yon = yatay ? Orientation.Horizontal : Orientation.Vertical;
-            int alan = (yatay ? bolme.Height : bolme.Width) - bolme.SplitterWidth;
-            if (alan < 4 * birim || (!sifirla && bolme.Orientation == yon)) return;
-            bolme.Panel1MinSize = bolme.Panel2MinSize = 0;
-            bolme.Orientation = yon;
-            bolme.SplitterDistance = alan * (yatay ? 48 : 56) / 100;
-            bolme.Panel1MinSize = Math.Min(alan * 4 / 10, birim * (yatay ? 7 : 22));
-            bolme.Panel2MinSize = Math.Min(alan * 5 / 10, birim * (yatay ? 10 : 18));
+            int sol = TextRenderer.MeasureText("Arduino IDE    Kart bekleniyor    Yeniden tara", satirFontu).Width + Font.Height * 7;
+            int sag = TextRenderer.MeasureText("Paylaşım bilgileri     Kopyala     İptal", Font).Width + Font.Height * 6;
+            int en = bolme.Width - bolme.SplitterWidth;
+            bool dar = en * 0.6 < sol || en * 0.4 < sag;
+            int alan = dar ? bolme.Height - bolme.SplitterWidth : en;
+            if (alan < 4 * Font.Height) return;
+            bolme.Orientation = dar ? Orientation.Horizontal : Orientation.Vertical;
+            bolme.SplitterDistance = alan * (dar ? 50 : 60) / 100;
         }
 
         private void MetinleriSar()
         {
             if (liste.RowCount == 0) return;
             var sutunlar = liste.GetColumnWidths();
-            if (sutunlar.Length == 0) return;
-            var genislik = sutunlar[0];
+            if (sutunlar.Length < 2) return;
+            var genislik = sutunlar[1];
             if (genislik <= 0) return;
             liste.SuspendLayout();
             try
             {
                 foreach (Control c in liste.Controls)
-                    if (liste.GetColumn(c) == 0)
+                    if (liste.GetColumn(c) == 1)
                         c.MaximumSize = new Size(Math.Max(1, genislik - c.Margin.Horizontal), 0);
             }
             finally { liste.ResumeLayout(true); }
@@ -257,8 +341,8 @@ namespace KartOnar
 
         private void Listele(IReadOnlyList<TeshisSatiri> sonuc)
         {
-            int Say(Durum d) => sonuc.Count(x => x.Sonuc.Durum == d);
-            sayac.Text = $"{Say(Durum.Tamam)} tamam · {Say(Durum.Hata)} hata · {Say(Durum.Uyari)} uyarı";
+            var gorunum = new TeshisGorunumu(sonuc);
+            sayac.Text = gorunum.Ozet;
             liste.SuspendLayout();
             try
             {
@@ -266,34 +350,52 @@ namespace KartOnar
                 while (liste.Controls.Count > 0) liste.Controls[0].Dispose();
                 liste.RowStyles.Clear();
                 liste.RowCount = 0;
-                foreach (var x in sonuc)
+                foreach (var x in gorunum.Satirlar)
                 {
                     int i = liste.RowCount++;
                     liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                     var ad = Etiket(x.Ad);
                     ad.ForeColor = x.Bolum == KontrolBolumu.Sistem ? Mavi : ForeColor;
-                    ad.Font = bilgi.Font;
+                    ad.Font = satirFontu;
                     ad.Margin = new Padding(6, 10, 6, 0);
-                    liste.Controls.Add(ad, 0, i);
-                    var mesaj = Etiket(x.Sonuc.Mesaj);
+                    liste.Controls.Add(ad, 1, i);
+                    bool bekle = TeshisGorunumu.Bekliyor(x);
+                    var simge = Etiket(x.Kimlik == "port" ? "⚿" : x.Kimlik == "arduino-ide" ? "</>" : x.Kontrol is SurucuKontrol ? "▣" : x.Kontrol is PaketKontrol ? "◫" : "▤");
+                    simge.Padding = new Padding(7);
+                    simge.ForeColor = bekle ? Color.DarkOrange : Soluk;
+                    simge.BackColor = bekle ? Color.OldLace : BackColor;
+                    liste.Controls.Add(simge, 0, i);
+
+                    var mesaj = Etiket(bekle ? "Kartını USB kablosuyla bağla." : x.Sonuc.Mesaj);
                     mesaj.Margin = new Padding(6, 2, 6, 10);
                     liste.RowCount++;
                     liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    liste.Controls.Add(mesaj, 0, i + 1);
-                    var d = x.Sonuc.Durum;
-                    var rozet = Etiket(d == Durum.Bilgi ? "Bilgi" : d == Durum.Tamam ? "✓ Tamam" : d == Durum.Hata ? "× Hata" : "! Uyarı");
+                    liste.Controls.Add(mesaj, 1, i + 1);
+                    liste.SetRowSpan(simge, 2);
+                    var d = bekle ? Durum.Uyari : x.Sonuc.Durum;
+                    var rozet = Etiket(bekle ? "◷ Kart bekleniyor" : d == Durum.Tamam ? "✓ Tamam" : d == Durum.Hata ? "× Hata" : "! Uyarı");
                     rozet.Padding = new Padding(6, 3, 6, 3);
                     rozet.ForeColor = d == Durum.Bilgi ? Mavi : d == Durum.Tamam ? Color.DarkGreen : d == Durum.Hata ? Color.Firebrick : Color.SaddleBrown;
                     rozet.BackColor = d == Durum.Bilgi ? Color.AliceBlue : d == Durum.Tamam ? Color.Honeydew : d == Durum.Hata ? Color.MistyRose : Color.Cornsilk;
                     rozetler[x.Ad] = rozet;
-                    liste.Controls.Add(rozet, 1, i);
+                    liste.Controls.Add(rozet, 2, i);
                     liste.SetRowSpan(rozet, 2);
-                    if (x.Kontrol?.Onarilabilir != true) continue;
+                    if (bekle || x.Kontrol?.Onarilabilir != true) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
                     onar.Enabled = dur == null && !destekIslem;
-                    onar.Click += async (s, e) => await Calistir(OnarimHedefi.Tek(x.Kimlik), new[] { x.Ad });
-                    liste.Controls.Add(onar, 2, i);
+                    async void TekOnar(object sender, EventArgs args) => await Calistir(OnarimHedefi.Tek(x.Kimlik), new[] { x.Ad });
+                    if (d == Durum.Tamam)
+                    {
+                        onar.Text = "•••";
+                        onar.AccessibleName = x.Ad + " işlemleri";
+                        var menu = new ContextMenuStrip();
+                        menu.Items.Add("Onar", null, TekOnar);
+                        onar.Click += (s, e) => menu.Show(onar, 0, onar.Height);
+                        onar.Disposed += (s, e) => menu.Dispose();
+                    }
+                    else onar.Click += TekOnar;
+                    liste.Controls.Add(onar, 3, i);
                     liste.SetRowSpan(onar, 2);
                 }
             }

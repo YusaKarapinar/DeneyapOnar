@@ -31,6 +31,16 @@ namespace KartOnar.Tests
             return Uri.UnescapeDataString(deger);
         }
 
+        [Fact]
+        public void PaylasimKoduGunlukKesitindenTaslaginIcineGirmez()
+        {
+            var b = Bilgi("Log gönderildi: K7M2QX");
+            Assert.DoesNotContain("K7M2QX", Coz(SorunBildirimi.Url(b), "body"));
+            b.LogKodu = "K7M2QX";
+            b.LogUrl = "https://ornek.test/log/K7M2QX";
+            Assert.Contains(b.LogUrl, Coz(SorunBildirimi.Url(b), "body"));
+        }
+
         [Theory]
         [InlineData(@"C:\Users\ali\AppData\Local", @"C:\Users\<kullanici>\AppData\Local")]
         [InlineData(@"c:/users/Ali Veli/Documents", @"c:/users/<kullanici>/Documents")]

@@ -25,6 +25,20 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
     }
 
     [Fact]
+    public void OnaySonrasiEklenenVeyaDegisenKayitGonderilmez()
+    {
+        foreach (var ad in new[] { "a", "b", "c" }) kuyruk.Gonder(ad, new byte[1], this);
+        var onay = kuyruk.Onizle("c");
+        Assert.Equal(2, onay.Count);
+        kuyruk.Gonder("b", new byte[2], this);
+        kuyruk.Gonder("d", new byte[1], this);
+        kalan = 10;
+        kuyruk.Gonder("c", new byte[1], this, onay);
+        Assert.Equal(7, cagrilar);
+        Assert.Equal(2, kuyruk.Adet);
+    }
+
+    [Fact]
     public void KuyrukSiniriKismiHataVeTekrar()
     {
         for (int i = 0; i < 11; i++) Assert.Null(kuyruk.Gonder($"{i:D2}.log", new byte[1], this));

@@ -60,13 +60,13 @@ namespace KartOnar
 
     internal sealed class BildirPenceresi : Form
     {
-        private readonly string url;
+
 
         internal BildirPenceresi(BildirimBilgisi bilgi)
         {
-            url = SorunBildirimi.Url(bilgi);
-            var kisaUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.TarayiciSiniri);
-            var qrUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.QrSiniri);
+            var kod = bilgi.LogKodu;
+            var baglanti = bilgi.LogUrl;
+            string url = null, kisaUrl = null;
             Text = "Sorun bildir";
             Font = SystemFonts.MessageBoxFont;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -87,12 +87,23 @@ namespace KartOnar
                 AutoSize = true,
                 MaximumSize = new Size(480, 0),
                 UseMnemonic = false,
-                Text = "Eğitmen bu kodu kendi telefonuyla okutup GitHub'da gönderir. " +
-                       "QR kod ve tarayıcı kısa bir log kesiti içerir. Tam log için linki kopyalayıp tarayıcıya yapıştırın. " +
-                       "Kullanıcı adı ve profil yolu gizlenmiştir." + (bilgi.LogKodu == null ? "" :
-                       " Dikkat! Bağlantıdaki maskesiz log, sorunu gören herkese açılır.")
+                Text = "GitHub taslağını tarayıcıda açıp kontrol ettikten sonra yayımlayabilirsin. QR ve taslak kısa bir günlük kesiti içerir. " +
+                    (kod == null ? "" : "Herkese açık bir bildirimde bağlantıyı gören herkes günlüğü okuyabilir.")
             };
-            var resim = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu)) };
+            var ekle = new CheckBox { Text = "Günlük bağlantısını ekle", Visible = kod != null, AutoSize = true };
+            var resim = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize };
+            void Taslak()
+            {
+                bilgi.LogKodu = ekle.Checked ? kod : null;
+                bilgi.LogUrl = ekle.Checked ? baglanti : null;
+                url = SorunBildirimi.Url(bilgi);
+                kisaUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.TarayiciSiniri);
+                var qrUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.QrSiniri);
+                resim.Image?.Dispose();
+                resim.Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu), 330);
+            }
+            Taslak();
+            ekle.CheckedChanged += (s, e) => Taslak();
             resim.AccessibleName = "Sorun bildirimi QR kodu";
             var durum = new Label { AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false };
             var dugmeler = new FlowLayoutPanel { AutoSize = true };
@@ -100,7 +111,7 @@ namespace KartOnar
             var kopyala = new Button { Text = "Linki kopyala", AutoSize = true };
             var kapat = new Button { Text = "Kapat", AutoSize = true, DialogResult = DialogResult.Cancel };
             dugmeler.Controls.AddRange(new Control[] { tarayici, kopyala, kapat });
-            duzen.Controls.AddRange(new Control[] { aciklama, resim, durum, dugmeler });
+            duzen.Controls.AddRange(new Control[] { aciklama, ekle, resim, durum, dugmeler });
             Controls.Add(duzen);
             CancelButton = kapat;
 
@@ -120,14 +131,14 @@ namespace KartOnar
                 try { Clipboard.SetText(url); durum.Text = "Tam link kopyalandı. Tarayıcının adres çubuğuna yapıştırın."; }
                 catch (System.Runtime.InteropServices.ExternalException) { durum.Text = "Pano meşgul. Tekrar deneyin."; }
             };
-            Shown += (s, e) => Ac();
+
             FormClosed += (s, e) => resim.Image?.Dispose();
         }
 
-        internal static Bitmap Ciz(QrKod qr)
+        internal static Bitmap Ciz(QrKod qr, int boyut = 440)
         {
             const int bosluk = 4;
-            int olcek = Math.Max(2, 440 / (qr.Boyut + 2 * bosluk));
+            int olcek = Math.Max(2, boyut / (qr.Boyut + 2 * bosluk));
             int kenar = (qr.Boyut + 2 * bosluk) * olcek;
             var bmp = new Bitmap(kenar, kenar);
             using (var g = Graphics.FromImage(bmp))
