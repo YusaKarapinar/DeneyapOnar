@@ -32,7 +32,8 @@ namespace KartOnar
             if (profil.Sid != t.Profil.Sid || profil.YoneticiyeDonuldu)
                 throw new InvalidOperationException("Öğrenci oturumu doğrulanamadı.");
             var hedef = t.Manifest.Bul("arduino-ide").version;
-            var kurulum = new WindowsSistem(t.Manifest, profil).IdeKurulumlari().First(k => IdeKontrol.Uyumlu(k.Surum, hedef));
+            var kurulum = new WindowsSistem(t.Manifest, profil).IdeKurulumlari().FirstOrDefault(k => IdeKontrol.Uyumlu(k.Surum, hedef));
+            if (kurulum == null) throw new InvalidOperationException("Hedef Arduino IDE sürümü bulunamadı. Yeniden tara.");
             // Yükseltilmiş uygulamanın yetkilerini IDE'ye aktarma.
             dynamic servis = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
             servis.Connect();
@@ -60,6 +61,7 @@ namespace KartOnar
             using (var pencere = new Form
             {
                 Text = islem,
+                AutoScaleMode = AutoScaleMode.Dpi,
                 Font = Font,
                 StartPosition = FormStartPosition.CenterParent,
                 AutoSize = true,
@@ -120,6 +122,7 @@ namespace KartOnar
             baglanti = new Form
             {
                 Text = "Uzak destek",
+                AutoScaleMode = AutoScaleMode.Dpi,
                 Font = Font,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -143,6 +146,14 @@ namespace KartOnar
             panel.Controls.AddRange(new Control[] { erisim, adresKopyala, yerel, Etiket("Destek kodu kullanılamıyor"), yenile, sonlandir, uyari });
             satir.Controls.AddRange(new Control[] { qr, panel });
             baglanti.Controls.Add(satir);
+            baglanti.DpiChanged += (s, e) =>
+            {
+                if (gosterilenAdres == null) return;
+                gosterilenAdres = null;
+                qr.Image?.Dispose();
+                qr.Image = null;
+                DestekGoster();
+            };
             baglanti.FormClosed += (s, e) => { qr.Image?.Dispose(); gosterilenAdres = null; baglanti = null; };
             DestekGoster();
             baglanti?.Show(this);
@@ -164,7 +175,7 @@ namespace KartOnar
             if (url != gosterilenAdres)
             {
                 qr.Image?.Dispose();
-                qr.Image = url == null ? null : BildirPenceresi.Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(url)), 300);
+                qr.Image = url == null ? null : BildirPenceresi.Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(url)), 300 * baglanti.DeviceDpi / 96);
                 gosterilenAdres = url;
                 adresKopyala.Text = "Adresi kopyala";
             }

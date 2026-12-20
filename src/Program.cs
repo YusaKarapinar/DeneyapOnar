@@ -34,6 +34,7 @@ namespace KartOnar
         private readonly Oturum oturum;
         private CanliGunluk log = new CanliGunluk();
         private CancellationTokenSource dur;
+        private bool sonucGosteriliyor;
         private readonly Label adres = new Label { AutoSize = true, Text = "Ağ bilgileri okunuyor…", UseMnemonic = false };
         private readonly Button ac = new Button { Text = "Uzak desteği aç", AutoSize = true };
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
@@ -91,7 +92,7 @@ namespace KartOnar
                 if (!destekIslem && (DateTime.Now >= sonrakiOkuma || destek?.Bitis <= DateTime.Now && destek.Bitis > sonOkuma))
                     await DurumOku();
             };
-            FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); };
+            FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
             kopyala.Click += (s, e) =>
             {
                 try { Clipboard.SetText(log.ToString()); geriBildirim.Text = "Kopyalandı."; }
@@ -173,25 +174,30 @@ namespace KartOnar
                     if (baslat) islem.Ac(); else islem.Kapat();
                     oturum.Kaydet(GunlukSatiri.DestekBitti(baslat));
                 });
+                if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
                 if (islem.YenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
+                if (IsDisposed) return;
                 bilgi.Text = "Uzak destek işlemi başarısız.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
                 MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                await DurumOku();
+                if (!IsDisposed) await DurumOku();
                 destekIslem = false;
-                DestekGoster();
-                if (!baslat && destek?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
-                OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
-                hepsi.Enabled = toplu;
-                ilerleme.Visible = false;
+                if (!IsDisposed)
+                {
+                    DestekGoster();
+                    if (!baslat && destek?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
+                    OnarDugmeleriniAyarla(true);
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    hepsi.Enabled = toplu;
+                    ilerleme.Visible = false;
+                }
             }
         }
 
@@ -244,7 +250,7 @@ namespace KartOnar
                     else
                     {
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, dur.Token,
-                            baslayanKontrol: adim => Arayuzde(() =>
+                            baslayanKontrol: adim => IlerlemeGoster(() =>
                             {
                                 durumBasligi.Text = $"Onarılıyor · Adım {adim.Sira}/{adim.Toplam}";
                                 etkinAdim.Text = adim.Baslik;
@@ -261,6 +267,8 @@ namespace KartOnar
                 });
                 if (IsDisposed) return;
 
+                // Sonuç ileti kutusunun iç içe ileti döngüsünde de eski ilerlemeyi engelle.
+                sonucGosteriliyor = true;
                 var sonucEkrani = new TeshisGorunumu(oturum.SonTeshis.Satirlar);
                 anaIslem = sonucEkrani.Islem;
                 hepsi.Text = sonucEkrani.Dugme;
@@ -277,6 +285,8 @@ namespace KartOnar
             catch (Exception hata)
             {
 
+                if (IsDisposed) return;
+                sonucGosteriliyor = true;
                 durumBasligi.Text = "Kontrol gerekiyor";
                 anaIslem = AnaIslem.Tara;
                 hepsi.Text = "↻  Yeniden tara";
@@ -287,16 +297,19 @@ namespace KartOnar
             }
             finally
             {
-
-                ilerleme.Style = ProgressBarStyle.Marquee;
-                OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
-                etkinAdim.Visible = false;
-                GunluguAkit();
-                ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();
                 dur = null;
-                KuyrukGoster();
+                sonucGosteriliyor = false;
+                if (!IsDisposed)
+                {
+                    ilerleme.Style = ProgressBarStyle.Marquee;
+                    OnarDugmeleriniAyarla(true);
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    etkinAdim.Visible = false;
+                    GunluguAkit();
+                    ilerleme.Visible = iptal.Enabled = false;
+                    KuyrukGoster();
+                }
             }
         }
     }

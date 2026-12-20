@@ -68,6 +68,7 @@ namespace KartOnar
             var baglanti = bilgi.LogUrl;
             string url = null, kisaUrl = null;
             Text = "Sorun bildir";
+            AutoScaleMode = AutoScaleMode.Dpi;
             Font = SystemFonts.MessageBoxFont;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = false;
@@ -85,7 +86,7 @@ namespace KartOnar
             var aciklama = new Label
             {
                 AutoSize = true,
-                MaximumSize = new Size(480, 0),
+                MaximumSize = new Size(480 * DeviceDpi / 96, 0),
                 UseMnemonic = false,
                 Text = "GitHub taslağını tarayıcıda açıp kontrol ettikten sonra yayımlayabilirsin. QR ve taslak kısa bir günlük kesiti içerir. " +
                     (kod == null ? "" : "Herkese açık bir bildirimde bağlantıyı gören herkes günlüğü okuyabilir.")
@@ -100,12 +101,17 @@ namespace KartOnar
                 kisaUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.TarayiciSiniri);
                 var qrUrl = SorunBildirimi.Url(bilgi, SorunBildirimi.QrSiniri);
                 resim.Image?.Dispose();
-                resim.Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu), 330);
+                resim.Image = Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(qrUrl), SorunBildirimi.QrSurumu), 330 * DeviceDpi / 96);
             }
             Taslak();
             ekle.CheckedChanged += (s, e) => Taslak();
             resim.AccessibleName = "Sorun bildirimi QR kodu";
-            var durum = new Label { AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false };
+            var durum = new Label { AutoSize = true, MaximumSize = new Size(480 * DeviceDpi / 96, 0), UseMnemonic = false };
+            DpiChanged += (s, e) =>
+            {
+                aciklama.MaximumSize = durum.MaximumSize = new Size(480 * DeviceDpi / 96, 0);
+                Taslak();
+            };
             var dugmeler = new FlowLayoutPanel { AutoSize = true };
             var tarayici = new Button { Text = "Tarayıcıda aç", AutoSize = true };
             var kopyala = new Button { Text = "Linki kopyala", AutoSize = true };

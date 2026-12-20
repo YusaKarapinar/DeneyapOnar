@@ -1,3 +1,4 @@
+using System.Threading;
 using Xunit;
 
 namespace KartOnar
@@ -8,6 +9,55 @@ namespace KartOnar
         private static readonly TeshisSatiri Hazir = new TeshisSatiri("IDE", new Sonuc(Durum.Tamam, ""));
         private static readonly TeshisSatiri Elle = new TeshisSatiri("Disk", new Sonuc(Durum.Hata, ""));
         private static readonly TeshisSatiri Uyari = new TeshisSatiri("Çakışma", new Sonuc(Durum.Uyari, ""));
+
+        [Fact]
+        public void BosListeHazirSayilmaz()
+        {
+            var g = new TeshisGorunumu(System.Array.Empty<TeshisSatiri>());
+            Assert.Equal("Kontrol gerekiyor", g.Baslik);
+            Assert.Equal(AnaIslem.Tara, g.Islem);
+        }
+
+        [Fact]
+        public void BilgiSatirlariListeyeVeSayacaGirmez()
+        {
+            var bilgi = new TeshisSatiri("Sistem", new Sonuc(Durum.Bilgi, "Windows"));
+            var g = new TeshisGorunumu(new[] { bilgi, Hazir });
+            Assert.Same(Hazir, Assert.Single(g.Satirlar));
+            Assert.Equal("1 kontrol tamamlandı", g.Ozet);
+        }
+
+        [Fact]
+        public void GecGelenIlerlemeSonucuVeyaYeniIslemiEzemez()
+        {
+            using var ilk = new CancellationTokenSource();
+            using var yeni = new CancellationTokenSource();
+            var etkin = ilk;
+            string baslik = "", bilgi = "";
+            var adim = IslemBildirimi.Hazirla(() => etkin, () => bilgi = "İndiriliyor");
+            var kontrol = IslemBildirimi.Hazirla(() => etkin, () => baslik = "Onarılıyor");
+            adim();
+            kontrol();
+            Assert.Equal("İndiriliyor", bilgi);
+            Assert.Equal("Onarılıyor", baslik);
+
+            baslik = "Kontrol gerekiyor";
+            bilgi = "Kabloyu değiştir";
+            foreach (var kaynak in new[] { null, yeni })
+            {
+                etkin = kaynak;
+                adim();
+                kontrol();
+                Assert.Equal("Kabloyu değiştir", bilgi);
+                Assert.Equal("Kontrol gerekiyor", baslik);
+            }
+            etkin = ilk;
+            ilk.Cancel();
+            adim();
+            kontrol();
+            Assert.Equal("Kabloyu değiştir", bilgi);
+            Assert.Equal("Kontrol gerekiyor", baslik);
+        }
 
         [Fact]
         public void OgrenciOzetindeBaglantiBeklenir()

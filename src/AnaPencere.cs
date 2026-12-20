@@ -47,18 +47,20 @@ namespace KartOnar
             catch (InvalidOperationException) when (!IsHandleCreated || IsDisposed || Disposing) { }
         }
 
-        private void IndirmeyiGoster(IndirmeDurumu durum) => Arayuzde(() =>
+        private void IlerlemeGoster(Action goster) =>
+            Arayuzde(IslemBildirimi.Hazirla(() => sonucGosteriliyor ? null : dur, goster));
+
+        private void IndirmeyiGoster(IndirmeDurumu durum) => IlerlemeGoster(() =>
         {
-            if (dur?.IsCancellationRequested != false) return;
             bilgi.Text = durum.Metin;
             ilerleme.Style = durum.Yuzde.HasValue ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
             ilerleme.Value = durum.Yuzde ?? 0;
         });
 
-        private void AdimiGoster(string ad) => Arayuzde(() =>
+        private void AdimiGoster(string ad) => IlerlemeGoster(() =>
         {
             ilerleme.Style = ProgressBarStyle.Marquee;
-            if (dur?.IsCancellationRequested != true) bilgi.Text = ad;
+            bilgi.Text = ad;
         });
 
         private void GunluguAkit()
@@ -154,9 +156,18 @@ namespace KartOnar
             return tablo;
         }
 
+        private readonly List<Font> yazilar = new List<Font>();
+
+        private Font Yazi(float boyut, FontStyle stil = FontStyle.Bold)
+        {
+            var yazi = new Font("Segoe UI", boyut, stil);
+            yazilar.Add(yazi);
+            return yazi;
+        }
+
         private Control Baslik(Label baslik, Label alt)
         {
-            baslik.Font = new Font(Font.FontFamily, alt == null ? 13 : 17, FontStyle.Bold);
+            baslik.Font = Yazi(alt == null ? 13 : 17);
             baslik.ForeColor = Mavi;
             if (alt == null) return baslik;
             var kutu = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
@@ -171,7 +182,7 @@ namespace KartOnar
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Font = new Font("Segoe UI", 9.75f);
+            Font = Yazi(9.75f, FontStyle.Regular);
             BackColor = Color.FromArgb(241, 245, 250);
             ForeColor = Color.FromArgb(24, 40, 62);
             MinimumSize = new Size(640, 580);
@@ -181,8 +192,12 @@ namespace KartOnar
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
             var marka = Etiket("KartOnar");
-            marka.Font = new Font(Font.FontFamily, 17, FontStyle.Bold);
-            marka.Padding = new Padding(40, 0, 14, 0);
+            marka.Font = Yazi(17);
+            void MarkaOlcekle()
+            {
+                float u = marka.Height / 32f;
+                marka.Padding = new Padding((int)Math.Ceiling(40 * u), 0, (int)Math.Ceiling(14 * u), 0);
+            }
             marka.Paint += (s, e) =>
             {
                 float u = marka.Height / 32f;
@@ -200,6 +215,16 @@ namespace KartOnar
             var ust = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Mavi, Padding = new Padding(16, 10, 16, 10) };
             ust.Controls.AddRange(new Control[] { marka, adres, destekBilgi, ac, kapat });
             ust.ClientSizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(1, ust.ClientSize.Width / 3), 0);
+            ust.Layout += (s, e) =>
+            {
+                if (!ust.Visible) return;
+                int kalan = ust.ClientSize.Width - ust.Padding.Horizontal;
+                foreach (Control c in ust.Controls)
+                    if (c.Visible) kalan -= c.PreferredSize.Width + c.Margin.Horizontal;
+                var m = destekBilgi.Margin;
+                int sol = Math.Max(m.Right, kalan + m.Left);
+                if (sol != m.Left) destekBilgi.Margin = new Padding(sol, m.Top, m.Right, m.Bottom);
+            };
             ac.BackColor = kapat.BackColor = Color.FromArgb(41, 67, 102);
             ac.ForeColor = kapat.ForeColor = Color.White;
             ac.FlatAppearance.MouseOverBackColor = kapat.FlatAppearance.MouseOverBackColor = Color.SteelBlue;
@@ -255,7 +280,7 @@ namespace KartOnar
             iptal.Visible = false;
             iptal.EnabledChanged += (s, e) => iptal.Visible = iptal.Enabled;
             bilgi.UseMnemonic = false;
-            bilgi.Font = new Font(Font, FontStyle.Bold);
+            bilgi.Font = Yazi(Font.Size);
             bilgi.ForeColor = Mavi;
             bilgi.BackColor = Color.FromArgb(237, 245, 255);
             bilgi.Dock = DockStyle.Top;
@@ -283,9 +308,10 @@ namespace KartOnar
             panel.Controls.Add(paylasim);
             akit.Tick += (s, e) => GunluguAkit();
             bolme.SizeChanged += (s, e) => Yerlesim();
-            DpiChanged += (s, e) => Arayuzde(Yerlesim);
+            DpiChanged += (s, e) => Arayuzde(() => { MarkaOlcekle(); Yerlesim(); });
             Load += (s, e) =>
             {
+                MarkaOlcekle();
                 var alan = Screen.FromControl(this).WorkingArea;
                 MinimumSize = new Size(Math.Min(MinimumSize.Width, alan.Width), Math.Min(MinimumSize.Height, alan.Height));
                 Size = new Size(Math.Min(Width, alan.Width), Math.Min(Height, alan.Height));

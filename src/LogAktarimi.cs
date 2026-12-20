@@ -144,8 +144,7 @@ namespace KartOnar
 
         private void KodGoster()
         {
-            using (var pencere = new Form { Text = "Paylaşım bilgileri", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, StartPosition = FormStartPosition.CenterParent })
-            using (var resim = BildirPenceresi.Ciz(QrKod.Kodla(Encoding.UTF8.GetBytes(sonLog.url)), 300))
+            using (var pencere = new Form { AutoScaleMode = AutoScaleMode.Dpi, Text = "Paylaşım bilgileri", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, StartPosition = FormStartPosition.CenterParent })
             using (var font = new Font(FontFamily.GenericMonospace, 36, FontStyle.Bold))
             {
                 var panel = Sutun();
@@ -165,7 +164,17 @@ namespace KartOnar
                     Etiket("7 günlük erişim · " + DateTimeOffset.Parse(sonLog.silinme).LocalDateTime.ToString("g") + " tarihine kadar"),
                     github, kapat });
                 var satir = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-                satir.Controls.Add(new PictureBox { Image = resim, SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "Günlük QR kodu" });
+                var resim = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "Günlük QR kodu" };
+                var kod = QrKod.Kodla(Encoding.UTF8.GetBytes(sonLog.url));
+                void Olcekle()
+                {
+                    resim.Image?.Dispose();
+                    resim.Image = BildirPenceresi.Ciz(kod, 300 * pencere.DeviceDpi / 96);
+                }
+                pencere.Load += (s, e) => Olcekle();
+                pencere.DpiChanged += (s, e) => Olcekle();
+                resim.Disposed += (s, e) => resim.Image?.Dispose();
+                satir.Controls.Add(resim);
                 satir.Controls.Add(panel);
                 pencere.Controls.Add(satir);
                 pencere.CancelButton = kapat;
