@@ -39,6 +39,8 @@ namespace KartOnar
         private readonly Button ac = new Button { Text = "Uzak desteği aç", AutoSize = true };
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
         private readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 1000 };
+        private readonly EgitmenBaglantisi egitmen = new EgitmenBaglantisi(WindowsSshOrtami.BaglantilariOku);
+        private int baglantiSayaci;
         private DestekDurumu destek;
         private bool destekIslem, okunuyor;
 
@@ -83,6 +85,11 @@ namespace KartOnar
             kapat.Click += async (s, e) => await DestegiDegistir(false);
             saat.Tick += async (s, e) =>
             {
+                if (destek?.Acik == true && ++baglantiSayaci >= 3)
+                {
+                    baglantiSayaci = 0;
+                    egitmen.Guncelle(true, mesaj => oturum.Kaydet(mesaj));
+                }
                 DestekGoster();
                 if (aygitDegisti <= DateTime.Now && Enabled && !onayAcik && !destekIslem && !gonderiliyor && dur == null)
                 {
@@ -131,7 +138,11 @@ namespace KartOnar
             try
             {
                 var yeni = await Task.Run(() => DestekDurumu.Olustur(new WindowsSshOrtami().DurumOku()));
-                if (sira == okumaSirasi) destek = yeni;
+                if (sira == okumaSirasi)
+                {
+                    destek = yeni;
+                    if (!yeni.Acik) egitmen.Guncelle(false, mesaj => oturum.Kaydet(mesaj));
+                }
             }
             catch (Exception hata)
             {

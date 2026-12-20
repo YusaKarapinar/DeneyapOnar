@@ -82,6 +82,7 @@ namespace KartOnar
 
     public sealed class UzakDestek
     {
+        public const int SshPortu = 22;
         public const string Anahtar = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ kartonar-egitmen";
         public const string Yoneticiler = "S-1-5-32-544";
         public const string Sistem = "S-1-5-18";
@@ -136,7 +137,7 @@ namespace KartOnar
                             throw new InvalidDataException("Özel SSH grup kısıtlaması bulundu.");
                         continue;
                     case "port":
-                        if (!Regex.IsMatch(satir, @"^\s*Port\s+22\s*(#.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                        if (!Regex.IsMatch(satir, $@"^\s*Port\s+{SshPortu}\s*(#.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                             throw new InvalidDataException("SSH portu 22 olmalıdır.");
                         break;
                     case "passwordauthentication":
