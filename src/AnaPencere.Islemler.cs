@@ -20,10 +20,7 @@ namespace KartOnar
         private PictureBox qr;
         private Button adresKopyala, yenile, sonlandir;
         private string gosterilenAdres;
-        // Kod, gönderildiği tünel adresine bağlıdır; adres değişince veya destek kapanınca silinir.
-        private string kodAdresi, tunelKodu;
-        private int kodSirasi;
-        private bool kodBekleniyor;
+        private readonly TunelKoduDurumu tunelKodu = new TunelKoduDurumu();
 
         protected override void WndProc(ref Message m)
         {
@@ -191,27 +188,19 @@ namespace KartOnar
                 adresKopyala.Text = "Adresi kopyala";
             }
             qr.Visible = adresKopyala.Visible = destekKodu.Visible = url != null;
-            bool kodVar = tunelKodu != null && kodAdresi == url;
-            destekKodu.Font = kodVar ? kodFontu : Font;
-            destekKodu.Text = kodVar ? "Destek kodu: " + tunelKodu :
-                kodBekleniyor && kodAdresi == url ? "Destek kodu alınıyor…" : "Kod alınamadı, adresi kullan.";
+            destekKodu.Font = tunelKodu.KodVar(url) ? kodFontu : Font;
+            destekKodu.Text = tunelKodu.Metin(url);
             erisim.Text = destekIslem || !acik ? destekBilgi.Text : url ??
                 (destek.TunelAdresi == null ? "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı");
             yerel.Text = adres.Text + Environment.NewLine + destekBilgi.Text;
             yenile.Enabled = sonlandir.Enabled = !destekIslem && dur == null && !gonderiliyor;
         }
 
-        /// <summary>Tünel adresi değişince kaydı bir kez gönderir; her durum okumasında yeniden göndermez.</summary>
+        /// <summary>Tünel adresi değişince kaydı bir kez gönderir; okunamayan durum (null) kodu silmez.</summary>
         private void TunelKoduGuncelle()
         {
-            var url = destek?.Acik == true ? destek.TunelAdresi : null;
-            if (url == kodAdresi) return;
-            kodAdresi = url;
-            tunelKodu = null;
-            int sira = ++kodSirasi;
-            kodBekleniyor = url != null;
-            // Başarısız deneme de adresi tüketir; sınıfın ortak IP kotası boşa harcanmaz.
-            if (url != null) _ = TunelKoduAl(url, sira);
+            var sira = tunelKodu.Guncelle(destek?.Acik, destek?.TunelAdresi);
+            if (sira != null) _ = TunelKoduAl(tunelKodu.Adres, sira.Value);
         }
 
         private async Task TunelKoduAl(string url, int sira)
@@ -224,10 +213,7 @@ namespace KartOnar
                 oturum.Kaydet(GunlukSatiri.DestekKodu(kod));
             }
             catch (Exception hata) { oturum.Kaydet(GunlukSatiri.DestekKoduYok(TunelKaydi.Neden(hata))); }
-            if (IsDisposed || sira != kodSirasi) return;
-            tunelKodu = kod;
-            kodBekleniyor = false;
-            DestekGoster();
+            if (!IsDisposed && tunelKodu.Tamamla(sira, kod)) DestekGoster();
         }
     }
 }

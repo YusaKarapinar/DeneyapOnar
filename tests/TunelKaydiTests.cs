@@ -77,4 +77,67 @@ public sealed class TunelKaydiTests : ILogAktarici
         log.Ekle(GunlukSatiri.DestekKoduYok(neden));
         Assert.DoesNotContain("✕", log.YeniOzet());
     }
+
+    private const string Diger = "https://diger.trycloudflare.com";
+
+    [Fact]
+    public void AyniAdresIcinBirKezGonderilir()
+    {
+        var d = new TunelKoduDurumu();
+        var sira = d.Guncelle(true, Url);
+        Assert.NotNull(sira);
+        Assert.Equal("Destek kodu alınıyor…", d.Metin(Url));
+        Assert.Null(d.Guncelle(true, Url));
+        Assert.True(d.Tamamla(sira.Value, "K7M2QX"));
+        Assert.Null(d.Guncelle(true, Url));
+        Assert.Equal("Destek kodu: K7M2QX", d.Metin(Url));
+        Assert.True(d.KodVar(Url));
+    }
+
+    [Fact]
+    public void BasarisizlikYenidenDenenmez()
+    {
+        var d = new TunelKoduDurumu();
+        Assert.True(d.Tamamla(d.Guncelle(true, Url).Value, null));
+        Assert.Null(d.Guncelle(true, Url));
+        Assert.Equal("Kod alınamadı, adresi kullan.", d.Metin(Url));
+        Assert.False(d.KodVar(Url));
+    }
+
+    [Fact]
+    public void OkunamayanDurumKoduSilmezVeYenidenGondermez()
+    {
+        var d = new TunelKoduDurumu();
+        d.Tamamla(d.Guncelle(true, Url).Value, "K7M2QX");
+        Assert.Null(d.Guncelle(null, null));
+        Assert.Null(d.Guncelle(true, Url));
+        Assert.Equal("Destek kodu: K7M2QX", d.Metin(Url));
+    }
+
+    [Theory]
+    [InlineData(false, Url)]
+    [InlineData(true, null)]
+    public void KapanincaKodSilinir(bool acik, string adres)
+    {
+        var d = new TunelKoduDurumu();
+        d.Tamamla(d.Guncelle(true, Url).Value, "K7M2QX");
+        Assert.Null(d.Guncelle(acik, adres));
+        Assert.Null(d.Kod);
+        Assert.False(d.KodVar(Url));
+        Assert.NotNull(d.Guncelle(true, Url));
+    }
+
+    [Fact]
+    public void EskiAdresinGecYanitiAtilir()
+    {
+        var d = new TunelKoduDurumu();
+        var eski = d.Guncelle(true, Url).Value;
+        var yeni = d.Guncelle(true, Diger);
+        Assert.NotNull(yeni);
+        Assert.False(d.Tamamla(eski, "ESKI22"));
+        Assert.Equal("Destek kodu alınıyor…", d.Metin(Diger));
+        Assert.True(d.Tamamla(yeni.Value, "YENI33"));
+        Assert.Equal("Destek kodu: YENI33", d.Metin(Diger));
+        Assert.False(d.KodVar(Url));
+    }
 }
