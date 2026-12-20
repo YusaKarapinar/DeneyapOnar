@@ -149,7 +149,6 @@ namespace KartOnar
             uyari.MaximumSize = erisim.MaximumSize;
             var font = kodFontu = new Font(FontFamily.GenericMonospace, 20, FontStyle.Bold);
             destekKodu = Etiket("");
-            destekKodu.MaximumSize = erisim.MaximumSize;
             panel.Controls.AddRange(new Control[] { erisim, adresKopyala, destekKodu, yerel, yenile, sonlandir, uyari });
             satir.Controls.AddRange(new Control[] { qr, panel });
             baglanti.Controls.Add(satir);
@@ -197,9 +196,11 @@ namespace KartOnar
         }
 
         /// <summary>Tünel adresi değişince kaydı bir kez gönderir; okunamayan durum (null) kodu silmez.</summary>
+        private static readonly string kodDosyasi = Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt");
+
         private void TunelKoduGuncelle()
         {
-            var sira = tunelKodu.Guncelle(destek?.Acik, destek?.TunelAdresi);
+            var sira = tunelKodu.Guncelle(destek?.Acik, destek?.TunelAdresi, kodDosyasi);
             if (sira != null) _ = TunelKoduAl(tunelKodu.Adres, sira.Value);
         }
 
@@ -213,7 +214,11 @@ namespace KartOnar
                 oturum.Kaydet(GunlukSatiri.DestekKodu(kod));
             }
             catch (Exception hata) { oturum.Kaydet(GunlukSatiri.DestekKoduYok(TunelKaydi.Neden(hata))); }
-            if (!IsDisposed && tunelKodu.Tamamla(sira, kod)) DestekGoster();
+            if (!IsDisposed && tunelKodu.Tamamla(sira, kod))
+            {
+                if (kod != null) TunelKaydi.KoduSakla(kodDosyasi, url, kod);
+                DestekGoster();
+            }
         }
     }
 }

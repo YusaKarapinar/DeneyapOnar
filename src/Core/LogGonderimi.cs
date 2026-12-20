@@ -63,10 +63,12 @@ namespace KartOnar
             return uygun ?? throw new InvalidDataException("Teşhis 1 MB sınırını aşıyor.");
         }
 
+        internal static bool KodGecerli(string kod) => Regex.IsMatch(kod ?? "", @"\A[2-9A-HJ-KM-NP-Z]{6}\z");
+
         public static LogSonucu SonucOku(string json)
         {
             var s = Oku<LogSonucu>(Encoding.UTF8.GetBytes(json));
-            if (!Regex.IsMatch(s?.kod ?? "", @"\A[2-9A-HJ-KM-NP-Z]{6}\z") ||
+            if (!KodGecerli(s?.kod) ||
                 !Uri.TryCreate(s.url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
                 uri.AbsolutePath != "/log/" + s.kod || !DateTimeOffset.TryParse(s.silinme, out _))
                 throw new InvalidDataException("Log yanıtı geçersiz.");

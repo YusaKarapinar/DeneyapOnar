@@ -101,3 +101,20 @@ it("çakışma, IP ve günlük tavan", async () => {
   for (let i = 1; i < 509; i++)
     expect(await ayir(i)).toBe(i % 61 === 60 || i === 508 ? 429 : 201);
 }, 30000);
+it("liste yalnız iki saatten eski tünel kodlarını gizler", async () => {
+  const kv = await mf.getKVNamespace("LOGS");
+  for (const [kod, surum, dakika] of [
+    ["ESKI", "tunel-kod", 121],
+    ["YENI", "tunel-kod", 119],
+    ["LOG", "1", 121],
+  ]) {
+    const zaman = new Date(Date.now() - dakika * 60000).toISOString();
+    await kv.put("log:" + kod, "{}", { metadata: { kod, surum, zaman } });
+  }
+  for (const yol of ["/liste", "/liste?tumu"]) {
+    const yanit = await get(yol, { Authorization: "Bearer test" });
+    const kodlar = (await yanit.json()).map((k) => k.kod);
+    expect(kodlar).not.toContain("ESKI");
+    expect(kodlar).toEqual(expect.arrayContaining(["YENI", "LOG"]));
+  }
+});

@@ -31,6 +31,32 @@ namespace KartOnar
             };
         }
 
+        public static string SonKod(string yol, string url)
+        {
+            try
+            {
+                Yollar.BaglantiEngelle(yol);
+                var satirlar = File.ReadAllLines(yol);
+                if (satirlar.Length == 2 && satirlar[0] == url && LogGonderimi.KodGecerli(satirlar[1]))
+                    return satirlar[1];
+            }
+            catch (Exception hata) when (DosyaHatasi(hata)) { }
+            return null;
+        }
+
+        public static void KoduSakla(string yol, string url, string kod)
+        {
+            try
+            {
+                Yollar.BaglantiEngelle(yol);
+                File.WriteAllLines(yol, new[] { url, kod });
+            }
+            catch (Exception hata) when (DosyaHatasi(hata)) { } // Alınan kod yine de gösterilir.
+        }
+
+        private static bool DosyaHatasi(Exception hata) =>
+            hata is IOException || hata is UnauthorizedAccessException || hata is InvalidDataException;
+
         public static string KodAl(ILogAktarici aktarici, LogPaketi paket) =>
             LogGonderimi.SonucOku(aktarici.Gonder(LogGonderimi.HazirlaJson(paket))).kod;
 
