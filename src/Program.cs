@@ -141,7 +141,7 @@ namespace KartOnar
             finally
             {
                 if (sira == okumaSirasi) okunuyor = false;
-                if (!IsDisposed) DestekGoster();
+                if (!IsDisposed) { TunelKoduGuncelle(); DestekGoster(); }
             }
         }
 
@@ -150,7 +150,9 @@ namespace KartOnar
             if (gonderiliyor || dur != null || destekIslem) return;
             if (!Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
                 "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
-                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir." :
+                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
+                "Bilgisayar adı, Windows hesap adı ve tünel adresi paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
+                "Kodu yalnızca eğitmeninle paylaş." :
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat")) return;
             destekIslem = true;
             destekMesaji = baslat ? "Tünel hazırlanıyor…" : "Kapatılıyor…";
