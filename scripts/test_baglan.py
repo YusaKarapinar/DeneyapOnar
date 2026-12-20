@@ -23,6 +23,7 @@ class BaglanTest(unittest.TestCase):
     def test_baglan(self):
         self.run_ssh.return_value.returncode = 23
         self.assertEqual(baglan.main(), 23)
+        self.get.assert_called_once()
         istek = self.get.call_args.args[0]
         self.assertEqual(istek.full_url,
                          "https://kartonar-log.nisa5403.workers.dev/log/K7M2QX?format=json")
