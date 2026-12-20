@@ -2,16 +2,11 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     $pilot = [scriptblock]::Create((Invoke-RestMethod -Uri 'https://yusakarapinar.github.io/KartOnar/ac.txt'))
-    $url = $null
-    foreach ($protokol in 'auto', 'http2') {
-        $sonuc = & $pilot -Tunel -Protokol $protokol -AdresDondur 3>$null 6>$null
-        if ($sonuc -is [string] -and $sonuc -cmatch '^https://((?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com)\z') {
-            $url = $sonuc
-            $sunucu = $Matches[1]
-            break
-        }
+    $url = & $pilot -Tunel -Protokol auto -AdresDondur
+    if ($url -isnot [string] -or $url -cnotmatch '^https://((?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com)\z') {
+        throw 'Tunel acilamadi. Yerel SSH acik kalmis olabilir.'
     }
-    if (!$url) { throw 'Tunel acilamadi. Yerel SSH acik kalmis olabilir.' }
+    $sunucu = $Matches[1]
 
     try {
         $kimlik = whoami

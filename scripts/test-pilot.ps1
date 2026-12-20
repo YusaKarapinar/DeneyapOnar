@@ -83,6 +83,18 @@ if ($hatalar) { throw $hatalar[0] }
 # Pages kisayolunu ag ve SSH olmadan calistir.
 & {
     $betik = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'tunel-kod.ps1')))
+    $denemeIslevi = $agac.Find({
+        param($dugum)
+        $dugum -is [Management.Automation.Language.FunctionDefinitionAst] -and $dugum.Name -eq 'TunelDene'
+    }, $true)
+    . ([scriptblock]::Create($denemeIslevi.Extent.Text))
+    $kapat = 'param([switch]$YalnizTunel)'
+    $tunelBetigi = @'
+param($Exe, $Protokol)
+$denemeler.Add($Protokol)
+if ($Protokol -eq 'auto') { return $durum.Ilk }
+return 'https://ornek.trycloudflare.com'
+'@
     $denemeler = [Collections.Generic.List[string]]::new()
     $durum = @{ Ilk = 'https://ornek.trycloudflare.com.evil'; Post = 0; Hata = $false }
     function whoami { 'pc\ogrenci' }
@@ -102,10 +114,10 @@ if ($hatalar) { throw $hatalar[0] }
             return @'
 param([switch]$Tunel, $Protokol, [switch]$AdresDondur)
 if (!$Tunel -or !$AdresDondur) { throw 'Eksik parametre' }
-$denemeler.Add($Protokol)
-if ($durum.SshHata) { & $sahteKurulum; return }
-if ($Protokol -eq 'auto') { return $durum.Ilk }
-return 'https://ornek.trycloudflare.com'
+Write-Host 'Kuruluyor...'
+if ($durum.SshHata) { $denemeler.Add($Protokol); & $sahteKurulum; return }
+if ($durum.IndirmeHata) { $durum.Indirme++; return }
+TunelDene 'sahte.exe' $Protokol $AdresDondur
 '@
         }
         $durum.Post++
@@ -116,7 +128,7 @@ return 'https://ornek.trycloudflare.com'
         return @{ kod = 'K7M2QX' }
     }
     $ekran = (& $betik 6>&1) -join ' '
-    if ($ekran -notmatch 'K7M2QX' -or ($denemeler -join ',') -ne 'auto,http2' -or $durum.Post -ne 1 -or
+    if ($ekran -notmatch 'Kuruluyor' -or $ekran -notmatch 'K7M2QX' -or ($denemeler -join ',') -ne 'auto,http2' -or $durum.Post -ne 1 -or
         !$durum.Paket.log.Contains('"ogrenci@ornek.trycloudflare.com"') -or
         $durum.Paket.log -cnotlike "TUNEL https://ornek.trycloudflare.com`nSSH *`nKULLANICI pc\ogrenci") {
         throw "Kod veya tunel hatali: $ekran"
@@ -135,11 +147,39 @@ return 'https://ornek.trycloudflare.com'
         if (($denemeler -join ',') -ne 'auto,http2') { throw "Gecersiz adres kabul edildi: $etiket" }
     }
     $denemeler.Clear()
+    $durum.IndirmeHata = $true
+    $durum.Indirme = 0
+    try { & $betik 6>$null; throw 'Indirme hatasi gizlendi.' }
+    catch { if ($_.Exception.Message -notlike 'Tunel acilamadi.*') { throw } }
+    if ($durum.Indirme -ne 1 -or $denemeler.Count) { throw 'Indirme tekrarlandi.' }
+    $durum.IndirmeHata = $false
     $durum.SshHata = $true
     $once = $durum.Post
     try { & $betik 6>$null; throw 'SSH hatasi gizlendi.' }
     catch { if ($_.Exception.Message -ne 'SSH kurulum hatasi') { throw } }
     if (($denemeler -join ',') -ne 'auto' -or $durum.Post -ne $once) {
         throw 'SSH hatasindan sonra tekrar denendi veya kod istendi.'
+    }
+}
+
+& {
+    $yerel = Join-Path $PSScriptRoot '../src/Destek/yerel.ps1'
+    $kok = [Management.Automation.Language.Parser]::ParseFile($yerel, [ref]$null, [ref]$hatalar)
+    $kontrol = $kok.Find({
+        param($dugum)
+        $dugum -is [Management.Automation.Language.FunctionDefinitionAst] -and $dugum.Name -eq 'GecerliYanit'
+    }, $true)
+    . ([scriptblock]::Create($kontrol.Extent.Text))
+    $veri = [Text.Encoding]::ASCII.GetBytes('KartOnar/1!')
+    foreach ($ip in '10.1.2.3', '172.16.0.1', '172.31.0.1', '192.168.1.2') {
+        $uc = [Net.IPEndPoint]::new([Net.IPAddress]::Parse($ip), 42842)
+        if (!(GecerliYanit $uc $veri)) { throw "Ozel adres reddedildi: $ip" }
+        if (GecerliYanit $uc ($veri + 0)) { throw 'Uzun yanit kabul edildi.' }
+        $uc.Port = 80
+        if (GecerliYanit $uc $veri) { throw 'Yanlis port kabul edildi.' }
+    }
+    foreach ($ip in '127.0.0.1', '169.254.169.254', '172.15.0.1', '172.32.0.1', '8.8.8.8', '::1') {
+        $uc = [Net.IPEndPoint]::new([Net.IPAddress]::Parse($ip), 42842)
+        if (GecerliYanit $uc $veri) { throw "Gecersiz adres kabul edildi: $ip" }
     }
 }

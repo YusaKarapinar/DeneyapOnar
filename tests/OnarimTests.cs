@@ -34,6 +34,26 @@ public sealed class OnarimTests : IDisposable
         Assert.Throws<InvalidDataException>(() => depo.Al(Dosya));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void YerelPaketDogrulanirVeOnbellegeAlinir(bool saglam)
+    {
+        int ag = 0, yerel = 0;
+        var depo = new PaketDeposu(Payload, Cache, (_, akim) => { ag++; akim.Write(veri); });
+        bool Dagit(string yol)
+        {
+            yerel++;
+            File.WriteAllBytes(yol, saglam ? veri : new byte[] { 0 });
+            return true;
+        }
+        var hedef = depo.Al(Dosya, Dagit);
+        Assert.Equal(veri, File.ReadAllBytes(hedef));
+        Assert.Equal(hedef, depo.Al(Dosya, Dagit));
+        Assert.Equal(1, yerel);
+        Assert.Equal(saglam ? 0 : 1, ag);
+    }
+
     [Fact]
     public void PinYoksaIndirmeYok()
     {

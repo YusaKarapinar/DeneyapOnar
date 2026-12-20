@@ -32,7 +32,24 @@ namespace KartOnar
                     throw new InvalidDataException("SHA256 uyuşmuyor: " + Path.GetFileName(dosya));
         }
 
-        public string Al(Paket p)
+        private static bool YereldenAl(Func<string, bool> yerel, string gecici, string sha)
+        {
+            try
+            {
+                if (yerel(gecici))
+                {
+                    Dogrula(gecici, sha);
+                    return true;
+                }
+            }
+            catch (InvalidDataException) { /* Bozuk yerel kopya yerine asıl kaynağı dene. */ }
+            File.Delete(gecici);
+            return false;
+        }
+
+        public string Al(Paket p) => Al(p, null);
+
+        public string Al(Paket p, Func<string, bool> yerel)
         {
             if (string.IsNullOrWhiteSpace(p.sha256))
                 throw new InvalidDataException("SHA256 pinlenmedi: " + p.id);
@@ -54,6 +71,11 @@ namespace KartOnar
             var gecici = hedef + "." + Guid.NewGuid().ToString("N") + ".part";
             try
             {
+                if (!Cevrimdisi && yerel != null && YereldenAl(yerel, gecici, p.sha256))
+                {
+                    File.Move(gecici, hedef);
+                    return hedef;
+                }
                 using (var dosya = new FileStream(gecici, FileMode.CreateNew, FileAccess.Write))
                 {
                     if (Cevrimdisi)

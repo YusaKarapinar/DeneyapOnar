@@ -105,6 +105,10 @@ ssh -o ProxyCommand="cloudflared access ssh --hostname ornek.trycloudflare.com" 
 
 Çalışan tünelde süre yenileme adresi ve bağlantıyı korur. Tünel görevi ilk başlatmadan en geç altı saat sonra durur. Yeni tünel için varsayılan protokol `auto` olur. Pilot ağda karşılaştırmak için desteği kapatıp `--uzak-destek ac --protokol http2` kullanın. Farklı Wi-Fi ağları arasında canlı doğrulama henüz yapılmadı.
 
+**Sınıfta ortak indirme** için eğitmen Linux veya Windows’ta depo kökünden `python scripts/dagit.py` çalıştırır (Python 3). Güvenlik duvarında yalnız sınıf ağı için gelen UDP ve TCP 42842 trafiğine izin verin. “Dağıtım hazır” yazınca öğrenci aşağıdaki komutu aynen kullanır. Sunucu her açılışta OpenSSH MSI ve cloudflared’i birer kez indirip SHA256 ile doğrular, bellekte tutar. Ctrl+C ile kapatın.
+
+Pilot ve KartOnar.exe aynı ağda UDP yayınıyla sunucuyu arar. EXE yalnız cloudflared için arama yapar. İki saniyede yanıt gelmezse, aktarım başarısız olursa veya SHA256 uyuşmazsa GitHub denenir. İstemci yalıtımı keşfi engelleyebilir. Pages ve tünel için internet yine gerekir.
+
 **Kısa kodla tünel açmak için** öğrenci yönetici PowerShell’de şu satırı çalıştırır.
 
 ```powershell

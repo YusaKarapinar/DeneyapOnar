@@ -14,7 +14,7 @@ def ascii_oku(yol):
 kok = Path(__file__).resolve().parents[1]
 ascii_oku(kok / "scripts/tunel-kod.ps1")
 pilot = ascii_oku(kok / "scripts/pilot-ssh-ac.ps1")
-for ad, degisken in (("kapat", "kapat"), ("tunel", "tunelBetigi")):
+for ad, degisken in (("kapat", "kapat"), ("tunel", "tunelBetigi"), ("yerel", "yerelBetigi")):
     kaynak = ascii_oku(kok / f"src/Destek/{ad}.ps1")
     satir, = [s for s in pilot.splitlines() if s.startswith(f"${degisken} = [IO.File]::ReadAllText(")]
     if any(s.startswith("'@") for s in kaynak.splitlines()):
