@@ -47,7 +47,7 @@ namespace KartOnar
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             Text = "KartOnar";
             ArayuzuKur();
-            guncelle.Click += async (s, e) => await Guncelle();
+            guncelle.Click += async (s, e) => await (hedefSurum == null ? SurumDenetle(true) : Guncelle());
             hepsi.Click += async (s, e) =>
             {
                 if (dur != null || destekIslem || gonderiliyor) return;
@@ -196,7 +196,8 @@ namespace KartOnar
                     DestekGoster();
                     if (!baslat && destek?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
                     OnarDugmeleriniAyarla(true);
-                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = true;
+                    if (GuncellemeEtkin()) guncelle.Enabled = true;
                     hepsi.Enabled = toplu;
                     ilerleme.Visible = false;
                 }
@@ -306,7 +307,8 @@ namespace KartOnar
                 {
                     ilerleme.Style = ProgressBarStyle.Marquee;
                     OnarDugmeleriniAyarla(true);
-                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = true;
+                    if (GuncellemeEtkin()) guncelle.Enabled = true;
                     etkinAdim.Visible = false;
                     GunluguAkit();
                     ilerleme.Visible = iptal.Enabled = false;

@@ -8,26 +8,46 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
-        private readonly Button guncelle = new Button { AutoSize = true, Visible = false };
+        private readonly Button guncelle = new Button { AutoSize = true, Text = GuncellemeDugmesi.Denetle };
         private readonly WindowsGuncellemeOrtami guncellemeOrtami = new WindowsGuncellemeOrtami();
         private SurumBilgisi hedefSurum;
 
-        private async Task SurumDenetle()
+        private bool denetleniyor;
+
+        private bool GuncellemeEtkin() =>
+            GuncellemeDugmesi.Etkin(denetleniyor, dur != null, gonderiliyor, destekIslem);
+
+        private async Task SurumDenetle(bool elle = false)
         {
+            if (denetleniyor) return;
+            denetleniyor = true;
+            guncelle.Enabled = GuncellemeEtkin();
+            if (elle) guncelle.Text = "Denetleniyor…";
             try
             {
-                await Task.Run(() => Guncelleme.EskiKopyayiTemizle(guncellemeOrtami.MevcutExeYolu, s => oturum.Kaydet(s)));
-                if (IsDisposed || guncellemeOrtami.Cevrimdisi) return;
+                if (!elle)
+                {
+                    await Task.Run(() => Guncelleme.EskiKopyayiTemizle(guncellemeOrtami.MevcutExeYolu, s => oturum.Kaydet(s)));
+                    if (IsDisposed || guncellemeOrtami.Cevrimdisi) return;
+                }
                 using (var sure = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                 {
                     var sonuc = await Task.Run(() => Guncelleme.KontrolEt(guncellemeOrtami, false, sure.Token));
-                    if (IsDisposed || !sonuc.GuncellemeVar) return;
+                    if (IsDisposed || (!elle && !sonuc.GuncellemeVar)) return;
                     hedefSurum = sonuc.YeniSurum;
-                    guncelle.Text = "Güncelle (" + hedefSurum.Etiket + ")";
-                    guncelle.Visible = true;
+                    guncelle.Text = GuncellemeDugmesi.Metin(sonuc);
                 }
             }
-            catch (Exception hata) { oturum.Kaydet("Güncelleme denetlenemedi. " + hata.Message); }
+            catch (Exception hata)
+            {
+                oturum.Kaydet("Güncelleme denetlenemedi. " + hata.Message);
+                if (elle && !IsDisposed) guncelle.Text = GuncellemeDugmesi.Metin(null);
+            }
+            finally
+            {
+                denetleniyor = false;
+                if (!IsDisposed) guncelle.Enabled = GuncellemeEtkin();
+            }
         }
 
         private async Task Guncelle()
@@ -36,7 +56,8 @@ namespace KartOnar
             dur = new CancellationTokenSource();
             var toplu = hepsi.Enabled;
             OnarDugmeleriniAyarla(false);
-            ac.Enabled = kapat.Enabled = bildir.Enabled = hepsi.Enabled = guncelle.Enabled = false;
+            ac.Enabled = kapat.Enabled = bildir.Enabled = hepsi.Enabled = false;
+            guncelle.Enabled = GuncellemeEtkin();
             ilerleme.Visible = iptal.Enabled = true;
             bilgi.Text = "Güncelleme hazırlanıyor…";
             try
@@ -67,7 +88,8 @@ namespace KartOnar
                     ilerleme.Visible = iptal.Enabled = false;
                     ilerleme.Style = ProgressBarStyle.Marquee;
                     OnarDugmeleriniAyarla(true);
-                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = true;
+                    guncelle.Enabled = GuncellemeEtkin();
                     hepsi.Enabled = toplu;
                 }
             }
