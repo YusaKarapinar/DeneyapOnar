@@ -321,6 +321,17 @@ namespace KartOnar
             ResumeLayout(true);
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                const int WS_EX_COMPOSITED = 0x02000000;
+                var ayarlar = base.CreateParams;
+                ayarlar.ExStyle |= WS_EX_COMPOSITED;
+                return ayarlar;
+            }
+        }
+
         private void Yerlesim()
         {
             int sol = TextRenderer.MeasureText("Arduino IDE    Kart bekleniyor    Yeniden tara", satirFontu).Width + Font.Height * 7;
@@ -329,8 +340,20 @@ namespace KartOnar
             bool dar = en * 0.6 < sol || en * 0.4 < sag;
             int alan = dar ? bolme.Height - bolme.SplitterWidth : en;
             if (alan < 4 * Font.Height) return;
-            bolme.Orientation = dar ? Orientation.Horizontal : Orientation.Vertical;
-            bolme.SplitterDistance = alan * (dar ? 50 : 60) / 100;
+            var yon = dar ? Orientation.Horizontal : Orientation.Vertical;
+            int mesafe = alan * (dar ? 50 : 60) / 100;
+            if (bolme.Orientation == yon && bolme.SplitterDistance == mesafe) return;
+
+            bolme.SuspendLayout();
+            try
+            {
+                if (bolme.Orientation != yon) bolme.Orientation = yon;
+                if (bolme.SplitterDistance != mesafe) bolme.SplitterDistance = mesafe;
+            }
+            finally
+            {
+                bolme.ResumeLayout();
+            }
         }
 
         private void MetinleriSar()
