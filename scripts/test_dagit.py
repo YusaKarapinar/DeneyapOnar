@@ -16,6 +16,17 @@ class DagitimTest(unittest.TestCase):
         self.addCleanup(self.http.server_close)
         self.addCleanup(self.http.shutdown)
 
+    def test_adres_sinirlari(self):
+        with dagit.Sunucu(("127.0.0.1", 0), dagit.Istek, bind_and_activate=False) as sunucu:
+            for ip, beklenen in (
+                ("127.0.0.1", False), ("169.254.169.254", False),
+                ("172.15.255.255", False), ("172.16.0.0", True),
+                ("172.31.255.255", True), ("172.32.0.0", False),
+            ):
+                with self.subTest(ip=ip):
+                    self.assertEqual(dagit.ozel(ip), beklenen)
+                    self.assertEqual(sunucu.verify_request(None, (ip, 57000)), beklenen)
+
     def test_pilot(self):
         self.assertEqual([yol for yol, _, _ in dagit.paketler()], ["/msi", "/tunel"])
 
@@ -41,8 +52,9 @@ class DagitimTest(unittest.TestCase):
     def test_kesif(self):
         udp = Mock()
         adres = ("192.168.1.2", 57000)
-        udp.recvfrom.side_effect = [(b"KartOnar/1?", ("8.8.8.8", 4567)),
+        udp.recvfrom.side_effect = [ConnectionResetError(), OSError("geçici"),
+                                    (b"KartOnar/1?", ("8.8.8.8", 4567)),
                                     (b"KartOnar/1?x", adres), (b"KartOnar/1?", adres)]
-        with self.assertRaises(StopIteration):
+        with self.assertLogs(level="WARNING"), self.assertRaises(StopIteration):
             dagit.kesif(udp)
         udp.sendto.assert_called_once_with(b"KartOnar/1!", adres)
