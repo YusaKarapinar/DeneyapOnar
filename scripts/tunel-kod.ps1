@@ -5,7 +5,7 @@
     $url = $null
     foreach ($protokol in 'auto', 'http2') {
         $sonuc = & $pilot -Tunel -Protokol $protokol -AdresDondur 3>$null 6>$null
-        if ($sonuc -is [string] -and $sonuc -cmatch '^https://([a-z0-9-]+\.trycloudflare\.com)\z') {
+        if ($sonuc -is [string] -and $sonuc -cmatch '^https://((?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com)\z') {
             $url = $sonuc
             $sunucu = $Matches[1]
             break
@@ -14,11 +14,13 @@
     if (!$url) { throw 'Tunel acilamadi. Yerel SSH acik kalmis olabilir.' }
 
     try {
-        $ssh = 'ssh -o ProxyCommand="cloudflared access ssh --hostname {0}" deneyap@{0}' -f $sunucu
+        $kimlik = whoami
+        $kullanici = $kimlik.Split('\')[-1]
+        $ssh = 'ssh -o ProxyCommand="cloudflared access ssh --hostname {0}" "{1}@{0}"' -f $sunucu, $kullanici
         $json = @{
             bilgisayar = $env:COMPUTERNAME
             surum = 'tunel-kod'
-            log = "TUNEL $url`nSSH $ssh`nKULLANICI $(whoami)"
+            log = "TUNEL $url`nSSH $ssh`nKULLANICI $kimlik"
             teshis = @()
         } | ConvertTo-Json -Compress
         $yanit = Invoke-RestMethod -Uri 'https://kartonar-log.nisa5403.workers.dev/log' -Method Post `

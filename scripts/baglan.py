@@ -23,7 +23,7 @@ def komut(kod):
     hesaplar = [s for s in satirlar if s.startswith("KULLANICI ")]
     if len(adresler) != 1 or len(hesaplar) != 1:
         raise ValueError("Tek bir tünel ve kullanıcı gerekli.")
-    adres = re.fullmatch(r"TUNEL https://([a-z0-9-]+\.trycloudflare\.com)", adresler[0])
+    adres = re.fullmatch(r"TUNEL https://((?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com)", adresler[0])
     kullanici = hesaplar[0].removeprefix("KULLANICI ").split("\\")[-1]
     if not adres or not re.fullmatch(r"[\w][\w. -]*", kullanici):
         raise ValueError("Geçersiz tünel adresi veya kullanıcı.")

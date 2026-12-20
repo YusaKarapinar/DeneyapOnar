@@ -44,7 +44,9 @@ class BaglanTest(unittest.TestCase):
         self.get.assert_not_called()
 
     def test_gecersiz_kayit(self):
-        for adres in ("http://a.trycloudflare.com", "https://a.trycloudflare.com.evil",
+        for adres in ("https://api.trycloudflare.com", "https://-a.trycloudflare.com",
+                      "https://a-.trycloudflare.com", "https://" + "a" * 64 + ".trycloudflare.com",
+                      "http://a.trycloudflare.com", "https://a.trycloudflare.com.evil",
                       "https://a;id.trycloudflare.com", "https://a.trycloudflare.com\nTUNEL b"):
             with self.subTest(adres=adres), self.assertRaises(ValueError):
                 self.yanit(adres)

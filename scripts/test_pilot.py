@@ -22,6 +22,11 @@ class PilotTest(unittest.TestCase):
         for ad, deger in (("MsiUrl", paket["url"]), ("MsiSha", paket["sha256"]), ("AnahtarSatiri", anahtar)):
             self.assertIn(f"${ad} = '{deger}'", pilot.splitlines())
 
+    def test_log_url(self):
+        url = json.loads(oku("manifest.json"))["logUrl"] + "/log"
+        self.assertIn(f"-Uri '{url}'", oku("scripts/tunel-kod.ps1"))
+        self.assertIn(f'"{url}/{{kod}}?format=json"', oku("scripts/baglan.py"))
+
     def test_tunel_paketi(self):
         pilot = oku("scripts/pilot-ssh-ac.ps1")
         paket, = [p for p in json.loads(oku("manifest.json"))["packages"] if p["id"] == "cloudflared"]

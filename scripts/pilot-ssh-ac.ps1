@@ -218,6 +218,7 @@ try {
 } catch {
     Kapat
     Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
+    if ($AdresDondur) { throw }
     Write-Host ''
     Write-Host "HATA: $_" -ForegroundColor Red
     Write-Host 'SSH kapali birakildi.' -ForegroundColor Red

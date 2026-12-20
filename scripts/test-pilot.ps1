@@ -86,6 +86,16 @@ if ($hatalar) { throw $hatalar[0] }
     $denemeler = [Collections.Generic.List[string]]::new()
     $durum = @{ Ilk = 'https://ornek.trycloudflare.com.evil'; Post = 0; Hata = $false }
     function whoami { 'pc\ogrenci' }
+    function Kapat { }
+    function Remove-NetFirewallRule { }
+    # Pilotun gercek kurulum hata blogunu sahte SSH hatasiyla calistir.
+    $kurulum = $agac.Find({
+        param($dugum)
+        $dugum -is [Management.Automation.Language.CatchClauseAst] -and
+            $dugum.Extent.Text.Contains('SSH kapali birakildi.')
+    }, $true)
+    if (!$kurulum) { throw 'SSH hata blogu bulunamadi.' }
+    $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $kurulum.Extent.Text)
     function Invoke-RestMethod {
         param($Uri, $Method, $ContentType, $Body, $TimeoutSec)
         if ($Uri -eq 'https://yusakarapinar.github.io/KartOnar/ac.txt') {
@@ -93,6 +103,7 @@ if ($hatalar) { throw $hatalar[0] }
 param([switch]$Tunel, $Protokol, [switch]$AdresDondur)
 if (!$Tunel -or !$AdresDondur) { throw 'Eksik parametre' }
 $denemeler.Add($Protokol)
+if ($durum.SshHata) { & $sahteKurulum; return }
 if ($Protokol -eq 'auto') { return $durum.Ilk }
 return 'https://ornek.trycloudflare.com'
 '@
@@ -106,6 +117,7 @@ return 'https://ornek.trycloudflare.com'
     }
     $ekran = (& $betik 6>&1) -join ' '
     if ($ekran -notmatch 'K7M2QX' -or ($denemeler -join ',') -ne 'auto,http2' -or $durum.Post -ne 1 -or
+        !$durum.Paket.log.Contains('"ogrenci@ornek.trycloudflare.com"') -or
         $durum.Paket.log -cnotlike "TUNEL https://ornek.trycloudflare.com`nSSH *`nKULLANICI pc\ogrenci") {
         throw "Kod veya tunel hatali: $ekran"
     }
@@ -114,5 +126,20 @@ return 'https://ornek.trycloudflare.com'
     $ekran = (& $betik 3>&1 6>&1) -join ' '
     if ($denemeler.Count -ne 3 -or $ekran -notmatch 'Kod alinamadi' -or !$ekran.Contains($durum.Ilk)) {
         throw "Kod yokken adres gosterilmedi: $ekran"
+    }
+    $durum.Hata = $false
+    foreach ($etiket in 'api', '-a', 'a-', ('a' * 64)) {
+        $denemeler.Clear()
+        $durum.Ilk = "https://$etiket.trycloudflare.com"
+        & $betik 6>$null
+        if (($denemeler -join ',') -ne 'auto,http2') { throw "Gecersiz adres kabul edildi: $etiket" }
+    }
+    $denemeler.Clear()
+    $durum.SshHata = $true
+    $once = $durum.Post
+    try { & $betik 6>$null; throw 'SSH hatasi gizlendi.' }
+    catch { if ($_.Exception.Message -ne 'SSH kurulum hatasi') { throw } }
+    if (($denemeler -join ',') -ne 'auto' -or $durum.Post -ne $once) {
+        throw 'SSH hatasindan sonra tekrar denendi veya kod istendi.'
     }
 }
