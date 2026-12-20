@@ -1,6 +1,7 @@
 """Pilotun doğrulanmış iki paketini sınıf ağına dağıt."""
 import hashlib
 import ipaddress
+import logging
 import re
 import socket
 import threading
@@ -48,6 +49,7 @@ class Istek(BaseHTTPRequestHandler):
 
 
 class Sunucu(ThreadingHTTPServer):
+    daemon_threads = True
     request_queue_size = 64
 
     def verify_request(self, request, client_address):
@@ -62,6 +64,10 @@ def kesif(udp):
                 udp.sendto(b"KartOnar/1!", adres)
         except ConnectionResetError:
             continue  # Windows'ta kapanmış istemciden ICMP gelebilir.
+        except OSError as hata:
+            if udp.fileno() == -1:
+                return
+            logging.getLogger(__name__).warning("UDP keşif hatası: %s", hata)
 
 
 def main():
