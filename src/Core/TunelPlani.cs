@@ -5,7 +5,7 @@ namespace KartOnar
 {
     public static class TunelPlani
     {
-        private const string Alan = @"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com";
+        private const string Alan = @"(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com";
 
         public static string TunelUrlAyristir(string logMetni)
         {

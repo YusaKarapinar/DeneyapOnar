@@ -235,10 +235,13 @@ namespace KartOnar
                     try
                     {
                         KorumaliDizin.Dogrula(tunel);
-                        if (new FileInfo(tunel).Length <= 100 &&
+                        var boyut = new FileInfo(tunel).Length;
+                        if (boyut > 0 && boyut <= 100 &&
                             (int)zamanlayici.GetFolder(@"\").GetTask(UzakDestek.TunelGorevi).State == 4)
                             durum.TunelAdresi = File.ReadAllText(tunel);
                     }
+                    catch (FileNotFoundException) { }
+                    catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { }
                     catch (Exception hata) { log("Tünel durumu okunamadı. " + hata.Message); }
                 }
             }

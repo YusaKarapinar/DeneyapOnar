@@ -198,7 +198,7 @@ public class DestekTests
     }
 
     [Fact]
-    public void AcikTunelYalnizSureGoreviniYeniler()
+    public void AcikTuneliKesmedenIkiKapanisGoreviniYeniler()
     {
         var ortam = new SahteSsh();
         var destek = new UzakDestek(ortam, _ => { });
@@ -213,7 +213,7 @@ public class DestekTests
         Assert.Equal("auto", ortam.Protokol);
         Assert.Equal(1, ortam.DurdurmaSayisi);
         Assert.Equal("betik görev", string.Join(" ", ortam.Sira));
-        Assert.DoesNotContain("AtStartup", Assert.Single(ortam.Betikler));
+        Assert.Matches(@"KartOnar-SSH-Acilis .*?-AtStartup.*?-Force", Assert.Single(ortam.Betikler));
         Assert.Contains("KartOnar-SSH-Sure", ortam.Betikler[0]);
     }
 

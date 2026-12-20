@@ -17,7 +17,7 @@ public class TeshisTests
         Assert.Equal(56006800, tunel.size);
         Assert.Equal($"https://github.com/cloudflare/cloudflared/releases/download/{tunel.version}/cloudflared-windows-amd64.exe", tunel.url);
         Assert.Equal(5, m.boards.Length);
-        foreach (var id in new[] { "arduino-ide", "arduino-cli", "Win32-OpenSSH", "arduino:avr", "deneyap:esp32" })
+        foreach (var id in new[] { "arduino-ide", "arduino-cli", "cloudflared", "Win32-OpenSSH", "arduino:avr", "deneyap:esp32" })
             Assert.Equal(64, m.Bul(id).sha256.Length);
         Assert.StartsWith("https://", m.Bul("deneyap:esp32").index);
         foreach (var id in new[] { "CP210x", "CH340" })

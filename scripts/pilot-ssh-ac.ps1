@@ -71,7 +71,9 @@ function KorumaliYol([string]$yol, [switch]$Dosya) {
     $izin = Get-Acl -LiteralPath $yol
     $tanim = [Security.AccessControl.RawSecurityDescriptor]::new($izin.GetSecurityDescriptorBinaryForm(), 0)
     if ($null -eq $tanim.DiscretionaryAcl) { throw "DACL yok: $yol" }
-    if ($izin.GetOwner([Security.Principal.SecurityIdentifier]) -notin $Adm, $Sys) { throw "Guvenilmeyen sahip: $yol" }
+    $kimlik = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try { $ben = $kimlik.User } finally { $kimlik.Dispose() }
+    if ($izin.GetOwner([Security.Principal.SecurityIdentifier]) -notin $Adm, $Sys, $ben) { throw "Guvenilmeyen sahip: $yol" }
     foreach ($k in $izin.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
         if ($k.AccessControlType -eq 'Allow' -and $k.IdentityReference -notin $Adm, $Sys -and ([int]$k.FileSystemRights -band 0x500D0156)) {
             throw "Guvenilmeyen yazma izni: $yol"
@@ -250,9 +252,9 @@ if ($Tunel) {
         [IO.File]::WriteAllText($adres, $url, [Text.Encoding]::ASCII)
         Write-Host "Tunel     : $url"
     } catch {
-        Stop-ScheduledTask -TaskName KartOnar-SSH-Tunel -TaskPath '\' -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName KartOnar-SSH-Tunel -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
         Write-Warning "Yerel ag SSH acik, tunel acilamadi: $_"
+        try { & ([scriptblock]::Create($kapat)) -YalnizTunel }
+        catch { Write-Warning "KartOnar-SSH-Tunel temizlenemedi: $_" }
     }
 }
 

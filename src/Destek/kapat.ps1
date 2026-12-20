@@ -13,7 +13,10 @@ try {
     $cache = (Join-Path $kok 'cache') + '\'
     Get-Process -Name cloudflared-windows-amd64 -ErrorAction SilentlyContinue | ForEach-Object {
         if ($_.Path -and $_.Path.StartsWith($cache, [StringComparison]::OrdinalIgnoreCase)) {
-            Stop-Process -InputObject $_ -Force
+            # Stop-ScheduledTask sonrasinda surec iki komut arasinda cikabilir.
+            $surec = $_
+            try { Stop-Process -InputObject $surec -Force }
+            catch { if (!$surec.HasExited) { throw } }
         }
     }
 } catch { $hatalar += $_.Exception.Message }

@@ -260,12 +260,12 @@ $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatterie
 $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
 ";
 
-        private void Gorevler(string betik, bool yalnizSure = false)
+        private void Gorevler(string betik)
         {
             string zaman = Bitis(saat()).UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
             ortam.Ps(@"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
-" + GorevOrtak(betik) + (yalnizSure ? "" : @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-") + @"Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
+" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
         }
 
         /// <summary>
@@ -322,7 +322,7 @@ $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
             var mevcut = DurumOku();
             if (mevcut.TunelAdresi != null && mevcut.Bitis > saat().LocalDateTime)
             {
-                Adim("SSH süresini yenile", () => Gorevler(ortam.KapatBetigiHazirla(), yalnizSure: true));
+                Adim("SSH süresini yenile", () => Gorevler(ortam.KapatBetigiHazirla()));
                 return;
             }
             Adim("OpenSSH kurulum durumunu denetle", OnKontrol);

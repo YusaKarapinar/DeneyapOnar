@@ -19,8 +19,9 @@ $saat = [Diagnostics.Stopwatch]::StartNew()
 while ($saat.Elapsed.TotalSeconds -lt 20) {
     Start-Sleep -Milliseconds 250
     if (!(Test-Path -LiteralPath $log)) { continue }
-    $metin = Get-Content -LiteralPath $log -Raw
-    if ($metin -cmatch '(?<!\S)https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com(?!\S)' -and
+    try { $metin = Get-Content -LiteralPath $log -Raw }
+    catch [IO.IOException] { continue }
+    if ($metin -cmatch '(?<!\S)https://(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com(?!\S)' -and
         (Get-ScheduledTask -TaskPath '\' -TaskName $ad).State -eq 'Running') {
         return $Matches[0]
     }

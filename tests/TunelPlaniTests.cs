@@ -8,7 +8,7 @@ public class TunelPlaniTests
     public void GunluktenAdresVeSshKomutu()
     {
         const string alan = "bright-river-stone-lamp.trycloudflare.com";
-        var metin = $"2026-12-19T08:00:00Z INF |  https://{alan}   |\r\n";
+        var metin = $"INF https://api.trycloudflare.com \n2026-12-19T08:00:00Z INF |  https://{alan}   |\r\n";
         Assert.Equal("https://" + alan, TunelPlani.TunelUrlAyristir(metin));
         Assert.Equal($"ssh -o ProxyCommand=\"cloudflared access ssh --hostname {alan}\" hesap@{alan}",
             TunelPlani.SshKomutu(alan, "hesap"));
@@ -18,6 +18,7 @@ public class TunelPlaniTests
 
     [Theory]
     [InlineData("http://a.trycloudflare.com")]
+    [InlineData("https://api.trycloudflare.com")]
     [InlineData("https://evil.com")]
     [InlineData("https://a.trycloudflare.com.evil.com")]
     [InlineData("https://a.trycloudflare.com;cmd")]
