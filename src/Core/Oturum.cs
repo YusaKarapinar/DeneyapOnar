@@ -280,22 +280,31 @@ namespace KartOnar
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
-            TeshisSatiri Siradaki()
+            TeshisSatiri Siradaki(out int kalan)
             {
+                kalan = 0;
                 if (!hedef.Hepsi)
                     return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol?.Onarilabilir == true && s.Kimlik == hedef.TekKimlik);
+                TeshisSatiri ilk = null;
                 foreach (var satir in SonTeshis.Satirlar)
                 {
                     if (satir.Kontrol == null || denenenler.Contains(satir.Kimlik)) continue;
-                    if (satir.TopluUygun) return satir;
+                    if (satir.TopluUygun)
+                    {
+                        if (ilk == null) ilk = satir;
+                        else kalan++;
+                        continue;
+                    }
+                    // Sonraki atlamaları ancak sıra onlara geldiğinde bildir.
+                    if (ilk != null) continue;
                     if (satir.Sonuc?.Durum == Durum.Hata && satir.Sonuc.TopluAtlamaNedeni is string neden &&
                         atlamaBildirilenler.Add(satir.Kimlik))
                         Log(GunlukSatiri.Bilgi(neden));
                 }
-                return null;
+                return ilk;
             }
 
-            var aday = Siradaki();
+            var aday = Siradaki(out var kalan);
             if (aday == null)
                 return new OnarimOturumSonucu(SonTeshis, false, false, false, bildirimler);
 
@@ -331,10 +340,6 @@ namespace KartOnar
                 var kontrol = aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
                 bool sidUyusmadi = false;
-                // Ara teşhis kalan hedefleri değiştirebilir. Denenenleri tekrar sayma.
-                int kalan = hedef.Hepsi
-                    ? SonTeshis.Satirlar.Count(s => s.TopluUygun && !denenenler.Contains(s.Kimlik))
-                    : 0;
                 baslayanKontrol?.Invoke(new OnarimAdimi(kontrol.Ad, denenenler.Count, denenenler.Count + kalan));
                 try
                 {
@@ -382,7 +387,7 @@ namespace KartOnar
                     }
                 }
                 aday = hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !hedefKayboldu
-                    ? Siradaki() : null;
+                    ? Siradaki(out kalan) : null;
                 // Ara teşhisi ham logda bir kez tut. Sonraki adım başlamazsa yalnız özetini yayımla.
                 var damgaliTeshis = Kaydet(sonraki.Log, ozetle: aday == null);
                 if (aday != null) bekleyenOzet = damgaliTeshis;
