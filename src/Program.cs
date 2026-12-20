@@ -22,10 +22,10 @@ namespace KartOnar
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 0
         };
-        private readonly Button kopyala = new Button { Text = "Logu kopyala", AutoSize = true, Enabled = false };
+        private readonly Button kopyala = new Button { Text = "Kopyala", AutoSize = true, Enabled = false };
         private readonly Button bildir = new Button { Text = "Sorun bildir", AutoSize = true };
         private readonly Label bilgi = new Label { Text = "Teşhis çalışıyor…", AutoSize = true, Padding = new Padding(6) };
         private readonly Button hepsi = new Button { Text = "Hepsini onar", Enabled = false, AutoSize = true };
@@ -34,8 +34,9 @@ namespace KartOnar
         private readonly Oturum oturum;
         private CanliGunluk log = new CanliGunluk();
         private CancellationTokenSource dur;
+        private bool sonucGosteriliyor;
         private readonly Label adres = new Label { AutoSize = true, Text = "Ağ bilgileri okunuyor…", UseMnemonic = false };
-        private readonly Button ac = new Button { Text = "Uzak destek aç", AutoSize = true };
+        private readonly Button ac = new Button { Text = "Uzak desteği aç", AutoSize = true };
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
         private readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 1000 };
         private DestekDurumu destek;
@@ -44,11 +45,19 @@ namespace KartOnar
         private AnaPencere()
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
-            Text = "KartOnar • Kurulum teşhisi";
+            Text = "KartOnar";
             ArayuzuKur();
             guncelle.Click += async (s, e) => await Guncelle();
             hepsi.Click += async (s, e) =>
             {
+                if (dur != null || destekIslem || gonderiliyor) return;
+                if (anaIslem == AnaIslem.Tara) { await Calistir(null, Array.Empty<string>()); return; }
+                if (anaIslem == AnaIslem.IdeAc)
+                {
+                    try { IdeAc(oturum.SonTeshis); }
+                    catch (Exception hata) { MessageBox.Show(this, "IDE açılamadı. " + hata.Message, Text); }
+                    return;
+                }
                 var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
                 if (adaylar != null && adaylar.Length > 0) await Calistir(OnarimHedefi.Tumu(), adaylar);
             };
@@ -56,7 +65,7 @@ namespace KartOnar
             {
                 dur?.Cancel();
                 iptal.Enabled = false;
-                bilgi.Text = "Güvenli durak bekleniyor…";
+                bilgi.Text = "İptal ediliyor…";
             };
             FormClosing += (s, e) =>
             {
@@ -66,14 +75,24 @@ namespace KartOnar
                 dur.Cancel();
                 bilgi.Text = "İşlem durduktan sonra kapatabilirsiniz.";
             };
-            ac.Click += async (s, e) => await DestegiDegistir(true);
+            ac.Click += async (s, e) =>
+            {
+                if (destek?.Acik == true) BaglantiyiGoster();
+                else await DestegiDegistir(true);
+            };
             kapat.Click += async (s, e) => await DestegiDegistir(false);
             saat.Tick += async (s, e) =>
             {
-                if (destek != null) adres.Text = destek.Metin(DateTime.Now);
-                if (DateTime.Now.Second % 15 == 0 && !destekIslem) await DurumOku();
+                DestekGoster();
+                if (aygitDegisti <= DateTime.Now && Enabled && !onayAcik && !destekIslem && !gonderiliyor && dur == null)
+                {
+                    aygitDegisti = null;
+                    await Calistir(null, Array.Empty<string>());
+                }
+                if (!destekIslem && (DateTime.Now >= sonrakiOkuma || destek?.Bitis <= DateTime.Now && destek.Bitis > sonOkuma))
+                    await DurumOku();
             };
-            FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); };
+            FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
             kopyala.Click += (s, e) =>
             {
                 try { Clipboard.SetText(log.ToString()); geriBildirim.Text = "Kopyalandı."; }
@@ -100,33 +119,43 @@ namespace KartOnar
 
         private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
 
+        private DateTime sonOkuma, sonrakiOkuma;
+
         private async Task DurumOku()
         {
-            if (okunuyor) return;
+            if (okunuyor && !destekIslem) return;
+            sonOkuma = DateTime.Now;
+            sonrakiOkuma = sonOkuma.AddSeconds(15);
+            int sira = ++okumaSirasi;
             okunuyor = true;
             try
             {
-                destek = await Task.Run(() => DestekDurumu.Olustur(new WindowsSshOrtami().DurumOku()));
-                if (!IsDisposed)
-                {
-                    adres.Text = destek.Metin(DateTime.Now);
-                    ac.Text = destek.Acik ? "Süreyi yenile" : "Uzak destek aç";
-                }
+                var yeni = await Task.Run(() => DestekDurumu.Olustur(new WindowsSshOrtami().DurumOku()));
+                if (sira == okumaSirasi) destek = yeni;
             }
             catch (Exception hata)
             {
-                destek = null;
-                if (!IsDisposed) adres.Text = Environment.MachineName + " • SSH durumu okunamadı. " + hata.Message;
+                if (sira == okumaSirasi) destek = null;
+                oturum.Kaydet("Destek durumu okunamadı. " + hata.Message);
             }
-            finally { okunuyor = false; }
+            finally
+            {
+                if (sira == okumaSirasi) okunuyor = false;
+                if (!IsDisposed) DestekGoster();
+            }
         }
 
         private async Task DestegiDegistir(bool baslat)
         {
             if (gonderiliyor || dur != null || destekIslem) return;
-            if (baslat && !Sor("Eğitmenin anahtarıyla yerel ağ ve Cloudflare tüneli üzerinden iki saat yönetici erişimi açılsın mı? " +
-                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir.")) return;
+            if (!Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
+                "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
+                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir." :
+                "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat")) return;
             destekIslem = true;
+            destekMesaji = baslat ? "Tünel hazırlanıyor…" : "Kapatılıyor…";
+            if (baslat) BaglantiyiGoster();
+            DestekGoster();
             var toplu = hepsi.Enabled;
             OnarDugmeleriniAyarla(false);
             hepsi.Enabled = ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = false;
@@ -136,12 +165,7 @@ namespace KartOnar
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
             try
             {
-                void Yaz(string mesaj)
-                {
-                    oturum.Kaydet(mesaj);
-                    if (mesaj.Length <= 80 && !mesaj.Contains("•") && !mesaj.Contains("\n"))
-                        AdimiGoster(mesaj);
-                }
+                void Yaz(string mesaj) => oturum.Kaydet(mesaj);
                 var islem = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
                 await Task.Run(() =>
                 {
@@ -150,23 +174,30 @@ namespace KartOnar
                     if (baslat) islem.Ac(); else islem.Kapat();
                     oturum.Kaydet(GunlukSatiri.DestekBitti(baslat));
                 });
+                if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
                 if (islem.YenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
+                if (IsDisposed) return;
                 bilgi.Text = "Uzak destek işlemi başarısız.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
                 MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                await DurumOku();
+                if (!IsDisposed) await DurumOku();
                 destekIslem = false;
-                OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
-                hepsi.Enabled = toplu;
-                ilerleme.Visible = false;
+                if (!IsDisposed)
+                {
+                    DestekGoster();
+                    if (!baslat && destek?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
+                    OnarDugmeleriniAyarla(true);
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    hepsi.Enabled = toplu;
+                    ilerleme.Visible = false;
+                }
             }
         }
 
@@ -177,15 +208,17 @@ namespace KartOnar
         private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari)
         {
             if (gonderiliyor || dur != null || destekIslem) return;
+            aygitDegisti = null;
             if (hedef != null)
             {
                 var profil = oturum.SonTeshis?.Profil;
                 var disk = oturum.SonTeshis?.Sistem == null ? null : oturum.SonTeshis.DiskDurumu(hedef, oturum.SonTeshis.Sistem);
-                if (profil == null || !Sor($"{profil.Ad} • {profil.Kok}\n" +
-                    string.Join(", ", onayAdlari) + " onarılsın mı?\n" +
+                if (profil == null || !Onay($"{profil.Ad} • {profil.Kok}\n" +
+                    $"{onayAdlari.Length} bileşen · " + string.Join(", ", onayAdlari) + " onarılsın mı?\n" +
                     (hedef.Hepsi ? "Onarım sırasında hataya düşen kontroller de onarılabilir.\n" : "") +
                     (disk?.Durum == Durum.Uyari ? "Uyarı: " + disk.Mesaj + "\n" : "") +
-                    "IDE onarımında ayarlar ve önbellek yedeklenip sıfırlanır.")) return;
+                    (hedef.Hepsi || hedef.TekKimlik == "arduino-ide" ?
+                    "Çalışmanı kaydet. IDE onarılırsa özel kart adresleri, IDE ayarları ve önbellek yedeklenip sıfırlanır. Sketch dosyaların korunur." : ""), "Onar")) return;
             }
             dur = new CancellationTokenSource();
             OnarDugmeleriniAyarla(false);
@@ -193,15 +226,18 @@ namespace KartOnar
             ilerleme.Visible = true;
             iptal.Enabled = hedef != null;
             var bildirim = new List<string>();
-            sonLog = null;
+            durumBasligi.Text = hedef == null ? "Kontrol ediliyor…" : "Onarılıyor…";
+            hepsi.Text = "Bekle…";
+            paylasim.Visible = sonLog != null;
+            gonder.Text = "Günlüğü paylaş";
             gonder.Visible = false;
-            log = new CanliGunluk(oturum.SonTeshis?.Manifest);
+            log = new CanliGunluk(oturum.SonTeshis?.Manifest, ogrenci: true);
             oturum.LogSifirla(GunlugeYaz);
             gunluk.Clear();
             ozet.Clear();
             kopyala.Enabled = false;
             geriBildirim.Text = "";
-            var pencereBasligi = Text;
+
             bilgi.Text = hedef == null ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
             try
             {
@@ -214,9 +250,11 @@ namespace KartOnar
                     else
                     {
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, dur.Token,
-                            baslayanKontrol: adim => Arayuzde(() =>
+                            baslayanKontrol: adim => IlerlemeGoster(() =>
                             {
-                                Text = adim.Baslik + " • KartOnar";
+                                durumBasligi.Text = $"Onarılıyor · Adım {adim.Sira}/{adim.Toplam}";
+                                etkinAdim.Text = adim.Baslik;
+                                etkinAdim.Visible = true;
                                 Onariliyor(adim.Ad);
                             }),
                             adim: AdimiGoster,
@@ -228,31 +266,50 @@ namespace KartOnar
                     }
                 });
                 if (IsDisposed) return;
-                Text = pencereBasligi;
-                hepsi.Enabled = oturum.SonTeshis?.TopluOnarilabilir == true;
+
+                // Sonuç ileti kutusunun iç içe ileti döngüsünde de eski ilerlemeyi engelle.
+                sonucGosteriliyor = true;
+                var sonucEkrani = new TeshisGorunumu(oturum.SonTeshis.Satirlar);
+                anaIslem = sonucEkrani.Islem;
+                hepsi.Text = sonucEkrani.Dugme;
+                durumBasligi.Text = sonucEkrani.Baslik;
+                hepsi.Enabled = true;
                 bilgi.Text = dur.IsCancellationRequested ? GunlukSatiri.Durduruldu :
                     hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
-                bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Logu kopyalayın." : " Log kaydedildi.";
+                bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Kopyalayın." : " Log kaydedildi.";
+                if (hedef != null && !dur.IsCancellationRequested && sonucEkrani.Islem != AnaIslem.IdeAc)
+                    bilgi.Text = (sonucEkrani.Satirlar.Any(TeshisGorunumu.Bekliyor) ?
+                        "Veri aktarabilen başka bir USB kablosu dene." : "Uyarı ve hata satırlarını kontrol et.") + " Sorun sürerse eğitmeninden yardım iste.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);
             }
             catch (Exception hata)
             {
-                Text = pencereBasligi;
+
+                if (IsDisposed) return;
+                sonucGosteriliyor = true;
+                durumBasligi.Text = "Kontrol gerekiyor";
+                anaIslem = AnaIslem.Tara;
+                hepsi.Text = "↻  Yeniden tara";
+                hepsi.Enabled = true;
                 bilgi.Text = "İşlem tamamlanamadı.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
                 MessageBox.Show(this, hata.Message, Text);
             }
             finally
             {
-                Text = pencereBasligi;
-                ilerleme.Style = ProgressBarStyle.Marquee;
-                OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
-                GunluguAkit();
-                ilerleme.Visible = iptal.Enabled = false;
                 dur.Dispose();
                 dur = null;
-                KuyrukGoster();
+                sonucGosteriliyor = false;
+                if (!IsDisposed)
+                {
+                    ilerleme.Style = ProgressBarStyle.Marquee;
+                    OnarDugmeleriniAyarla(true);
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    etkinAdim.Visible = false;
+                    GunluguAkit();
+                    ilerleme.Visible = iptal.Enabled = false;
+                    KuyrukGoster();
+                }
             }
         }
     }

@@ -19,8 +19,11 @@ namespace KartOnar
         private readonly Dictionary<string, DateTime> baslangic = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private DateTime zaman;
 
-        public CanliGunluk(Manifest manifest = null)
+        private readonly bool ogrenci;
+
+        public CanliGunluk(Manifest manifest = null, bool ogrenci = false)
         {
+            this.ogrenci = ogrenci;
             if (manifest == null) return;
             foreach (var p in manifest.packages)
                 paketler[Dosya(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
@@ -78,10 +81,11 @@ namespace KartOnar
             else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
             {
                 bool hata = sonuc[1] == "Hata";
-                if (hata && portAtlandi && sonuc[0] == "COM portu" &&
+                if (hata && (portAtlandi || ogrenci) && sonuc[0] == "COM portu" &&
                     sonuc[2].IndexOf("kart takılı değil", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
+                    if (portAtlandi) Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
+                    else Adim(saat + "◷ Kart algılanmadı. USB bağlantısı bekleniyor.");
                     return;
                 }
                 if (hata && hataYazildi) return;
@@ -147,7 +151,7 @@ namespace KartOnar
         }
 
         private static bool YenidenBaslatma(string satir) =>
-            satir.IndexOf("yeniden başlat", StringComparison.OrdinalIgnoreCase) >= 0;
+            Regex.IsMatch(satir, @"(Windows|bilgisayar).*yeniden başlat|yeniden başlatın", RegexOptions.IgnoreCase);
 
         public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true) =>
             Ekle(new OturumLogu(satir, onarimHatasi, ozetle));

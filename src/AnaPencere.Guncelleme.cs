@@ -32,7 +32,7 @@ namespace KartOnar
 
         private async Task Guncelle()
         {
-            if (dur != null || destekIslem || !Sor(hedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?")) return;
+            if (gonderiliyor || dur != null || destekIslem || !Sor(hedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?")) return;
             dur = new CancellationTokenSource();
             var toplu = hepsi.Enabled;
             OnarDugmeleriniAyarla(false);
@@ -52,6 +52,7 @@ namespace KartOnar
             }
             catch (Exception hata)
             {
+                if (IsDisposed) return;
                 bilgi.Text = "Güncelleme tamamlanamadı.";
                 oturum.Kaydet(bilgi.Text + " " + hata.Message);
                 if (!dur.IsCancellationRequested) MessageBox.Show(this, hata.Message, Text);
@@ -61,13 +62,16 @@ namespace KartOnar
             {
                 dur.Dispose();
                 dur = null;
-                ilerleme.Visible = iptal.Enabled = false;
-                ilerleme.Style = ProgressBarStyle.Marquee;
-                OnarDugmeleriniAyarla(true);
-                ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
-                hepsi.Enabled = toplu;
+                if (!IsDisposed)
+                {
+                    ilerleme.Visible = iptal.Enabled = false;
+                    ilerleme.Style = ProgressBarStyle.Marquee;
+                    OnarDugmeleriniAyarla(true);
+                    ac.Enabled = kapat.Enabled = bildir.Enabled = guncelle.Enabled = true;
+                    hepsi.Enabled = toplu;
+                }
             }
-            Close();
+            if (!IsDisposed) Close();
         }
     }
 }
