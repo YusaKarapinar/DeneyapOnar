@@ -12,6 +12,8 @@ namespace KartOnar
 {
     public sealed class SshDurumAnlik
     {
+        public string TunelAdresi { get; set; }
+        public bool TunelDenenmis { get; set; }
         public string MakineAdi { get; set; }
         public string WifiCiktisi { get; set; }
         public IPAddress[] Ipler { get; set; } = Array.Empty<IPAddress>();
@@ -22,6 +24,9 @@ namespace KartOnar
     public interface ISshOrtami
     {
         string Ps(string kod);
+        string TunelBaslat(string protokol);
+        void TunelDurdur();
+        void TunelAdresiYaz(string adres);
         void OpenSshMsiKullan(Action<Func<string, int>> kur);
         string KapatBetigiHazirla();
         void KapatBetigiCalistir();
@@ -34,6 +39,8 @@ namespace KartOnar
 
     public sealed class DestekDurumu
     {
+        public string TunelAdresi { get; private set; }
+        public bool TunelDenenmis { get; private set; }
         public string Ag { get; }
         public bool Acik { get; }
         public DateTime? Bitis { get; }
@@ -52,7 +59,11 @@ namespace KartOnar
             var ssid = eslesme.Success ? eslesme.Groups[1].Value.Trim() : "bilinmiyor";
             var ag = anlik.MakineAdi + " • Wi-Fi " + ssid + Environment.NewLine +
                 "IPv4 " + (ipler.Length > 0 ? string.Join(", ", ipler) : "bilinmiyor");
-            return new DestekDurumu(ag, anlik.HizmetAcik, anlik.Bitis);
+            return new DestekDurumu(ag, anlik.HizmetAcik, anlik.Bitis)
+            {
+                TunelAdresi = anlik.HizmetAcik && TunelPlani.Gecerli(anlik.TunelAdresi) ? anlik.TunelAdresi : null,
+                TunelDenenmis = anlik.TunelDenenmis
+            };
         }
 
         public string Metin(DateTime simdi)
@@ -60,7 +71,8 @@ namespace KartOnar
             var durum = !Acik ? "kapalı" : Bitis == null ? "çalışıyor, kapanış görevi bulunamadı" :
                 Bitis <= simdi ? "kapanış bekleniyor" :
                 "açık • " + (Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
-            return Ag + Environment.NewLine + "SSH " + durum;
+            var tunel = TunelPlani.TunelDurumMetni(TunelAdresi, null, Acik && TunelDenenmis);
+            return Ag + Environment.NewLine + "SSH " + durum + (tunel == "" ? "" : Environment.NewLine + tunel);
         }
 
         public int CikisKodu(string hedef, bool yenidenBaslat, DateTime simdi) =>
@@ -248,12 +260,12 @@ $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatterie
 $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
 ";
 
-        private void Gorevler(string betik)
+        private void Gorevler(string betik, bool yalnizSure = false)
         {
             string zaman = Bitis(saat()).UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
             ortam.Ps(@"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
-" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
+" + GorevOrtak(betik) + (yalnizSure ? "" : @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+") + @"Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
         }
 
         /// <summary>
@@ -300,14 +312,27 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
             Adim("SSH desteğini kapat", ortam.KapatBetigiCalistir);
         }
 
-        public void Ac()
+        public const string TunelGorevi = "KartOnar-SSH-Tunel";
+
+        public void Ac() => Ac("auto");
+
+        public void Ac(string protokol)
         {
+            if (protokol != "auto" && protokol != "http2") throw new ArgumentException(nameof(protokol));
+            var mevcut = DurumOku();
+            if (mevcut.TunelAdresi != null && mevcut.Bitis > saat().LocalDateTime)
+            {
+                Adim("SSH süresini yenile", () => Gorevler(ortam.KapatBetigiHazirla(), yalnizSure: true));
+                return;
+            }
             Adim("OpenSSH kurulum durumunu denetle", OnKontrol);
             string betik = null;
             Adim("Kapatma betiğini hazırla", () => betik = ortam.KapatBetigiHazirla());
             const string engel = "KartOnar-SSH-Hazirlik";
             try
             {
+                // Yerel TCP engeli, eski bir tünelin loopback erişimini kesmez.
+                ortam.TunelDurdur();
                 Adim("İlk başlatma sırasında TCP 22 erişimini engelle", () => ortam.Ps(
                     "Get-NetFirewallRule -Name " + engel + " -ErrorAction SilentlyContinue | Remove-NetFirewallRule; " +
                     "New-NetFirewallRule -Name " + engel + " -DisplayName " + engel +
@@ -345,6 +370,25 @@ Remove-NetFirewallRule -Name " + engel));
                 try { Kapat(); }
                 catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
                 throw;
+            }
+
+            try
+            {
+                log("Cloudflare tüneli açılıyor.");
+                var adres = TunelPlani.TunelUrlAyristir(ortam.TunelBaslat(protokol));
+                if (adres == null) throw new InvalidDataException("Tünel adresi bulunamadı.");
+                ortam.TunelAdresiYaz(adres);
+                log("Tünel açıldı.");
+            }
+            catch (Exception hata)
+            {
+                log("Yerel ağ SSH açık · Tünel açılamadı. " + hata.Message);
+                try
+                {
+                    ortam.TunelDurdur();
+                    ortam.TunelAdresiYaz("");
+                }
+                catch (Exception temizlik) { log("Tünel temizlenemedi. " + temizlik.Message); }
             }
         }
     }

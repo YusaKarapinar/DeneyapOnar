@@ -93,7 +93,19 @@ Arduino’nun package_index.json dosyası sık değişir ve eski sürümleri sun
 
 Kodu veya QR bağlantısını bilen herkes logu 7 gün okuyabilir. Aynı oturumda “Sorun bildir” bağlantıyı GitHub gövdesine ekler. **Herkese açık issue yayımlarsanız maskesiz log da bağlantıdan erişilebilir.** Yerel ham log korunur. 1 MiB sınırında yalnız gönderilen kopyanın başı kırpılır. `logs\gonderilenler.json` kodu, zamanı, dosyayı ve sonucu tutar. Yeni oturumlarda 30 günden eski ve son 50 dışındaki loglar temizlenir. `kuyruk` en fazla 10 kaydı saklar. Tekrar deneme yalnız düğmeyle veya CLI komutuyla yapılır.
 
-“Uzak destek aç” yerel ağdaki eğitmene SSH üzerinden yönetici erişimi verir. Bilgisayar adı, IPv4 adresleri, Wi-Fi adı ve kalan süre ekranda görünür. SSID okunamadığında “bilinmiyor” gösterilir. Yeniden açma iki saatlik süreyi yeniler. Yeniden başlatma, sürenin dolması veya “Desteği kapat” hizmeti durdurur. SSH oturumları kesilebilir.
+“Uzak destek aç” önce yerel ağda SSH üzerinden yönetici erişimi verir. Ardından Cloudflare Quick Tunnel ile aynı SSH hizmetini internet üzerinden erişilebilir hâle getirir. Oturum açmak için eğitmenin özel anahtarı gerekir. Bilgisayar adı, IPv4 adresleri, Wi-Fi adı ve kalan süre ekranda görünür. SSID okunamadığında “bilinmiyor” gösterilir. Yeniden açma iki saatlik süreyi yeniler. Yeniden başlatma, sürenin dolması veya “Desteği kapat” hizmeti durdurur. SSH oturumları kesilebilir.
+
+KartOnar ilk kullanımda yaklaşık 56 MB boyutundaki `cloudflared` dosyasını [resmî sürümden](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) veya `payload\` içinden alır. Her başlatmada SHA256 doğrulanır. Tünel kurulamazsa yerel SSH açık kalır. `--uzak-destek ac` ve `--uzak-destek durum` çıktısında geçici adres veya tünel uyarısı görünür. Tünel hatası tek başına çıkış kodunu değiştirmez.
+
+Eğitmen bilgisayarına `cloudflared` kurun. Çıktıdaki adresin `https://` sonrasını aşağıdaki iki örnek alan adının yerine yazın. `hesap` yerine hedef bilgisayardaki yönetici hesabını kullanın.
+
+~~~sh
+ssh -o ProxyCommand="cloudflared access ssh --hostname ornek.trycloudflare.com" hesap@ornek.trycloudflare.com
+~~~
+
+Çalışan tünelde süre yenileme adresi ve bağlantıyı korur. Tünel görevi ilk başlatmadan en geç altı saat sonra durur. Yeni tünel için varsayılan protokol `auto` olur. Pilot ağda karşılaştırmak için desteği kapatıp `--uzak-destek ac --protokol http2` kullanın. Farklı Wi-Fi ağları arasında canlı doğrulama henüz yapılmadı.
+
+Pilot betiği varsayılan olarak yalnız yerel SSH açar. Tünel için yönetici PowerShell’de depo kökünden `.\scripts\pilot-ssh-ac.ps1 -Tunel` çalıştırın. Pages sürümünde `& ([scriptblock]::Create((irm https://yusakarapinar.github.io/KartOnar/ac.txt))) -Tunel -Protokol http2` kullanılabilir. Hemen kapatmak için `Start-ScheduledTask -TaskName KartOnar-SSH-Sure` çalıştırın.
 
 Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramData\ssh içinde .bak uzantısıyla yedekler. Kapatma önceki SSH ayarlarını veya diğer TCP 22 izin kurallarını geri yüklemez. Yalnız bu yönetim biçimi için ayrılmış atölye bilgisayarlarında kullanın. Anahtar izinleri [Microsoft Windows OpenSSH kılavuzuna](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration) göre SID ile ayarlanır. Özel Include veya sertifika ayarları varsa otomatik değişiklik durur.
 

@@ -2,6 +2,13 @@
   "logUrl": "https://kartonar-log.nisa5403.workers.dev",
   "packages": [
     {
+      "id": "cloudflared",
+      "version": "2026.12.2",
+      "url": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe",
+      "sha256": "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264",
+      "size": 56006800
+    },
+    {
       "id": "arduino-ide",
       "version": "2.3.11",
       "url": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.msi",

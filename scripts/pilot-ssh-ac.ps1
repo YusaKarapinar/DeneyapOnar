@@ -4,7 +4,9 @@
 # Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
 # girisi acar, firewall'u yalniz yerel aga acar, 2 saat sonra veya yeniden baslatmada SSH'yi
 # kendiliginden kapatir. Hata olursa SSH'yi kapali birakir.
-# Hemen kapatma: Stop-Service sshd; Disable-NetFirewallRule -Name KartOnar-SSH
+# Istege bagli: .\pilot-ssh-ac.ps1 -Tunel -Protokol http2
+# Hemen kapatma: Start-ScheduledTask -TaskName KartOnar-SSH-Sure
+param([switch]$Tunel, [ValidateSet('auto','http2')][string]$Protokol = 'auto')
 
 & {
 $ErrorActionPreference = 'Stop'
@@ -12,6 +14,11 @@ $ProgressPreference = 'SilentlyContinue'
 $MsiUrl = 'https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64-v10.4.0.0.msi'
 $MsiSha = '788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9'
 $AnahtarSatiri = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ kartonar-egitmen'
+$TunelUrl = 'https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe'
+$TunelSha = '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264'
+# Pages, ac.txt icinde iki betigi de metin olarak gomuyor.
+$kapat = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Destek\kapat.ps1'))
+$tunelBetigi = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\src\Destek\tunel.ps1'))
 $Sure = New-TimeSpan -Hours 2
 $Adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $Sys = New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'
@@ -49,6 +56,29 @@ function Bag([string]$yol) {
     $i = Get-Item -LiteralPath $yol -Force -ErrorAction SilentlyContinue
     return ($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
 }
+function KorumaliYol([string]$yol, [switch]$Dosya) {
+    if (Bag $yol) { throw "Baglantili dizin: $yol" }
+    if (!(Test-Path -LiteralPath $yol)) {
+        if ($Dosya) { throw "Dosya bulunamadi: $yol" }
+        $izin = New-Object Security.AccessControl.DirectorySecurity
+        $izin.SetOwner($Adm)
+        $izin.SetAccessRuleProtection($true, $false)
+        foreach ($sid in $Adm, $Sys) {
+            $izin.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+        }
+        [IO.Directory]::CreateDirectory($yol, $izin) | Out-Null
+    }
+    $izin = Get-Acl -LiteralPath $yol
+    $tanim = [Security.AccessControl.RawSecurityDescriptor]::new($izin.GetSecurityDescriptorBinaryForm(), 0)
+    if ($null -eq $tanim.DiscretionaryAcl) { throw "DACL yok: $yol" }
+    if ($izin.GetOwner([Security.Principal.SecurityIdentifier]) -notin $Adm, $Sys) { throw "Guvenilmeyen sahip: $yol" }
+    foreach ($k in $izin.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($k.AccessControlType -eq 'Allow' -and $k.IdentityReference -notin $Adm, $Sys -and ([int]$k.FileSystemRights -band 0x500D0156)) {
+            throw "Guvenilmeyen yazma izni: $yol"
+        }
+    }
+}
+
 function Kapat {
     Stop-Service sshd -Force -ErrorAction SilentlyContinue
     Disable-NetFirewallRule -Name 'KartOnar-SSH' -ErrorAction SilentlyContinue
@@ -81,6 +111,9 @@ $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' -ErrorAction Silent
 if ($cap -and $cap.State -in 'InstallPending', 'UninstallPending') {
     throw 'Windows bekleyen bir OpenSSH kurulumunu tamamlamak icin YENIDEN BASLATILMALI. Yeniden baslatip tekrar calistirin.'
 }
+
+# Onceki tunel, yerel guvenlik duvari engelini loopback uzerinden asmasin.
+& ([scriptblock]::Create($kapat)) -YalnizTunel
 
 # Hazirlik bitene kadar TCP 22 kapali: sshd varsayilan (parolali) ayarla dinlerken disaridan erisilemez.
 Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
@@ -163,11 +196,6 @@ try {
         -LocalPort 22 -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
 
     Write-Host '[6/6] Otomatik kapanma kuruluyor (2 saat / yeniden baslatma)...'
-    $kapat = 'Stop-Service sshd -Force -ErrorAction SilentlyContinue; Set-Service sshd -StartupType Manual -ErrorAction SilentlyContinue; ' +
-             'Disable-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue; ' +
-             "if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -ne 'Running') { " +
-             "Unregister-ScheduledTask -TaskName $GorevSure -Confirm:`$false -ErrorAction SilentlyContinue; " +
-             "Unregister-ScheduledTask -TaskName $GorevAcilis -Confirm:`$false -ErrorAction SilentlyContinue }"
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($kapat))
     $eylem = New-ScheduledTaskAction -Execute $Ps -Argument "-NoProfile -NonInteractive -EncodedCommand $enc"
     $kim = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
@@ -192,6 +220,40 @@ try {
     Write-Host "HATA: $_" -ForegroundColor Red
     Write-Host 'SSH kapali birakildi.' -ForegroundColor Red
     return
+}
+
+if ($Tunel) {
+    try {
+        $kok = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'KartOnar'
+        $cache = Join-Path $kok 'cache'
+        $dizin = Join-Path $cache $TunelSha
+        $logs = Join-Path $kok 'logs'
+        foreach ($yol in $kok, $cache, $dizin, $logs) { KorumaliYol $yol }
+        $exe = Join-Path $dizin 'cloudflared-windows-amd64.exe'
+        $adres = Join-Path $kok 'tunel.txt'
+        foreach ($yol in $exe, $adres, (Join-Path $logs 'tunel.log')) {
+            if (Bag $yol) { throw "Baglantili dosya: $yol" }
+        }
+        if (!(Test-Path -LiteralPath $exe)) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $gecici = "$exe.$([guid]::NewGuid()).part"
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri $TunelUrl -OutFile $gecici -TimeoutSec 600
+                if ((Get-FileHash -LiteralPath $gecici -Algorithm SHA256).Hash -ne $TunelSha) { throw 'Tunel SHA256 tutmadi.' }
+                [IO.File]::Move($gecici, $exe)
+            } finally { [IO.File]::Delete($gecici) }
+        }
+        KorumaliYol $exe -Dosya
+        if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $TunelSha) { throw 'Tunel SHA256 tutmadi.' }
+        [IO.File]::Delete($adres)
+        $url = & ([scriptblock]::Create($tunelBetigi)) -Exe $exe -Protokol $Protokol
+        [IO.File]::WriteAllText($adres, $url, [Text.Encoding]::ASCII)
+        Write-Host "Tunel     : $url"
+    } catch {
+        Stop-ScheduledTask -TaskName KartOnar-SSH-Tunel -TaskPath '\' -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName KartOnar-SSH-Tunel -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+        Write-Warning "Yerel ag SSH acik, tunel acilamadi: $_"
+    }
 }
 
 $ipler = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1' }).IPAddress -join ', '

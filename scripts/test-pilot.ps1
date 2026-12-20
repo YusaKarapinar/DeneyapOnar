@@ -22,3 +22,9 @@ foreach ($satir in 'Include x', 'LISTENADDRESS=::', 'AuthorizedKeysCommand x', '
     try { $null = YeniSshAyari @($satir) 'administrators' } catch { $reddedildi = $true }
     if (-not $reddedildi) { throw "Ozel ayar reddedilmedi: $satir" }
 }
+
+# Pages'te irm | iex ile calisacak tek dosyayi da PS 5.1 ile ayristir.
+$paket = python (Join-Path $PSScriptRoot 'pilot-paketle.py')
+if ($LASTEXITCODE -ne 0) { throw 'Pilot paketi olusturulamadi.' }
+$null = [Management.Automation.Language.Parser]::ParseInput(($paket -join [Environment]::NewLine), [ref]$null, [ref]$hatalar)
+if ($hatalar) { throw $hatalar[0] }

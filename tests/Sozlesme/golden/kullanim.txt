@@ -1,2 +1,2 @@
 Çıkış: 2
-Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] [--json] | --uzak-destek ac|kapat|durum | --bildir | --logu-gonder | --surum | --guncelle [--kontrol] [--on-surum]
+Kullanım: --teshis [--json] | --onar <port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi> [--zorla] [--json] | --uzak-destek ac [--protokol auto|http2]|kapat|durum | --bildir | --logu-gonder | --surum | --guncelle [--kontrol] [--on-surum]

@@ -182,6 +182,41 @@ public class DestekTests
     public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
         Assert.Equal(uygun, UzakDestek.Acl.Guvenilir(sahip, new[] { yazan }));
 
+    [Fact]
+    public void TunelHatasiYerelSshyiKapatmaz()
+    {
+        var ortam = new SahteSsh { TunelHatasi = true };
+        var log = new List<string>();
+        var destek = new UzakDestek(ortam, log.Add);
+        destek.Ac("http2");
+        Assert.Equal("http2", ortam.Protokol);
+        Assert.Equal("doğrula", ortam.Sira[^1]);
+        Assert.Equal(2, ortam.DurdurmaSayisi);
+        Assert.Empty(ortam.Anlik.TunelAdresi);
+        Assert.DoesNotContain("kapat", ortam.Sira);
+        Assert.Contains(log, satir => satir.Contains("Tünel açılamadı"));
+    }
+
+    [Fact]
+    public void AcikTunelYalnizSureGoreviniYeniler()
+    {
+        var ortam = new SahteSsh();
+        var destek = new UzakDestek(ortam, _ => { });
+        destek.Ac();
+        Assert.Equal("auto", ortam.Protokol);
+        ortam.Anlik.HizmetAcik = true;
+        ortam.Anlik.Bitis = DateTime.Now.AddMinutes(10);
+        Assert.Contains(ortam.Anlik.TunelAdresi, destek.DurumOku().Metin(DateTime.Now));
+        ortam.Sira.Clear();
+        ortam.Betikler.Clear();
+        destek.Ac("http2");
+        Assert.Equal("auto", ortam.Protokol);
+        Assert.Equal(1, ortam.DurdurmaSayisi);
+        Assert.Equal("betik görev", string.Join(" ", ortam.Sira));
+        Assert.DoesNotContain("AtStartup", Assert.Single(ortam.Betikler));
+        Assert.Contains("KartOnar-SSH-Sure", ortam.Betikler[0]);
+    }
+
     private sealed class SahteSsh : ISshOrtami
     {
         public readonly List<string> Sira = new();
@@ -199,6 +234,21 @@ public class DestekTests
         public bool AyarVar { get; private set; }
         public bool SilinmeBayragiVar() => Siliniyor;
         public SshDurumAnlik DurumOku() => Anlik;
+        public string Protokol;
+        public bool TunelHatasi;
+        public int DurdurmaSayisi;
+        public string TunelBaslat(string protokol)
+        {
+            Protokol = protokol;
+            if (TunelHatasi) throw new IOException("Ağ yok");
+            return "INF | https://bir-iki.trycloudflare.com |";
+        }
+        public void TunelDurdur() => DurdurmaSayisi++;
+        public void TunelAdresiYaz(string adres)
+        {
+            Anlik.TunelAdresi = adres;
+            Anlik.TunelDenenmis = true;
+        }
 
         public string Ps(string kod)
         {

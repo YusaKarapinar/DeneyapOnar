@@ -12,7 +12,10 @@ public class TeshisTests
     [Fact]
     public void GomuluManifest()
     {
-        Assert.Equal(7, m.packages.Length);
+        Assert.Equal(8, m.packages.Length);
+        var tunel = m.Bul("cloudflared");
+        Assert.Equal(56006800, tunel.size);
+        Assert.Equal($"https://github.com/cloudflare/cloudflared/releases/download/{tunel.version}/cloudflared-windows-amd64.exe", tunel.url);
         Assert.Equal(5, m.boards.Length);
         foreach (var id in new[] { "arduino-ide", "arduino-cli", "Win32-OpenSSH", "arduino:avr", "deneyap:esp32" })
             Assert.Equal(64, m.Bul(id).sha256.Length);
