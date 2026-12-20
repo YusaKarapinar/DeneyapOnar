@@ -32,7 +32,7 @@ namespace KartOnar
 
         private async Task Guncelle()
         {
-            if (dur != null || destekIslem || !Sor(hedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?")) return;
+            if (gonderiliyor || dur != null || destekIslem || !Sor(hedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?")) return;
             dur = new CancellationTokenSource();
             var toplu = hepsi.Enabled;
             OnarDugmeleriniAyarla(false);

@@ -41,9 +41,9 @@ namespace KartOnar
 
     internal static class LogAktarimi
     {
-        internal const string Bekliyor = "Kuyruğa alındı. İnternet gelince Günlüğü paylaş ile yeniden dene.";
+        internal const string Bekliyor = "Log kuyruğa alındı. İnternet gelince yeniden deneyin veya Logu kopyala kullanın.";
         internal static LogSonucu Gonder(Oturum oturum, string metin) =>
-            Gonder(oturum, Hazirla(oturum, metin), null);
+            Gonder(oturum, new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl), Hazirla(oturum, metin), null);
 
         internal static byte[] Hazirla(Oturum oturum, string metin)
         {
@@ -63,9 +63,9 @@ namespace KartOnar
             return LogGonderimi.HazirlaJson(paket);
         }
 
-        internal static LogSonucu Gonder(Oturum oturum, byte[] json, System.Collections.Generic.Dictionary<string, byte[]> onay)
+        internal static LogSonucu Gonder(Oturum oturum, HttpLogAktarici aktarici, byte[] json, System.Collections.Generic.Dictionary<string, byte[]> onay)
         {
-            var aktarici = new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl);
+
             var sonuc = new LogKuyrugu(KorumaliDizin.Kok).Gonder(oturum.LogYolu, json, aktarici, onay);
             oturum.Kaydet(sonuc == null ? "Log gönderilemedi, kuyruğa alındı." : "Log gönderildi: " + sonuc.kod);
             return sonuc;
@@ -114,6 +114,7 @@ namespace KartOnar
             geriBildirim.Text = "Önizleme hazırlanıyor…";
             try
             {
+                var aktarici = new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl);
                 var metin = log.ToString();
                 var json = await Task.Run(() => LogAktarimi.Hazirla(oturum, metin));
                 var ekler = new LogKuyrugu(KorumaliDizin.Kok).Onizle(oturum.LogYolu);
@@ -126,8 +127,8 @@ namespace KartOnar
                     (kirpildi ? "Günlüğün başı 1 MB sınırı için kırpıldı.\n" : "") +
                     $"Kuyruktan {ekler.Count} ek kayıt gönderilecek.", "Gönder", icerik.ToString())) return;
                 geriBildirim.Text = "Gönderiliyor…";
-                var sonuc = await Task.Run(() => LogAktarimi.Gonder(oturum, json, ekler));
-                if (sonuc == null) MessageBox.Show(this, LogAktarimi.Bekliyor, Text);
+                var sonuc = await Task.Run(() => LogAktarimi.Gonder(oturum, aktarici, json, ekler));
+                if (sonuc == null) MessageBox.Show(this, "Kuyruğa alındı. İnternet gelince Günlüğü paylaş ile yeniden dene.", Text);
                 else
                 {
                     sonLog = sonuc;
