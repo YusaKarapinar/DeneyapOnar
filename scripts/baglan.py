@@ -13,7 +13,9 @@ def komut(kod):
     if not re.fullmatch(r"[2-9A-HJKMNP-Z]{6}", kod):
         raise ValueError("Geçersiz destek kodu.")
     url = f"https://kartonar-log.nisa5403.workers.dev/log/{kod}?format=json"
-    with urllib.request.urlopen(url, timeout=15) as yanit:
+    # Cloudflare varsayilan Python-urllib istemcisini 403 ile reddediyor.
+    istek = urllib.request.Request(url, headers={"User-Agent": "KartOnar-baglan"})
+    with urllib.request.urlopen(istek, timeout=15) as yanit:
         paket = json.load(yanit)
     if (not isinstance(paket, dict) or paket.get("surum") != "tunel-kod"
             or not isinstance(paket.get("log"), str)):
