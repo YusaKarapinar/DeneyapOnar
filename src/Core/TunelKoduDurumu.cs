@@ -15,16 +15,16 @@ namespace KartOnar
         /// Başarılı durum okumasından sonra çağrılır. <paramref name="acik"/> null ise durum bilinmiyordur ve
         /// hiçbir şey değişmez. Gönderilmesi gereken yeni adres varsa sıra numarasını döndürür.
         /// </summary>
-        public int? Guncelle(bool? acik, string tunelAdresi)
+        public int? Guncelle(bool? acik, string tunelAdresi, string kodDosyasi = null)
         {
             if (acik == null) return null;
             var url = acik == true ? tunelAdresi : null;
             if (url == Adres) return null;
             Adres = url;
-            Kod = null;
+            Kod = url == null || kodDosyasi == null ? null : TunelKaydi.SonKod(kodDosyasi, url);
             sira++;
-            Bekleniyor = url != null;
-            return url == null ? (int?)null : sira;
+            Bekleniyor = url != null && Kod == null;
+            return Bekleniyor ? sira : (int?)null;
         }
 
         /// <summary>Yanıt hâlâ geçerli adrese aitse kodu (başarısızlıkta null) kaydeder.</summary>

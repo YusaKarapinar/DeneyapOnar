@@ -81,6 +81,25 @@ public sealed class TunelKaydiTests : ILogAktarici
     private const string Diger = "https://diger.trycloudflare.com";
 
     [Fact]
+    public void YalnizAyniAdresinGecerliKoduOkunur()
+    {
+        var yol = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.Null(TunelKaydi.SonKod(yol, Url));
+            TunelKaydi.KoduSakla(yol, Url, "K7M2QX");
+            var durum = new TunelKoduDurumu();
+            Assert.Null(durum.Guncelle(true, Url, yol));
+            Assert.Equal("K7M2QX", durum.Kod);
+            Assert.NotNull(durum.Guncelle(true, Diger, yol));
+            File.WriteAllLines(yol, new[] { Url, "bozuk!" });
+            Assert.NotNull(durum.Guncelle(true, Url, yol));
+            Assert.NotNull(durum.Guncelle(true, Diger, Path.GetTempPath()));
+        }
+        finally { File.Delete(yol); }
+    }
+
+    [Fact]
     public void AyniAdresIcinBirKezGonderilir()
     {
         var d = new TunelKoduDurumu();

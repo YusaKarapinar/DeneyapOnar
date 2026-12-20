@@ -130,10 +130,15 @@ async function istek(request, env) {
   if (pathname === "/liste") {
     if (!(await yetkili(request, env.EGITMEN_ANAHTARI))) return hata(401);
     const liste = [];
+    const sinir = Date.now() - 2 * 60 * 60 * 1000;
     let cursor;
     do {
       const sayfa = await env.LOGS.list({ prefix: "log:", cursor });
-      liste.push(...sayfa.keys.map((k) => k.metadata));
+      for (const { metadata } of sayfa.keys) {
+        if (metadata.surum === "tunel-kod" && Date.parse(metadata.zaman) < sinir)
+          continue;
+        liste.push(metadata);
+      }
       cursor = sayfa.cursor;
     } while (cursor);
     liste.sort((a, b) => b.zaman.localeCompare(a.zaman));
