@@ -110,6 +110,7 @@ namespace KartOnar
             if (dur != null || destekIslem || gonderiliyor) return;
             if (sonLog != null && paylasilanYol == oturum.LogYolu) { KodGoster(); return; }
             gonderiliyor = true;
+            guncelle.Enabled = GuncellemeEtkin();
             gonder.Enabled = false;
             geriBildirim.Text = "Önizleme hazırlanıyor…";
             try
@@ -139,7 +140,7 @@ namespace KartOnar
                 }
             }
             catch (Exception hata) { MessageBox.Show(this, "Gönderilemedi. " + hata.Message, Text); }
-            finally { gonderiliyor = false; gonder.Enabled = true; KuyrukGoster(); }
+            finally { gonderiliyor = false; guncelle.Enabled = GuncellemeEtkin(); gonder.Enabled = true; KuyrukGoster(); }
         }
 
         private void KodGoster()

@@ -12,6 +12,27 @@ namespace KartOnar
 {
     public class GuncellemeTests : IDisposable, IGuncellemeOrtami
     {
+        [Fact]
+        public void DugmeDenetimSonucunuGosterir()
+        {
+            var yeni = new SurumBilgisi("v0.5.2", false, null, null, null);
+            Assert.Equal("Güncellemeleri denetle", GuncellemeDugmesi.Denetle);
+            Assert.Equal("Güncel (0.5.1)", GuncellemeDugmesi.Metin(new GuncellemeKontrolSonucu("0.5.1", null)));
+            Assert.Equal("Güncelle (v0.5.2)", GuncellemeDugmesi.Metin(new GuncellemeKontrolSonucu("0.5.1", yeni)));
+            Assert.Equal("Denetlenemedi", GuncellemeDugmesi.Metin(null));
+        }
+
+        [Theory]
+        [InlineData(false, false, false, false, true)]
+        [InlineData(true, false, false, false, false)]
+        [InlineData(false, true, false, false, false)]
+        [InlineData(false, false, true, false, false)]
+        [InlineData(false, false, false, true, false)]
+        public void DugmeYalnizBostaEtkin(bool denetim, bool islem, bool gonderim, bool destek, bool etkin)
+        {
+            Assert.Equal(etkin, GuncellemeDugmesi.Etkin(denetim, islem, gonderim, destek));
+        }
+
         private readonly string kok = Directory.CreateTempSubdirectory().FullName;
         private const string Dosya = "KartOnar.exe";
         private const string Adres = "https://github.com/YusaKarapinar/KartOnar/releases/download/";
