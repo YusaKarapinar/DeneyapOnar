@@ -280,9 +280,9 @@ namespace KartOnar
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
-            TeshisSatiri Siradaki(out int kalan)
+            TeshisSatiri Siradaki(out int sonraki)
             {
-                kalan = 0;
+                sonraki = 0;
                 if (!hedef.Hepsi)
                     return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol?.Onarilabilir == true && s.Kimlik == hedef.TekKimlik);
                 TeshisSatiri ilk = null;
@@ -292,7 +292,7 @@ namespace KartOnar
                     if (satir.TopluUygun)
                     {
                         if (ilk == null) ilk = satir;
-                        else kalan++;
+                        else sonraki++;
                         continue;
                     }
                     // Sonraki atlamaları ancak sıra onlara geldiğinde bildir.
