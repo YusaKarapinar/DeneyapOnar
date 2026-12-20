@@ -102,7 +102,7 @@ public class TeshisTests
     [Fact]
     public void KontrolKimlikleriBenzersizVeHedeflerleAyni()
     {
-        var kimlikler = Kontroller.Olustur(new Sahte(), m).Select(k => k.Kimlik).ToArray();
+        var kimlikler = Kontroller.Olustur(new Sahte(), m, new KutuphaneKontrol(false, () => [])).Select(k => k.Kimlik).ToArray();
         Assert.Distinct(kimlikler);
         Assert.Equal(Kontroller.HedefKimlikleri.Order(), kimlikler.Order());
     }
@@ -110,7 +110,7 @@ public class TeshisTests
     [Fact]
     public void OnarimHedefleriVeYardimMetni()
     {
-        Assert.Equal("port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|hepsi", Kontroller.HedefListesiMetni);
+        Assert.Equal("port|arduino-ide|deneyap:esp32|arduino:avr|CP210x|CH340|kutuphaneler|hepsi", Kontroller.HedefListesiMetni);
         foreach (var hedef in Kontroller.HedefListesiMetni.Split('|'))
             Assert.True(Kontroller.GecerliOnarimHedefi(hedef));
         Assert.False(Kontroller.GecerliOnarimHedefi("cp210x"));

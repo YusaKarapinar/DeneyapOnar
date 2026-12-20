@@ -31,6 +31,8 @@ public class OturumTests
         public DateTime Simdi() => Zaman;
         public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
+        public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem) =>
+            new(false, () => [], profil.YoneticiyeDonuldu);
         public bool ManifestHatasi;
         public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Sistem.Liste;
         public ISistem SistemOlustur(Manifest manifest, Profil profil) { Sistem.Hedef = profil; return Sistem; }
@@ -154,7 +156,8 @@ public class OturumTests
         var sonuc = oturum.Tara();
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Profil" && s.Sonuc.Durum == Durum.Uyari && s.Kontrol == null);
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Arduino IDE" && s.Sonuc.Durum == Durum.Uyari && s.Sonuc.Mesaj.Contains("Okunamadı"));
-        Assert.Equal(10, sonuc.Satirlar.Count);
+        Assert.Contains(sonuc.Satirlar, s => s.Kimlik == "kutuphaneler" && !s.Kontrol.Onarilabilir);
+        Assert.Equal(11, sonuc.Satirlar.Count);
     }
 
     [Fact]

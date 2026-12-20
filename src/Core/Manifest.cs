@@ -22,6 +22,7 @@ namespace KartOnar
     public sealed class Manifest
     {
         public string logUrl;
+        public string[] kutuphaneler;
         public Paket[] packages;
         public Kart[] boards, otherCandidates;
         private Kart[] Adaylar => boards.Concat(otherCandidates ?? Array.Empty<Kart>()).ToArray();

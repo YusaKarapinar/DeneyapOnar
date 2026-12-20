@@ -127,6 +127,7 @@ namespace KartOnar
         List<string> CalismaDiziniHazirla();
         Profil ProfilBul(Action<string> log);
         Manifest ManifestOku();
+        KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem);
         ISistem SistemOlustur(Manifest manifest, Profil profil);
         (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal);
         void DosyayaEkle(string yol, string satir);
@@ -235,7 +236,7 @@ namespace KartOnar
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
                 manifest = ortam.ManifestOku();
                 var sistem = ortam.SistemOlustur(manifest, profil);
-                var kontroller = Kontroller.Olustur(sistem, manifest);
+                var kontroller = Kontroller.Olustur(sistem, manifest, ortam.Kutuphaneler(profil, manifest, sistem));
                 void Ekle(IKontrol kontrol)
                 {
                     try { satirlar.Add(new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol)); }

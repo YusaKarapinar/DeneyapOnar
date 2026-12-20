@@ -28,7 +28,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 
 ### 2.3 Kapsam dışı
 
-- Ek Arduino kütüphanesi kurulmaz (dar kapsam). Yalnız board paketleri kurulur.
+- Çevrimiçi onarım yalnız manifestteki atölye kütüphanelerinin eksiklerini ve gereken bağımlılıkları kurar. Kurulu kütüphaneleri kaldırmak veya yükseltmek kapsam dışıdır.
 - Öğrencinin kendi kodundaki hatalar exe'nin işi değildir. Gerekirse eğitmen SSH ile bakar.
 
 ## 3. Teknoloji
@@ -36,7 +36,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - Dil ve arayüz: C# WinForms, hedef .NET Framework 4.8. Bu çatı Windows 11'de hazır gelir. Gömülü Win32-OpenSSH MSI ile exe yaklaşık 7 MB olur.
 - Arayüz dili: Türkçe.
 - Kart paketi kurulumu için önce IDE içindeki resources\app\lib\backend\resources\arduino-cli.exe aranır. Yoksa exe yanındaki payload klasörünün pinli CLI ZIP arşivi kullanılır. Çevrimiçi kipte manifestteki arşiv C:\ProgramData\KartOnar\cache altına indirilir ve SHA256 doğrulanır. CLI exe içine gömülmez. [Arduino ekibinin yol açıklaması](https://forum.arduino.cc/t/arudino-cli-exe-missing-from-2-3-2/1282627) IDE 2.3.2 içindir.
-- CLI hedef oturumun sınırlı yetkileriyle çalışır. Geçici YAML, --config-file ile verilir. directories.data hedef profilin AppData\Local\Arduino15 yoludur. directories.user hedef profilin Documents\Arduino yoludur. Yalnız core update-index ve core install kullanılır. [Kurulum betiklerini atlayan seçenekler](https://arduino.github.io/arduino-cli/1.6/commands/arduino-cli_core_install/) etkinleştirilir.
+- CLI hedef oturumun sınırlı yetkileriyle çalışır. Geçici YAML, --config-file ile verilir. directories.data hedef profilin AppData\Local\Arduino15 yoludur. directories.user hedef profilin Documents\Arduino yoludur. Kartlar için core update-index ve core install, atölye için lib list --json, lib update-index ve lib install --no-overwrite kullanılır. [Kurulum betiklerini atlayan seçenekler](https://arduino.github.io/arduino-cli/1.6/commands/arduino-cli_core_install/) etkinleştirilir.
 - M2 onarımlarını C# yürütür. Windows Installer, NSIS ve Arduino CLI doğrudan çağrılır.
 - Yetki: exe yönetici olarak çalışır (manifest'te `requireAdministrator`). UAC parolasını eğitmen girer. Çocuk tek başına yönetici işlemi yapamaz.
 - İmza: exe imzasızdır. SmartScreen uyarısında eğitmen "Ek bilgi → Yine de çalıştır" der.

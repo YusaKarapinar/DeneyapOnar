@@ -5,6 +5,7 @@ port | Tamam | Olası eşleşmeler: COM4 • Arduino Uno R3
 arduino-ide | Tamam | Kurulu: 2.3.11 • Hedef: 2.3.11
 deneyap:esp32 | Tamam | Kurulu: 2.1.1 • Hedef: 2.1.1
 arduino:avr | Tamam | Kurulu: 1.8.8 • Hedef: 1.8.8
+kutuphaneler | Tamam | Atölye kütüphaneleri kurulu.
 sistem | Bilgi | Windows 11 Pro build 26200 • Akıllı Uygulama Denetimi: açık • RAM: 5300 MB boş, toplam 16384 MB
 disk | Tamam | C: 42100 MB boş, en az 256 MB gerekli.
 cakisim | Tamam | Çakışma bulunamadı.

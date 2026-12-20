@@ -36,6 +36,8 @@ dotnet test
 
 ## Onarım
 
+“Atölye kütüphaneleri” satırı hedef hesabın `Documents\Arduino` klasörünü denetler. “Hepsini onar”, satır düğmesi veya `--onar kutuphaneler` yalnız eksik kütüphanelerin en yeni sürümünü kurar. Kurulu sürümler korunur. Bu onarım çevrimdışı kipte kullanılamaz.
+
 Önce çalışmalarınızı kaydedin. Hedef hesabı onay ekranından kontrol edin. “Hepsini onar” yalnız kırmızı ve desteklenen satırları çalıştırır. Farklı sürümleri ve sağlıklı görünen IDE’yi satır düğmesinden onarabilirsiniz. Pencere başlığı etkin adımı gösterir (ör. `Adım 2/3 · Arduino IDE`). Her ara teşhiste kalan onarımlara göre toplam güncellenir. Uygulamanın doğrudan indirdiği dosyalar için pencere ve CLI aktarılan miktarı ve ortalama hızı gösterir. Sunucu boyutu bildirirse yüzde de görünür. 100 ms’den kısa indirmelerde hız gösterilmez. İptal etkin kurucunun bitmesini bekler.
 
 IDE ayarları, önbellek ve değiştirilen kart sürümleri C:\ProgramData\KartOnar\yedek\yyyyMMdd-HHmmss-fff-GUID altına taşınır. Özel kart dizinleri dahil eski yapılandırma yedekte kalır. Yalnız `deneyap:esp32` paket dizini URL’si yeniden eklenir. IDE sürümü doğruysa ayar sıfırlama sonrasında IDE’nin açıldığını elle kontrol edin. Onarım başarısız olursa logu inceleyin ve gerekirse yedekleri eski yollarına geri taşıyın.
@@ -149,7 +151,7 @@ Start-Process .\KartOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandard
 
 Arayüz açılışta yalnız kararlı sürümü denetler. Güncelle düğmesi onaydan sonra uygulamayı yeniden başlatır. Exe yanında `payload\` varsa açılış denetimi atlanır. Komut satırından yine güncelleme yapılabilir.
 
-`--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340 ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. `--zorla` ve `--json` seçenekleri onarım hedefinden sonra, herhangi bir sırada birer kez kullanılabilir. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+`--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340, kutuphaneler ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. `--zorla` ve `--json` seçenekleri onarım hedefinden sonra, herhangi bir sırada birer kez kullanılabilir. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
 
 Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve indirme sonunda yazılır. Kalan süre yalnız boyutu bilinen aktarım içindir. İlk 2 saniyede, 256 KB aktarılmadan veya son 5 saniyedeki hız 1 KB/sn altındayken tahmin gösterilmez. Kurulumda geçen süre gösterilir.
 
