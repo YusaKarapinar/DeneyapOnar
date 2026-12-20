@@ -221,7 +221,7 @@ namespace KartOnar
     {
         public static readonly IReadOnlyList<string> HedefKimlikleri = Array.AsReadOnly(new[]
         {
-            "port", "arduino-ide", "deneyap:esp32", "arduino:avr", "CP210x", "CH340"
+            "port", "arduino-ide", "deneyap:esp32", "arduino:avr", "CP210x", "CH340", "kutuphaneler"
         });
 
         public static bool GecerliOnarimHedefi(string hedef) =>
@@ -229,14 +229,15 @@ namespace KartOnar
 
         public static string HedefListesiMetni => string.Join("|", HedefKimlikleri) + "|hepsi";
 
-        public static IKontrol[] Olustur(ISistem sistem, Manifest manifest) => new IKontrol[]
+        public static IKontrol[] Olustur(ISistem sistem, Manifest manifest, KutuphaneKontrol kutuphaneler) => new IKontrol[]
         {
             new SurucuKontrol(sistem, manifest.Bul("CP210x")),
             new SurucuKontrol(sistem, manifest.Bul("CH340")),
             new PortKontrol(sistem, manifest),
             new IdeKontrol(sistem, manifest.Bul("arduino-ide").version),
             new PaketKontrol(sistem, manifest.Bul("deneyap:esp32")),
-            new PaketKontrol(sistem, manifest.Bul("arduino:avr"))
+            new PaketKontrol(sistem, manifest.Bul("arduino:avr")),
+            kutuphaneler
         };
     }
 }

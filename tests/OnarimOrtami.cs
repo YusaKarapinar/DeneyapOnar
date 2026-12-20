@@ -40,6 +40,7 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public Port[] Aygitlar = [];
     public bool IdeHata;
     public int PnpKodu;
+    public string KutuphaneJson;
     public int KapatmaSayisi;
     public readonly List<string> KorumaliYollar = new();
     public readonly List<(string Yol, string Sid)> HazirlananDizinler = new();
@@ -156,6 +157,10 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
                 Islet(ad);
                 if (PnpKodu == 0) KuruluSuruculer.Add(ad);
                 return new KomutSonucu(PnpKodu, "", "");
+            case KomutAraci.ArduinoCli when istek.Arguman.EndsWith("lib list --json"):
+                return new KomutSonucu(0, KutuphaneJson, "");
+            case KomutAraci.ArduinoCli when istek.Arguman.Contains(" lib "):
+                break;
             case KomutAraci.ArduinoCli when istek.Arguman.EndsWith("update-index"):
                 foreach (var p in Liste.packages.Where(p => p.index != null))
                     File.WriteAllBytes(Path.Combine(Hedef.Arduino15, Path.GetFileName(new Uri(p.index).AbsolutePath)), Dizin(p));

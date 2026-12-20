@@ -1,4 +1,18 @@
 {
+  "kutuphaneler": [
+    "Deneyap Servo",
+    "Deneyap Cift Kanalli Motor Surucu",
+    "HCSR04",
+    "DHT sensor library",
+    "LiquidCrystal I2C",
+    "RTClib",
+    "Deneyap OLED Ekran",
+    "Deneyap 5x7 LED Matris",
+    "Deneyap Hareket Algilama",
+    "Deneyap Hareket Isik Renk Algilayici Mesafe Olcer",
+    "Deneyap Sicaklik Nem Olcer",
+    "Deneyap Role"
+  ],
   "logUrl": "https://kartonar-log.nisa5403.workers.dev",
   "packages": [
     {

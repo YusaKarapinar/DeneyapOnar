@@ -190,6 +190,44 @@ namespace KartOnar
             if (!YenidenBaslat && !HedefIdeVar()) throw new IOException("IDE kurulumu doğrulanamadı.");
         }
 
+        internal string[] KutuphaneEksikleri() =>
+            KutuphaneKomutlari(CancellationToken.None, null);
+
+        internal void KutuphaneleriOnar(CancellationToken iptal, Action<string> adim) =>
+            KutuphaneKomutlari(iptal, AdimYurutucu(iptal, adim));
+
+        private string[] KutuphaneKomutlari(CancellationToken iptal, Action<string, Action> yap)
+        {
+            var depo = Depo(iptal);
+            if (depo.Cevrimdisi) throw new InvalidOperationException("Çevrimdışı kütüphane onarımı desteklenmiyor.");
+            if (profil.YoneticiyeDonuldu) throw new InvalidOperationException("Hedef oturum belirlenemedi.");
+            Yollar.BaglantiEngelle(Path.Combine(Yollar.Eskiz(profil), "libraries"));
+            if (yap == null && !Directory.Exists(Path.Combine(Yollar.Eskiz(profil), "libraries")))
+                return manifest.kutuphaneler;
+            var cli = Cli(depo);
+            Dizin(profil.Arduino15);
+            var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
+            KomutSonucu Calistir(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
+                "--config-file \"" + yaml + "\" lib " + arg)
+            {
+                KullaniciOturumu = true,
+                KalpAtisi = kalpAtisi,
+                CiktiyiLogla = arg != "list --json"
+            });
+            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
+                dosya.Write(Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
+            try
+            {
+                var eksik = KutuphaneKontrol.Eksikler(manifest.kutuphaneler, Calistir("list --json").Cikti);
+                if (yap == null || eksik.Length == 0) return eksik;
+                yap("Kütüphane dizini güncelleniyor", () => Calistir("update-index"));
+                foreach (var ad in eksik)
+                    yap(ad + " kuruluyor", () => Calistir("install --no-overwrite \"" + ad + "\""));
+                return eksik;
+            }
+            finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
+        }
+
         private string Cli(PaketDeposu depo)
         {
             foreach (var dizin in new[] { ortam.GenelIdeDizini, profil.IdeKurulum }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))

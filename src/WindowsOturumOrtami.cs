@@ -33,6 +33,13 @@ namespace KartOnar
         public (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal) =>
             (new Komut(log, iptal, profil), new WindowsOnarimOrtami());
 
+        public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem)
+        {
+            var araclar = OnarimOlustur(profil, _ => { }, CancellationToken.None);
+            var motor = new OnarimMotoru(profil, manifest, sistem, araclar.Komut, araclar.Ortam, null, _ => { }, false);
+            return new KutuphaneKontrol(Directory.Exists(araclar.Ortam.PayloadDizini), motor.KutuphaneEksikleri, profil.YoneticiyeDonuldu);
+        }
+
         public void DosyayaEkle(string yol, string satir) => File.AppendAllText(yol, satir, Encoding.UTF8);
     }
 }
