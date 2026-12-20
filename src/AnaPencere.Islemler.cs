@@ -175,6 +175,7 @@ namespace KartOnar
                 !acik ? "●  Destek kapalı" : destek.Bitis == null ? "Açık · Süre bilinmiyor" :
                 destek.Bitis <= simdi ? "Kapanış bekleniyor" : "●  " + (destek.Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
             ac.Text = acik ? "Bağlantıyı göster" : "Uzak desteği aç";
+            if (acik && egitmen.Bagli) destekBilgi.Text += Environment.NewLine + "Eğitmen bağlandı";
             kapat.Visible = destekIslem || destek?.Acik != false;
             if (baglanti == null) return;
             if (!onayAcik && !destekIslem && destek?.Acik == false) { baglanti.Close(); return; }

@@ -12,6 +12,9 @@ namespace KartOnar
 {
     internal sealed class WindowsSshOrtami : ISshOrtami
     {
+        public static TcpConnectionInformation[] BaglantilariOku() =>
+            IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections();
+
         private static readonly string veri = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         private static readonly string kok = KorumaliDizin.Kok;
         private static readonly string ssh = Path.Combine(veri, "ssh");
