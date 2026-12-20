@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class Komut : IKomut
     {
@@ -131,7 +131,7 @@ namespace DeneyapOnar
             tanim.Settings.StopIfGoingOnBatteries = false;
             tanim.Settings.ExecutionTimeLimit = "PT" + Math.Max(1, (int)Math.Ceiling(istek.SureSiniri.TotalMinutes)) + "M";
             dynamic eylem = tanim.Actions.Create(0);
-            string ad = "DeneyapOnar-" + Guid.NewGuid().ToString("N");
+            string ad = "KartOnar-" + Guid.NewGuid().ToString("N");
             string cikti = Path.Combine(profil.Arduino15, ad);
             if (cli)
             {

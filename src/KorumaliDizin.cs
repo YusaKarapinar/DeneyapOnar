@@ -5,10 +5,10 @@ using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     /// <summary>
-    /// C:\ProgramData\DeneyapOnar ve alt dizinlerini yalnız Yöneticiler ve SYSTEM yazabilir.
+    /// C:\ProgramData\KartOnar ve alt dizinlerini yalnız Yöneticiler ve SYSTEM yazabilir.
     /// ProgramData mirası Users'a dizin oluşturma, CREATOR OWNER'a tam yetki verir; öğrenci
     /// dizini önceden oluşturup yükseltilmiş işlemin kullandığı dosyaları değiştirebilir.
     /// </summary>
@@ -16,7 +16,8 @@ namespace DeneyapOnar
     {
         internal static string LogDizini => Path.Combine(Kok, "logs");
         public static readonly string Kok = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DeneyapOnar");
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "KartOnar");
+        internal static readonly string EskiKok = Path.Combine(Path.GetDirectoryName(Kok), AdGecisi.EskiAd);
         private static readonly string[] altlar = { "surucu", "cache", "kuyruk", "logs", "yedek" };
         // Yükseltilmiş kodun çalıştırdığı veya kurduğu içerik; ağacın tamamı denetlenir.
         // logs ve yedek yalnız dizin düzeyinde denetlenir: yedek, öğrenci profilinden taşınan
@@ -85,6 +86,7 @@ namespace DeneyapOnar
         {
             try
             {
+                if (Bagli(Kok)) return false;
                 var acl = Directory.GetAccessControl(Kok);
                 return acl.AreAccessRulesProtected && Guvenilir(acl, true);
             }
@@ -170,7 +172,12 @@ namespace DeneyapOnar
             var log = new List<string>();
             Yollar.BaglantiEngelle(Path.GetDirectoryName(Kok));
             if (Directory.Exists(Kok) && (Bagli(Kok) || !SahipGuvenilir(Kok))) Ayir(Kok, log);
+            // Güvenilmeyen yeni kök önce ayrılır; öğrenci yeni adı önceden oluşturup geçişi engelleyemez.
+            // Taşıma hatası yukarı iletilir ve yeni kök oluşturulmaz; geçiş sonraki açılışta yinelenir.
+            AdGecisi.VeriDizini(new GecisDizini(log), EskiKok, Kok, log.Add);
             Directory.CreateDirectory(Kok);
+            Yollar.BaglantiEngelle(Kok);
+            AdGecisi.KokuDogrula(new GecisDizini(log), Kok);
             // Kökün ACL'i değişince miras alınan Users/CREATOR OWNER izinleri alt öğelerden de kalkar.
             if (!KokKorumali()) AclUygula(Kok);
             foreach (var ad in altlar)
@@ -184,7 +191,73 @@ namespace DeneyapOnar
             foreach (var ad in altlar)
                 if (!DizinGuvenilir(Path.Combine(Kok, ad)))
                     throw new UnauthorizedAccessException("Dizin izinleri doğrulanamadı: " + Path.Combine(Kok, ad));
+            AdGecisi.EskiyiYedegeAl(new GecisDizini(log), EskiKok, Path.Combine(Kok, "yedek"), log.Add);
             return log;
+        }
+
+        private sealed class GecisDizini : IGecisDizini
+        {
+            private readonly List<string> log;
+            public GecisDizini(List<string> log) { this.log = log; }
+
+            public bool Var(string yol)
+            {
+                try { return (File.GetAttributes(yol) & FileAttributes.Directory) != 0; }
+                catch (FileNotFoundException) { return false; }
+                catch (DirectoryNotFoundException) { return false; }
+            }
+
+            public bool Guvenilir(string yol) => !Bagli(yol) && SahipGuvenilir(yol);
+            public void Ayir(string yol) => KorumaliDizin.Ayir(yol, log);
+
+            public void Tasi(string kaynak, string hedef)
+            {
+                Yollar.BaglantiEngelle(kaynak);
+                Yollar.BaglantiEngelle(hedef);
+                Directory.Move(kaynak, hedef);
+            }
+
+            public void Kilitle(string yol) => KorumaliDizin.Kilitle(yol);
+        }
+
+        /// <summary>Kök hazırlandıktan sonra kullanılır; işaret dosyasının kendisi de denetlenir.</summary>
+        internal sealed class GecisIsareti : IGecisIsareti
+        {
+            private readonly string yol;
+            private readonly List<string> log;
+            public GecisIsareti(string yol, List<string> log) { this.yol = yol; this.log = log; }
+
+            public IsaretDurumu Oku()
+            {
+                Yollar.BaglantiEngelle(Path.GetDirectoryName(yol));
+                FileAttributes oz;
+                try { oz = File.GetAttributes(yol); }
+                catch (FileNotFoundException) { return IsaretDurumu.Yok; }
+                catch (DirectoryNotFoundException) { return IsaretDurumu.Yok; }
+                if ((oz & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return IsaretDurumu.Guvenilmez;
+                try { return Guvenilir(File.GetAccessControl(yol), true) ? IsaretDurumu.Guvenilir : IsaretDurumu.Guvenilmez; }
+                catch (UnauthorizedAccessException) { return IsaretDurumu.Guvenilmez; }
+            }
+
+            public void Kaldir()
+            {
+                var oz = File.GetAttributes(yol);
+                if ((oz & FileAttributes.Directory) != 0) Ayir(yol, log); // Bağlantıysa yalnız bağlantı silinir.
+                else
+                {
+                    // Dosya bağlantısında File.Delete hedefe değil bağlantıya uygulanır.
+                    // SetAttributes bağlantının hedefini izler; kırık bağlantıda hata verir.
+                    if ((oz & (FileAttributes.ReparsePoint | FileAttributes.ReadOnly)) == FileAttributes.ReadOnly)
+                        File.SetAttributes(yol, FileAttributes.Normal);
+                    File.Delete(yol);
+                }
+            }
+
+            public void Yaz()
+            {
+                Yollar.BaglantiEngelle(yol);
+                using (new FileStream(yol, FileMode.CreateNew, FileAccess.Write)) { }
+            }
         }
 
         /// <summary>Kurulum öncesi: yol bağlantı değil ve yalnız Yöneticiler/SYSTEM yazabilir.</summary>

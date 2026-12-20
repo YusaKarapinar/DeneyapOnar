@@ -2,6 +2,9 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <Version>0.0.0-yerel</Version>
+    <AssemblyName>KartOnar</AssemblyName>
+    <RootNamespace>KartOnar</RootNamespace>
+    <Product>KartOnar</Product>
     <OutputType>WinExe</OutputType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
@@ -13,6 +16,7 @@
     <Reference Include="System.ServiceProcess" />
     <EmbeddedResource Include="Destek/OpenSSH.msi" LogicalName="OpenSSH.msi" />
     <EmbeddedResource Include="Destek/kapat.ps1" LogicalName="kapat.ps1" />
+    <EmbeddedResource Include="Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="Microsoft.CSharp" />

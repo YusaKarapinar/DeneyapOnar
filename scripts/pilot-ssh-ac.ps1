@@ -1,25 +1,25 @@
-# DeneyapOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
+# KartOnar - kisa SSH acma betigi (exe calismayan PC'ler icin ara cozum, bkz. issue #6).
 # Calistirma (yonetici PowerShell):
-#   irm https://yusakarapinar.github.io/DeneyapOnar/ac.txt | iex
+#   irm https://yusakarapinar.github.io/KartOnar/ac.txt | iex
 # Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
 # girisi acar, firewall'u yalniz yerel aga acar, 2 saat sonra veya yeniden baslatmada SSH'yi
 # kendiliginden kapatir. Hata olursa SSH'yi kapali birakir.
-# Hemen kapatma: Stop-Service sshd; Disable-NetFirewallRule -Name DeneyapOnar-SSH
+# Hemen kapatma: Stop-Service sshd; Disable-NetFirewallRule -Name KartOnar-SSH
 
 & {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $MsiUrl = 'https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64-v10.4.0.0.msi'
 $MsiSha = '788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9'
-$AnahtarSatiri = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ deneyap-egitmen'
+$AnahtarSatiri = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCxZjNDFnMZwXT8HB+R17YJj6X0Eis3o3vf0/3jeTy/ kartonar-egitmen'
 $Sure = New-TimeSpan -Hours 2
 $Adm = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
 $Sys = New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'
 $Ps = Join-Path $PSHOME 'powershell.exe'
-# Gorev adlari DeneyapOnar.exe (M3) ile ayni; exe bu gorevleri gorur ve temizler.
-$GorevSure = 'DeneyapOnar-SSH-Sure'
-$GorevAcilis = 'DeneyapOnar-SSH-Acilis'
-$Engel = 'DeneyapOnar-SSH-Hazirlik'
+# Gorev adlari KartOnar.exe (M3) ile ayni; exe bu gorevleri gorur ve temizler.
+$GorevSure = 'KartOnar-SSH-Sure'
+$GorevAcilis = 'KartOnar-SSH-Acilis'
+$Engel = 'KartOnar-SSH-Hazirlik'
 
 function YeniSshAyari([string[]]$satirlar, [string]$grup) {
     if ($grup -cnotmatch '\A[\p{L}\p{M}\p{N} _-]+\z') { throw 'Gecersiz yonetici grubu.' }
@@ -51,7 +51,7 @@ function Bag([string]$yol) {
 }
 function Kapat {
     Stop-Service sshd -Force -ErrorAction SilentlyContinue
-    Disable-NetFirewallRule -Name 'DeneyapOnar-SSH' -ErrorAction SilentlyContinue
+    Disable-NetFirewallRule -Name 'KartOnar-SSH' -ErrorAction SilentlyContinue
 }
 
 $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -84,13 +84,13 @@ if ($cap -and $cap.State -in 'InstallPending', 'UninstallPending') {
 
 # Hazirlik bitene kadar TCP 22 kapali: sshd varsayilan (parolali) ayarla dinlerken disaridan erisilemez.
 Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
-New-NetFirewallRule -Name $Engel -DisplayName 'DeneyapOnar SSH hazirlik engeli' -Direction Inbound -Protocol TCP `
+New-NetFirewallRule -Name $Engel -DisplayName 'KartOnar SSH hazirlik engeli' -Direction Inbound -Protocol TCP `
     -LocalPort 22 -Profile Any -Action Block | Out-Null
 try {
     if (-not (Get-Service sshd -ErrorAction SilentlyContinue)) {
         Write-Host '[1/6] OpenSSH indiriliyor (6,9 MB)...'
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $msi = Join-Path $env:TEMP 'deneyap-openssh.msi'
+        $msi = Join-Path $env:TEMP 'kartonar-openssh.msi'
         Invoke-WebRequest -UseBasicParsing -Uri $MsiUrl -OutFile $msi
         if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $MsiSha) { Remove-Item $msi -Force; throw 'MSI SHA256 tutmadi, kurulum yapilmadi.' }
         Write-Host '      Kuruluyor...'
@@ -136,7 +136,7 @@ try {
     Set-Acl -LiteralPath $f -AclObject $acl
 
     Write-Host '[4/6] Yalniz anahtarla giris ayarlaniyor...'
-    $aday = "$c.deneyap-aday"
+    $aday = "$c.kartonar-aday"
     [IO.File]::WriteAllLines($aday, [string[]]$yeni, (New-Object Text.UTF8Encoding $false))
     try {
         # PS 5.1: 'Stop' altinda yerel exe'nin stderr'i sonlandirici hataya donusur; kararı cikis kodu verir.
@@ -145,7 +145,7 @@ try {
         $kod = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($kod -ne 0) { throw "sshd_config dogrulanamadi: $t" }
-        Copy-Item -LiteralPath $c -Destination "$c.deneyap-yedek" -Force
+        Copy-Item -LiteralPath $c -Destination "$c.kartonar-yedek" -Force
         Move-Item -LiteralPath $aday -Destination $c -Force
     } finally {
         $ErrorActionPreference = 'Stop'
@@ -153,15 +153,18 @@ try {
     }
 
     Write-Host '[5/6] Firewall yalniz yerel aga aciliyor...'
+    # Eski adli (DeneyapOnar) kurallar ve gorevler artik kullanilmaz.
+    foreach ($ad in 'DeneyapOnar-SSH', 'DeneyapOnar-SSH-Hazirlik') { Remove-NetFirewallRule -Name $ad -ErrorAction SilentlyContinue }
+    foreach ($ad in 'DeneyapOnar-SSH-Sure', 'DeneyapOnar-SSH-Acilis') { Unregister-ScheduledTask -TaskName $ad -Confirm:$false -ErrorAction SilentlyContinue }
     Get-NetFirewallPortFilter -Protocol TCP | Where-Object { $_.LocalPort -eq '22' } | Get-NetFirewallRule |
-        Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Name -ne 'DeneyapOnar-SSH' } | Disable-NetFirewallRule
-    Remove-NetFirewallRule -Name 'DeneyapOnar-SSH' -ErrorAction SilentlyContinue
-    New-NetFirewallRule -Name 'DeneyapOnar-SSH' -DisplayName 'DeneyapOnar SSH' -Direction Inbound -Protocol TCP `
+        Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' -and $_.Name -ne 'KartOnar-SSH' } | Disable-NetFirewallRule
+    Remove-NetFirewallRule -Name 'KartOnar-SSH' -ErrorAction SilentlyContinue
+    New-NetFirewallRule -Name 'KartOnar-SSH' -DisplayName 'KartOnar SSH' -Direction Inbound -Protocol TCP `
         -LocalPort 22 -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
 
     Write-Host '[6/6] Otomatik kapanma kuruluyor (2 saat / yeniden baslatma)...'
     $kapat = 'Stop-Service sshd -Force -ErrorAction SilentlyContinue; Set-Service sshd -StartupType Manual -ErrorAction SilentlyContinue; ' +
-             'Disable-NetFirewallRule -Name DeneyapOnar-SSH -ErrorAction SilentlyContinue; ' +
+             'Disable-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue; ' +
              "if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -ne 'Running') { " +
              "Unregister-ScheduledTask -TaskName $GorevSure -Confirm:`$false -ErrorAction SilentlyContinue; " +
              "Unregister-ScheduledTask -TaskName $GorevAcilis -Confirm:`$false -ErrorAction SilentlyContinue }"

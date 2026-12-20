@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Security;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static class TeshisOkuma
     {

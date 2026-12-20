@@ -1,4 +1,4 @@
-# DeneyapOnar
+# KartOnar
 
 - Uygulama `net48` hedefli bir `WinExe` dosyasıdır. CLI çıktısını okumak için
   `Start-Process -Wait -RedirectStandardOutput` ile dosyaya yönlendirin.

@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class WindowsOturumOrtami : IOturumOrtami
     {
@@ -17,6 +17,8 @@ namespace DeneyapOnar
         public List<string> CalismaDiziniHazirla()
         {
             var hazirlik = KorumaliDizin.Hazirla();
+            AdGecisi.Ssh(new KorumaliDizin.GecisIsareti(Path.Combine(KorumaliDizin.Kok, AdGecisi.SshIsareti), hazirlik),
+                new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir, hazirlik.Add);
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
             try { LogKuyrugu.Temizle(LogDizini); }

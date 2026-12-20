@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
@@ -143,8 +143,8 @@ namespace DeneyapOnar
             foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir, konum }) Bicim(b);
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
-            var ust = Serit(Baslik("DeneyapOnar", adres), guncelle, ac, kapat);
-            var alt = Serit(Etiket("DeneyapOnar  " + Application.ProductVersion), bildir);
+            var ust = Serit(Baslik("KartOnar", adres), guncelle, ac, kapat);
+            var alt = Serit(Etiket("KartOnar  " + Application.ProductVersion), bildir);
             alt.Dock = DockStyle.Bottom;
             Controls.Add(bolme);
             Controls.Add(ust);

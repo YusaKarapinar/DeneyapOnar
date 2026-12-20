@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class Secenekler
     {

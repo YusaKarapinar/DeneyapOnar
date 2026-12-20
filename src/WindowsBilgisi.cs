@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using static System.Environment;
-using static DeneyapOnar.TeshisOkuma;
+using static KartOnar.TeshisOkuma;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed partial class WindowsSistem
     {

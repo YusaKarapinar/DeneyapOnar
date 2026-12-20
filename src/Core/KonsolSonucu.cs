@@ -6,7 +6,7 @@ using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static partial class Konsol
     {

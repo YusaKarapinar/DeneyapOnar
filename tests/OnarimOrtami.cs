@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using DeneyapOnar;
+using KartOnar;
 
 internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
 {

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class TeshisSatiri
     {
@@ -227,7 +227,7 @@ namespace DeneyapOnar
             SistemBilgisi bilgi = null;
             try
             {
-                metin.AppendLine($"{ortam.MakineAdi} DeneyapOnar {ortam.UygulamaSurumu}");
+                metin.AppendLine($"{ortam.MakineAdi} KartOnar {ortam.UygulamaSurumu}");
                 profil = ortam.ProfilBul(mesaj => metin.AppendLine(mesaj));
                 metin.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
                 if (profil.YoneticiyeDonuldu)
@@ -275,7 +275,7 @@ namespace DeneyapOnar
             if (SonTeshis.Manifest == null || SonTeshis.Profil == null)
                 return new OnarimOturumSonucu(SonTeshis, true, false, false, bildirimler);
 
-            Kaydet($"DeneyapOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
+            Kaydet($"KartOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
 
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();

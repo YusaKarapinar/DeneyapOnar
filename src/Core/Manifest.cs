@@ -4,7 +4,7 @@ using System.Linq;
 using System.Runtime.Serialization.Json;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class Paket
     {

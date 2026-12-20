@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class KomutPolitikasiTests
@@ -151,10 +151,10 @@ public class KomutPolitikasiTests
     {
         var loglar = new List<string>();
         var sahte = new SahteKomut(_ => new KomutSonucu(0, "SUCCESS", "uyarı"));
-        KomutPolitikasi.Sahiplen(sahte, ad => @"C:\Windows\System32\" + ad, @"C:\ProgramData\DeneyapOnar", loglar.Add);
+        KomutPolitikasi.Sahiplen(sahte, ad => @"C:\Windows\System32\" + ad, @"C:\ProgramData\KartOnar", loglar.Add);
         Assert.False(sahte.SonIstek.CiktiyiLogla);
         Assert.Equal(TimeSpan.FromSeconds(60), sahte.SonIstek.SureSiniri);
-        Assert.Equal("takeown /A /F \"C:\\ProgramData\\DeneyapOnar\"", sahte.SonIstek.LogMetni);
+        Assert.Equal("takeown /A /F \"C:\\ProgramData\\KartOnar\"", sahte.SonIstek.LogMetni);
         Assert.Empty(loglar);
     }
 
@@ -166,8 +166,8 @@ public class KomutPolitikasiTests
         var loglar = new List<string>();
         var sahte = new SahteKomut(_ => new KomutSonucu(1, "", stderr));
         var hata = Assert.Throws<UnauthorizedAccessException>(() =>
-            KomutPolitikasi.Sahiplen(sahte, ad => ad, @"C:\ProgramData\DeneyapOnar", loglar.Add));
-        Assert.Contains(@"C:\ProgramData\DeneyapOnar", hata.Message);
+            KomutPolitikasi.Sahiplen(sahte, ad => ad, @"C:\ProgramData\KartOnar", loglar.Add));
+        Assert.Contains(@"C:\ProgramData\KartOnar", hata.Message);
         Assert.Equal(logBeklenir ? new[] { "ERİŞİM ENGELLENDİ" } : Array.Empty<string>(), loglar);
     }
 

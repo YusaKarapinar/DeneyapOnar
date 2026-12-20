@@ -1,6 +1,6 @@
 using System;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static class GunlukSatiri
     {

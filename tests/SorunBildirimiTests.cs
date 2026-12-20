@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using Xunit;
 
-namespace DeneyapOnar.Tests
+namespace KartOnar.Tests
 {
     public class SorunBildirimiTests
     {
@@ -18,9 +18,9 @@ namespace DeneyapOnar.Tests
             {
                 ("CP210x", "Hata", "Sürücü bulunamadı."),
                 ("deneyap:esp32", "Tamam", "Kurulu: 2.1.1 • Hedef: 2.1.1"),
-                ("Profil", "Uyari", @"Yönetici profili kullanılıyor: CASPER\deneyap • C:\Users\deneyap"),
+                ("Profil", "Uyari", @"Yönetici profili kullanılıyor: CASPER\ogrenci • C:\Users\ogrenci"),
             },
-            Hesaplar = new List<string> { @"CASPER\deneyap", @"ATOLYE-07\Eğitmen" },
+            Hesaplar = new List<string> { @"CASPER\ogrenci", @"ATOLYE-07\Eğitmen" },
             Yollar = new List<string> { @"D:\Profiller\ozel.hesap" },
         };
 
@@ -38,24 +38,24 @@ namespace DeneyapOnar.Tests
         [InlineData(@"C:\Users\mehmet", @"C:\Users\<kullanici>")]
         [InlineData(@"\\?\C:\USERS\Zeynep\x.log", @"\\?\C:\USERS\<kullanici>\x.log")]
         [InlineData(@"C:\Kullanıcılar\öğrenci\a", @"C:\Kullanıcılar\<kullanici>\a")]
-        [InlineData(@"Hedef kullanıcı: CASPER\deneyap | Profil: C:\Users\deneyap", @"Hedef kullanıcı: <kullanici> | Profil: C:\Users\<kullanici>")]
-        [InlineData(@"casper\DENEYAP oturumu", @"<kullanici> oturumu")]
+        [InlineData(@"Hedef kullanıcı: CASPER\ogrenci | Profil: C:\Users\ogrenci", @"Hedef kullanıcı: <kullanici> | Profil: C:\Users\<kullanici>")]
+        [InlineData(@"casper\OGRENCI oturumu", @"<kullanici> oturumu")]
         [InlineData(@"D:\Profiller\ozel.hesap\AppData", @"<profil>\AppData")]
-        [InlineData(@"\\sunucu\paylasim\deneyap\x", @"\\sunucu\paylasim\<kullanici>\x")]
+        [InlineData(@"\\sunucu\paylasim\ogrenci\x", @"\\sunucu\paylasim\<kullanici>\x")]
         [InlineData(@"Eğitmen olarak ATOLYE-07\Eğitmen girdi", @"Eğitmen olarak <kullanici> girdi")]
         public void KullaniciAdiVeProfilYoluGizlenir(string girdi, string beklenen)
         {
-            Assert.Equal(beklenen, SorunBildirimi.Gizle(girdi, new[] { @"CASPER\deneyap", @"ATOLYE-07\Eğitmen" },
+            Assert.Equal(beklenen, SorunBildirimi.Gizle(girdi, new[] { @"CASPER\ogrenci", @"ATOLYE-07\Eğitmen" },
                 new[] { @"D:\Profiller\ozel.hesap" }));
         }
 
         [Theory]
         [InlineData("deneyap:esp32 | Tamam | Kurulu: 2.1.1")]
         [InlineData("Deneyap Kart 1A v2 • COM5")]
-        [InlineData(@"ATOLYE-07 DeneyapOnar 0.1.0 C:\Program Files\Arduino IDE")]
+        [InlineData(@"ATOLYE-07 KartOnar 0.1.0 C:\Program Files\Arduino IDE")]
         public void IlgisizMetinKorunur(string girdi)
         {
-            Assert.Equal(girdi, SorunBildirimi.Gizle(girdi, new[] { @"CASPER\deneyap" }, Array.Empty<string>()));
+            Assert.Equal(girdi, SorunBildirimi.Gizle(girdi, new[] { @"CASPER\ogrenci" }, Array.Empty<string>()));
         }
 
         [Fact]
@@ -69,21 +69,21 @@ namespace DeneyapOnar.Tests
         [Fact]
         public void LinkGovdesiBeklenenAlanlariIcerir()
         {
-            var url = SorunBildirimi.Url(Bilgi("2026-12-19T10:00:00 başla\r\nHedef kullanıcı: CASPER\\deneyap | Profil: C:\\Users\\deneyap\r\nIDE kuruluyor"));
-            Assert.StartsWith("https://github.com/YusaKarapinar/DeneyapOnar/issues/new?title=", url);
+            var url = SorunBildirimi.Url(Bilgi("2026-12-19T10:00:00 başla\r\nHedef kullanıcı: CASPER\\ogrenci | Profil: C:\\Users\\ogrenci\r\nIDE kuruluyor"));
+            Assert.StartsWith("https://github.com/YusaKarapinar/KartOnar/issues/new?title=", url);
             Assert.DoesNotContain(" ", url);
             Assert.DoesNotContain("\n", url);
             var govde = Coz(url, "body");
             Assert.Contains("**Bilgisayar:** `ATOLYE-07`", govde);
-            Assert.Contains("**DeneyapOnar:** `0.1.0`", govde);
+            Assert.Contains("**KartOnar:** `0.1.0`", govde);
             Assert.Contains("**Windows:** `Windows 11 24H2 build 26200.7462`", govde);
             Assert.Contains("- **CP210x** • Hata • `Sürücü bulunamadı.`", govde);
             Assert.Contains("- **deneyap:esp32** • Tamam • `Kurulu: 2.1.1", govde);
             Assert.Contains("IDE kuruluyor", govde);
             Assert.Contains("- **Profil** • Uyari • `Yönetici profili kullanılıyor: <kullanici> • C:\\Users\\<kullanici>`", govde);
             Assert.Contains(@"Profil: C:\Users\<kullanici>" + "\n", govde);
-            Assert.DoesNotContain("deneyap |", govde);
-            Assert.DoesNotContain(@"Users\deneyap", govde);
+            Assert.DoesNotContain("ogrenci |", govde);
+            Assert.DoesNotContain(@"Users\ogrenci", govde);
             Assert.DoesNotContain("CASPER", govde);
             Assert.DoesNotContain("\r", govde);
             Assert.DoesNotContain("kırpıldı", govde);

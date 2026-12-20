@@ -8,20 +8,21 @@ using System.Text.Json;
 using System.Threading;
 using Xunit;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public class GuncellemeTests : IDisposable, IGuncellemeOrtami
     {
         private readonly string kok = Directory.CreateTempSubdirectory().FullName;
-        private const string Dosya = "DeneyapOnar.exe";
-        private const string Adres = "https://github.com/YusaKarapinar/DeneyapOnar/releases/download/";
+        private const string Dosya = "KartOnar.exe";
+        private const string Adres = "https://github.com/YusaKarapinar/KartOnar/releases/download/";
         private static readonly byte[] Yeni = Encoding.UTF8.GetBytes("yeni");
         private static readonly string Sha = Convert.ToHexString(SHA256.HashData(Yeni));
         private string hata;
         private bool yoklandi, baslatildi;
+        private string calisanAd = Dosya;
 
         public string MevcutSurum => "0.1.0";
-        public string MevcutExeYolu => Path.Combine(kok, Dosya);
+        public string MevcutExeYolu => Path.Combine(kok, calisanAd);
         public string OnbellekDizini => Path.Combine(kok, "cache");
         public bool Cevrimdisi => true;
         public void Dispose() => Directory.Delete(kok, true);
@@ -149,6 +150,18 @@ namespace DeneyapOnar
             Kur(false);
             Assert.Equal(Yeni, File.ReadAllBytes(MevcutExeYolu));
             Assert.Empty(Directory.GetFileSystemEntries(OnbellekDizini));
+        }
+
+        [Fact]
+        public void EskiAdlaCalisanExeYeniAdliVarliklaYerindeGuncellenir()
+        {
+            calisanAd = AdGecisi.EskiAd + ".exe";
+            Kur(true);
+            Assert.True(baslatildi);
+            Assert.Equal(Yeni, File.ReadAllBytes(Path.Combine(kok, calisanAd)));
+            Assert.False(File.Exists(Path.Combine(kok, Dosya)));
+            Assert.Throws<InvalidDataException>(() => Guncelleme.ReleaseAyristir(
+                Yayin().Replace("\"" + Dosya, "\"" + calisanAd).Replace("/" + Dosya, "/" + calisanAd), false));
         }
 
         [Fact]

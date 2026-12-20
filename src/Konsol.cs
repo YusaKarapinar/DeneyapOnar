@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal static partial class Konsol
     {

@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Xunit;
 
-namespace DeneyapOnar.Tests
+namespace KartOnar.Tests
 {
     // Beklenen matrisler iki bağımsız referansla üretildi (yalnız test verisi, bağımlılık değil):
     // - Sürüm tablosu: segno 1.6.6, sürüm, düzey ve maske sabit, veri tam kapasite.
@@ -120,7 +120,7 @@ namespace DeneyapOnar.Tests
         public static IEnumerable<object[]> OtomatikMaske() => new[]
         {
             new object[] { "HELLO", QrEcc.M, 1, 4, "c346c75add569873" },
-            new object[] { "https://github.com/YusaKarapinar/DeneyapOnar/issues/new?title=a", QrEcc.M, 5, 2, "75e3bcb4b28b6369" },
+            new object[] { "https://github.com/YusaKarapinar/KartOnar/issues/new?title=a", QrEcc.M, 5, 2, "c5ee14d0ba532f67" },
             new object[] { new string('a', 500), QrEcc.L, 15, 2, "6b0c4ec9cb66ee63" },
             new object[] { "Sorun %C3%BC", QrEcc.L, 1, 4, "73c35dd4c9641ab3" },
             new object[] { new string('x', 1000), QrEcc.M, 26, 2, "e9dd5f05743a886f" },

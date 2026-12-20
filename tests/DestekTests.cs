@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class DestekTests
@@ -194,6 +194,7 @@ public class DestekTests
         public bool DuvarKapali;
         public bool KapatmaHatasi;
         public bool KokGuvenilmez;
+        public bool GecisHatasi;
         public int MsiKodu;
         public bool AyarVar { get; private set; }
         public bool SilinmeBayragiVar() => Siliniyor;
@@ -205,7 +206,12 @@ public class DestekTests
             if (kod.Contains("Get-WindowsCapability")) return Bilesen;
             if (kod.Contains("qc sshd")) return HizmetKodu;
             if (kod.Contains("Get-CimInstance")) return Path.GetFullPath("sshd.exe");
-            if (kod.Contains("-Action Block")) Sira.Add("engel");
+            if (kod.Contains("Rename-NetFirewallRule"))
+            {
+                Sira.Add("geçiş");
+                if (GecisHatasi) throw new InvalidOperationException("geçiş hatası");
+            }
+            else if (kod.Contains("-Action Block")) Sira.Add("engel");
             else if (kod.Contains("Stop-Service")) Sira.Add("durdur");
             else if (kod.Contains("Start-Service"))
             {
@@ -235,7 +241,7 @@ public class DestekTests
         {
             Sira.Add("betik");
             if (KokGuvenilmez) throw new UnauthorizedAccessException();
-            return @"C:\DeneyapOnar\kapat.ps1";
+            return @"C:\KartOnar\kapat.ps1";
         }
 
         public void KapatBetigiCalistir()
@@ -270,18 +276,65 @@ public class DestekTests
         Assert.Contains("-Direction Inbound -Protocol TCP -LocalPort 22", engel);
         var gorev = Assert.Single(ortam.Betikler, b => b.Contains("Register-ScheduledTask"));
         Assert.Contains("2026-12-19T22:45:00.0000000Z", gorev);
-        Assert.Contains("DeneyapOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
-        Assert.Contains("DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
+        Assert.Contains("KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
+        Assert.Contains("KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
         var son = ortam.Betikler[^1];
         Assert.Contains("ActiveStore", son);
         Assert.Contains("RemoteAddress -notcontains 'LocalSubnet'", son);
-        Assert.EndsWith("Remove-NetFirewallRule -Name DeneyapOnar-SSH-Hazirlik", son);
+        Assert.EndsWith("Remove-NetFirewallRule -Name KartOnar-SSH-Hazirlik", son);
 
         simdi = simdi.AddMinutes(30);
         ortam.Sira.Clear();
         destek.Ac();
         Assert.Equal("betik engel izin izin başlat ayar yerel görev yenile doğrula", string.Join(" ", ortam.Sira));
         Assert.Contains(ortam.Betikler, b => b.Contains("2026-12-19T23:15:00.0000000Z"));
+    }
+
+    [Fact]
+    public void EskiAdlarYeniBetikleVeKorunanSureyleGecer()
+    {
+        var ortam = new SahteSsh();
+        var log = new List<string>();
+        Assert.True(new UzakDestek(ortam, log.Add).EskiAdlariGecir());
+        Assert.Equal("betik geçiş", string.Join(" ", ortam.Sira));
+        var betik = Assert.Single(ortam.Betikler);
+        // Görevler yeni kapatma betiğini çalıştırır; eski tetikleyici (ör. iki saatlik süre) korunur.
+        Assert.Contains(@"-File ""C:\KartOnar\kapat.ps1""", betik);
+        Assert.Contains("-Trigger $gorev.Triggers", betik);
+        Assert.DoesNotContain("New-ScheduledTaskTrigger", betik);
+        foreach (var ek in new[] { "", "-Hazirlik", "-Acilis", "-Sure" })
+        {
+            Assert.Contains("'DeneyapOnar-SSH" + ek + "'", betik);
+            Assert.Contains("'KartOnar-SSH" + ek + "'", betik);
+        }
+        // Kural adı değiştirilmeden önce görünen ad güncellenir; yarıda kalan geçiş yinelenebilir.
+        Assert.True(betik.IndexOf("-NewDisplayName", StringComparison.Ordinal) <
+            betik.IndexOf("Rename-NetFirewallRule", StringComparison.Ordinal));
+        Assert.True(betik.IndexOf("Register-ScheduledTask", StringComparison.Ordinal) <
+            betik.IndexOf("Unregister-ScheduledTask", StringComparison.Ordinal));
+        // Süre görevi: geçmiş tarihli tetikleyici taşınmaz, hata destek kapatmaya döner.
+        var sure = betik.IndexOf("Eski destek suresi dolmus", StringComparison.Ordinal);
+        Assert.True(sure > 0 && sure < betik.IndexOf("Register-ScheduledTask -TaskName $k[1]", StringComparison.Ordinal));
+        Assert.Contains("@('DeneyapOnar-SSH-Sure', 'KartOnar-SSH-Sure', $true)", betik);
+        Assert.Contains("@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis', $false)", betik);
+        // Yeni adlı görev varsa ezilmez; yalnız eski görev silinir.
+        var gorevler = betik.Substring(betik.IndexOf("foreach ($k in @(@('DeneyapOnar-SSH-Acilis'", StringComparison.Ordinal));
+        Assert.Contains("if (-not (Get-ScheduledTask -TaskPath '\\' -TaskName $k[1]", gorevler);
+        Assert.DoesNotContain("-Force", gorevler);
+        Assert.DoesNotContain(log, s => s.Contains("başarısız"));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void EskiAdGecisiBasarisizsaDestekKapatilir(bool kapatmaHatasi, bool sonuc)
+    {
+        var ortam = new SahteSsh { GecisHatasi = true, KapatmaHatasi = kapatmaHatasi };
+        var log = new List<string>();
+        Assert.Equal(sonuc, new UzakDestek(ortam, log.Add).EskiAdlariGecir());
+        Assert.Equal("betik geçiş betik kapat", string.Join(" ", ortam.Sira));
+        Assert.Equal(kapatmaHatasi, log.Exists(s => s.StartsWith(GunlukSatiri.KapatmaHatasi(""), StringComparison.Ordinal) &&
+            s.EndsWith("kapatma hatası", StringComparison.Ordinal)));
     }
 
     [Theory]

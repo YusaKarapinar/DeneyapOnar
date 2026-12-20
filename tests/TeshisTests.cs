@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class TeshisTests

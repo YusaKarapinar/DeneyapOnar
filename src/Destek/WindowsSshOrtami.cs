@@ -8,7 +8,7 @@ using System.Security.Principal;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed class WindowsSshOrtami : ISshOrtami
     {
@@ -205,7 +205,7 @@ namespace DeneyapOnar
             {
                 dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
                 zamanlayici.Connect();
-                try { durum.Bitis = (DateTime)zamanlayici.GetFolder(@"\").GetTask("DeneyapOnar-SSH-Sure").NextRunTime; }
+                try { durum.Bitis = (DateTime)zamanlayici.GetFolder(@"\").GetTask("KartOnar-SSH-Sure").NextRunTime; }
                 catch (System.Runtime.InteropServices.COMException) { }
                 catch (System.IO.FileNotFoundException) { }
             }

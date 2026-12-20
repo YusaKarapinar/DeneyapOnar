@@ -1,5 +1,5 @@
 using System;
-using DeneyapOnar;
+using KartOnar;
 using Xunit;
 
 public class GunlukTests

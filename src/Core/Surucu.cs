@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public static class Surucu
     {

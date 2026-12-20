@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     internal sealed partial class AnaPencere : Form
     {
@@ -44,7 +44,7 @@ namespace DeneyapOnar
         private AnaPencere()
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
-            Text = "DeneyapOnar • Kurulum teşhisi";
+            Text = "KartOnar • Kurulum teşhisi";
             ArayuzuKur();
             guncelle.Click += async (s, e) => await Guncelle();
             hepsi.Click += async (s, e) =>
@@ -216,7 +216,7 @@ namespace DeneyapOnar
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, dur.Token,
                             baslayanKontrol: adim => Arayuzde(() =>
                             {
-                                Text = adim.Baslik + " • DeneyapOnar";
+                                Text = adim.Baslik + " • KartOnar";
                                 Onariliyor(adim.Ad);
                             }),
                             adim: AdimiGoster,

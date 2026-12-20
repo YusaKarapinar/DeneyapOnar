@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DeneyapOnar
+namespace KartOnar
 {
     public sealed class SurumBilgisi
     {
@@ -44,9 +44,9 @@ namespace DeneyapOnar
 
     public static partial class Guncelleme
     {
-        private const string Depo = "YusaKarapinar/DeneyapOnar/releases";
+        private const string Depo = "YusaKarapinar/KartOnar/releases";
         internal const string Api = "https://api.github.com/repos/" + Depo;
-        private const string Dosya = "DeneyapOnar.exe";
+        private const string Dosya = "KartOnar.exe";
 
         private const string IndirmeKoku = "https://github.com/" + Depo + "/download/";
 
