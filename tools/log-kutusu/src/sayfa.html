@@ -72,6 +72,8 @@
     const hata = (e) => (eleman("durum").textContent = e.message);
     async function oku(url, headers) {
       const r = await fetch(url, { headers });
+      if (r.status === 429)
+        throw Error("Çok fazla istek. Bir dakika sonra yeniden dene.");
       if (!r.ok)
         throw Error(
           r.status === 401
@@ -80,12 +82,11 @@
         );
       return r;
     }
-    const listele = async (tumu = false) =>
-      (
-        await oku("/liste" + (tumu ? "?tumu=1" : ""), {
-          Authorization: "Bearer " + eleman("sifre").value,
-        })
-      ).json();
+    const egitmenBasligi = () => ({
+      Authorization: "Bearer " + eleman("sifre").value,
+    });
+    const listele = async (headers, tumu = false) =>
+      (await oku("/liste" + (tumu ? "?tumu=1" : ""), headers)).json();
     async function baslat() {
       if (location.pathname !== "/") {
         const p = await (await oku("?format=json")).json();
@@ -108,7 +109,7 @@
         eleman("liste").replaceChildren();
         eleman("arsiv").hidden = true;
         try {
-          const sonuc = await listele();
+          const sonuc = await listele(egitmenBasligi());
           sessionStorage.setItem("anahtar", eleman("sifre").value);
           eleman("durum").textContent = sonuc.length ? "" : "Henüz log yok.";
           for (const p of sonuc) {
@@ -134,7 +135,8 @@
         const b = e.currentTarget;
         b.disabled = true;
         try {
-          await indir(await listele(true));
+          const headers = egitmenBasligi();
+          await indir(await listele(headers, true), headers);
         } catch (err) {
           hata(err);
         } finally {
@@ -149,7 +151,7 @@
       sayilar.forEach((n, i) => d.setUint16(i * 2, n, true));
       return d.buffer;
     }
-    async function indir(liste) {
+    async function indir(liste, headers) {
       const dosyalar = [],
         dizin = [];
       let konum = 0;
@@ -158,7 +160,7 @@
         const ad = new TextEncoder().encode(
           p.bilgisayar.replace(/[^a-zA-Z0-9_-]/g, "_") + "-" + p.kod + ".log",
         );
-        const veri = await (await oku("/log/" + p.kod + "?indir=1")).blob();
+        const veri = await (await oku("/log/" + p.kod + "?indir=1", headers)).blob();
         const gzip = await new Response(
           veri.stream().pipeThrough(new CompressionStream("gzip")),
         ).blob();

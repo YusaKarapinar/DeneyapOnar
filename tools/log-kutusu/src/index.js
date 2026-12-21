@@ -58,6 +58,8 @@ export class Kota {
   }
 }
 
+const istemciIp = (request) => request.headers.get("CF-Connecting-IP") || "yerel";
+
 async function yukle(request, env, origin) {
   if (+request.headers.get("Content-Length") > sinir) return hata(413);
   if (
@@ -66,7 +68,7 @@ async function yukle(request, env, origin) {
     !request.body
   )
     return hata(400);
-  const ip = request.headers.get("CF-Connecting-IP") || "yerel";
+  const ip = istemciIp(request);
   if (!(await env.HIZ.limit({ key: ip })).success) return hata(429);
   const veri = new Uint8Array(sinir);
   let boyut = 0;
@@ -154,6 +156,13 @@ async function istek(request, env) {
     return hata(400);
   }
   if (!/^[2-9A-HJ-KM-NP-Z]{6}$/.test(kod)) return hata(400);
+  if (
+    !(await yetkili(request, env.EGITMEN_ANAHTARI)) &&
+    !(await env.HIZ.limit({ key: "oku:" + istemciIp(request) })).success
+  )
+    return new Response("Çok fazla istek. Bir dakika sonra yeniden dene.", {
+      status: 429,
+    });
   const p = await env.LOGS.get("log:" + kod, "json");
   if (!p) return hata(404);
   if (searchParams.get("indir") === "1") {

@@ -31,10 +31,8 @@ def indir(adres, anahtar, kok):
     istemci = build_opener(YonlendirmeYok())
     # Cloudflare, Python-urllib kimliğini bot sayıp 403 döndürür.
     istemci.addheaders = [("User-Agent", "KartOnar-indir/1")]
-    istek = Request(
-        adres.rstrip("/") + "/liste?tumu=1",
-        headers={"Authorization": "Bearer " + anahtar},
-    )
+    headers = {"Authorization": "Bearer " + anahtar}
+    istek = Request(adres.rstrip("/") + "/liste?tumu=1", headers=headers)
     with istemci.open(istek, timeout=30) as yanit:
         liste = json.load(yanit)
     for kayit in liste:
@@ -47,9 +45,8 @@ def indir(adres, anahtar, kok):
         if yol.exists():
             continue
         yol.parent.mkdir(parents=True, exist_ok=True)
-        with istemci.open(
-            adres.rstrip("/") + "/log/" + kod + "?indir=1", timeout=30
-        ) as yanit:
+        istek = Request(adres.rstrip("/") + "/log/" + kod + "?indir=1", headers=headers)
+        with istemci.open(istek, timeout=30) as yanit:
             veri = yanit.read()
         gecici = yol.with_suffix(".tmp")
         gecici.write_bytes(veri)

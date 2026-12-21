@@ -30,10 +30,10 @@ const paket = {
   surum: "1",
   log: "<script>alert(1)</script>",
 };
-const post = (body) =>
+const post = (body, headers = {}) =>
   mf.dispatchFetch("https://ornek.test/log", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body,
   });
 it("kod, ham log, HTML ve liste", async () => {
@@ -118,3 +118,22 @@ it("liste yalnız iki saatten eski tünel kodlarını gizler", async () => {
     expect(kodlar).toEqual(expect.arrayContaining(["YENI", "LOG"]));
   }
 });
+it("okuma sınırı IP'ye özeldir ve yüklemeyi etkilemez", async () => {
+  const ip = { "CF-Connecting-IP": "192.0.2.1" };
+  const yanlis = { ...ip, Authorization: "Bearer yanlis" };
+  const dogru = { ...ip, Authorization: "Bearer test" };
+  const { kod } = await (await post(JSON.stringify(paket), ip)).json();
+  const yol = "/log/" + kod + "?indir=1";
+  for (let i = 0; i < 61; i++)
+    expect((await get(yol, dogru)).status).toBe(200);
+  expect((await get(yol, yanlis)).status).toBe(200);
+  const yok = kod === "AAAAAA" ? "/log/BBBBBB" : "/log/AAAAAA";
+  for (let i = 0; i < 59; i++)
+    expect((await get(yok, ip)).status).toBe(404);
+  expect((await get(yol, ip)).status).toBe(429);
+  expect((await get(yol, yanlis)).status).toBe(429);
+  expect((await get(yok, ip)).status).toBe(429);
+  expect((await get(yol, dogru)).status).toBe(200);
+  expect((await get(yol, { "CF-Connecting-IP": "192.0.2.2" })).status).toBe(200);
+  expect((await post(JSON.stringify(paket), ip)).status).toBe(201);
+}, 30000);
