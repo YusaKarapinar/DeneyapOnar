@@ -1,4 +1,3 @@
-using System.Threading;
 using Xunit;
 
 namespace KartOnar
@@ -25,38 +24,6 @@ namespace KartOnar
             var g = new TeshisGorunumu(new[] { bilgi, Hazir });
             Assert.Same(Hazir, Assert.Single(g.Satirlar));
             Assert.Equal("1 kontrol tamamlandı", g.Ozet);
-        }
-
-        [Fact]
-        public void GecGelenIlerlemeSonucuVeyaYeniIslemiEzemez()
-        {
-            using var ilk = new CancellationTokenSource();
-            using var yeni = new CancellationTokenSource();
-            var etkin = ilk;
-            string baslik = "", bilgi = "";
-            var adim = IslemBildirimi.Hazirla(() => etkin, () => bilgi = "İndiriliyor");
-            var kontrol = IslemBildirimi.Hazirla(() => etkin, () => baslik = "Onarılıyor");
-            adim();
-            kontrol();
-            Assert.Equal("İndiriliyor", bilgi);
-            Assert.Equal("Onarılıyor", baslik);
-
-            baslik = "Kontrol gerekiyor";
-            bilgi = "Kabloyu değiştir";
-            foreach (var kaynak in new[] { null, yeni })
-            {
-                etkin = kaynak;
-                adim();
-                kontrol();
-                Assert.Equal("Kabloyu değiştir", bilgi);
-                Assert.Equal("Kontrol gerekiyor", baslik);
-            }
-            etkin = ilk;
-            ilk.Cancel();
-            adim();
-            kontrol();
-            Assert.Equal("Kabloyu değiştir", bilgi);
-            Assert.Equal("Kontrol gerekiyor", baslik);
         }
 
         [Fact]

@@ -48,7 +48,7 @@ namespace KartOnar
         }
 
         private void IlerlemeGoster(Action goster) =>
-            Arayuzde(IslemBildirimi.Hazirla(() => sonucGosteriliyor ? null : dur, goster));
+            Arayuzde(ekran.Ilerleme(goster));
 
         private void IndirmeyiGoster(IndirmeDurumu durum) => IlerlemeGoster(() =>
         {
@@ -180,6 +180,7 @@ namespace KartOnar
         private void ArayuzuKur()
         {
             SuspendLayout();
+            DurumuUygula();
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = Yazi(9.75f, FontStyle.Regular);
@@ -373,8 +374,17 @@ namespace KartOnar
             finally { liste.ResumeLayout(true); }
         }
 
-        private void OnarDugmeleriniAyarla(bool etkin)
+        private void DurumuUygula()
         {
+            bool etkin = ekran.AnaDugmelerEtkin;
+            ac.Enabled = kapat.Enabled = bildir.Enabled = etkin;
+            hepsi.Enabled = ekran.HepsiEtkin;
+            guncelle.Enabled = ekran.GuncelleEtkin;
+            guncelle.Text = ekran.GuncelleMetni;
+            gonder.Enabled = ekran.GonderEtkin;
+            ilerleme.Visible = ekran.IlerlemeGorunur;
+            iptal.Enabled = ekran.IptalEtkin;
+            if (baglanti != null) yenile.Enabled = sonlandir.Enabled = ekran.Bosta;
             foreach (var dugme in liste.Controls.OfType<Button>()) dugme.Enabled = etkin;
         }
 
@@ -432,7 +442,7 @@ namespace KartOnar
                     if (bekle || x.Kontrol?.Onarilabilir != true) continue;
                     var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
                     Bicim(onar);
-                    onar.Enabled = dur == null && !destekIslem;
+                    onar.Enabled = ekran.AnaDugmelerEtkin;
                     async void TekOnar(object sender, EventArgs args) => await Calistir(OnarimHedefi.Tek(x.Kimlik), new[] { x.Ad });
                     if (d == Durum.Tamam)
                     {
