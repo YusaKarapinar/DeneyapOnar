@@ -63,8 +63,14 @@ const istemciIp = (request) => request.headers.get("CF-Connecting-IP") || "yerel
 // IPv6 istemcisi kendi /64 ağında adres değiştirebilir; ağ tek istemci sayılır.
 function agi(ip) {
   if (!ip.includes(":")) return ip;
-  const bas = ip.split("::")[0].split(":");
-  return [...bas, "0", "0", "0"].slice(0, 4).join(":");
+  const ipv4 = /:ffff:(\d+(?:\.\d+){3})$/i.exec(ip);
+  if (ipv4) return ipv4[1];
+  const [bas, son] = ip.split("::").map((s) => (s ? s.split(":") : []));
+  const sifir = son ? Math.max(0, 8 - bas.length - son.length) : 0;
+  return [...bas, ...Array(sifir).fill("0"), ...(son || [])]
+    .slice(0, 4)
+    .map((grup) => parseInt(grup, 16).toString(16))
+    .join(":");
 }
 
 async function yukle(request, env, origin) {
