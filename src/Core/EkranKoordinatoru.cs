@@ -62,8 +62,9 @@ namespace KartOnar
 
         public void Bitir()
         {
-            dur?.Dispose();
+            var eski = dur;
             dur = null;
+            eski?.Dispose();
             sonucGosteriliyor = false;
             islem = null;
         }
