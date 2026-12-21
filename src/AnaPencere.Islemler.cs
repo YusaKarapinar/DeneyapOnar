@@ -9,7 +9,6 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
-        private DateTime? aygitDegisti;
         private string destekMesaji;
         private Form baglanti;
         private Label erisim, yerel, destekKodu;
@@ -22,7 +21,7 @@ namespace KartOnar
         {
             // WM_DEVICECHANGE / DBT_DEVNODES_CHANGED: aynı takma olayındaki bildirimleri birleştir.
             if (m.Msg == 0x219 && m.WParam.ToInt64() == 7 && oturum?.SonTeshis != null)
-                aygitDegisti = DateTime.Now.AddSeconds(2);
+                ekran.AygitDegisti(DateTime.Now);
             base.WndProc(ref m);
         }
 
@@ -53,8 +52,6 @@ namespace KartOnar
             try { gorev.Run(null); }
             finally { kok.DeleteTask(ad, 0); }
         }
-
-        private bool onayAcik;
 
         private bool Onay(string metin, string islem, string icerik = null)
         {
@@ -91,9 +88,7 @@ namespace KartOnar
                 pencere.Controls.Add(panel);
                 pencere.AcceptButton = pencere.CancelButton = vazgec;
                 pencere.Shown += (s, e) => vazgec.Focus();
-                onayAcik = true;
-                try { return pencere.ShowDialog(this) == DialogResult.OK; }
-                finally { onayAcik = false; }
+                return pencere.ShowDialog(this) == DialogResult.OK;
             }
         }
 
@@ -159,6 +154,7 @@ namespace KartOnar
             baglanti.FormClosed += (s, e) => { qr.Image?.Dispose(); gosterilenAdres = null; baglanti = null; };
             baglanti.Disposed += (s, e) => font.Dispose();
             DestekGoster();
+            DurumuUygula();
             baglanti?.Show(this);
         }
 
@@ -168,15 +164,15 @@ namespace KartOnar
             var destek = uzakDestek.Durum;
             bool acik = destek?.Acik == true;
             adres.Text = destek?.Ag.Replace("bilinmiyor", "Bilinmiyor") ?? Environment.MachineName + " • Wi-Fi Bilinmiyor\nIPv4 Bilinmiyor";
-            destekBilgi.Text = destekIslem ? destekMesaji : destek == null ? "Erişim doğrulanamadı" :
+            destekBilgi.Text = ekran.DestekDegisiyor ? destekMesaji : destek == null ? "Erişim doğrulanamadı" :
                 !acik ? "●  Destek kapalı" : destek.Bitis == null ? "Açık · Süre bilinmiyor" :
                 destek.Bitis <= simdi ? "Kapanış bekleniyor" : "●  " + (destek.Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
             ac.Text = acik ? "Bağlantıyı göster" : "Uzak desteği aç";
             if (acik && uzakDestek.EgitmenBagli) destekBilgi.Text += Environment.NewLine + "Eğitmen bağlandı";
-            kapat.Visible = destekIslem || destek?.Acik != false;
+            kapat.Visible = ekran.DestekDegisiyor || destek?.Acik != false;
             if (baglanti == null) return;
-            if (!onayAcik && !destekIslem && destek?.Acik == false) { baglanti.Close(); return; }
-            var url = !destekIslem && destek?.Bitis > simdi ? destek.TunelAdresi : null;
+            if (ekran.BaglantiKapanabilir && destek?.Acik == false) { baglanti.Close(); return; }
+            var url = !ekran.DestekDegisiyor && destek?.Bitis > simdi ? destek.TunelAdresi : null;
             if (url != gosterilenAdres)
             {
                 qr.Image?.Dispose();
@@ -187,10 +183,9 @@ namespace KartOnar
             qr.Visible = adresKopyala.Visible = destekKodu.Visible = url != null;
             destekKodu.Font = uzakDestek.KodVar(url) ? kodFontu : Font;
             destekKodu.Text = uzakDestek.KodMetni(url);
-            erisim.Text = destekIslem || !acik ? destekBilgi.Text : url ??
+            erisim.Text = ekran.DestekDegisiyor || !acik ? destekBilgi.Text : url ??
                 (destek.TunelAdresi == null ? "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı");
             yerel.Text = adres.Text + Environment.NewLine + destekBilgi.Text;
-            yenile.Enabled = sonlandir.Enabled = !destekIslem && dur == null && !gonderiliyor;
         }
     }
 }

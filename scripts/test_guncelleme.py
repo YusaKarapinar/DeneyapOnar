@@ -19,10 +19,28 @@ class GuncellemeTest(unittest.TestCase):
             self.assertNotRegex(etiket, desen)
 
     def test_dugme_bicimi_ve_islem_kilidi(self):
-        self.assertRegex(oku("src/AnaPencere.cs"), r"foreach .*[{].*\bguncelle\b.*[}]..Bicim\(b\)")
-        program = oku("src/Program.cs")
-        for durum in ("false", "true"):
-            self.assertEqual(program.count(f"guncelle.Enabled = {durum};"), 2)
+        pencere = oku("src/AnaPencere.cs")
+        self.assertRegex(pencere, r"foreach .*[{].*\bguncelle\b.*[}]..Bicim\(b\)")
+        uygulama = pencere.split("private void DurumuUygula()", 1)[1].split("\n        }", 1)[0]
+        self.assertIn("guncelle.Enabled = ekran.GuncelleEtkin;", uygulama)
+        dosyalar = [KOK / "src/Program.cs", *(KOK / "src").glob("AnaPencere*.cs")]
+        atamalar = re.findall(r"\bguncelle\.Enabled\s*=(?!=)", "\n".join(map(oku, dosyalar)))
+        self.assertEqual(len(atamalar), 1)
+
+        # Kilit kararını Core testleri, WinForms'a yansıtılmasını bu test doğrular.
+        for dosya, metot in (
+            ("Program", "DestegiDegistir"),
+            ("Program", "Calistir"),
+            ("AnaPencere.Guncelleme", "Guncelle"),
+            ("AnaPencere.Guncelleme", "SurumDenetle"),
+            ("AnaPencere.Log", "LogGonder"),
+        ):
+            with self.subTest(metot=metot):
+                kod = oku(f"src/{dosya}.cs").split(f"async Task {metot}(", 1)[1].split("\n        }", 1)[0]
+                basla, bitir = ("DenetimeBasla", "DenetimiBitir") if metot == "SurumDenetle" else ("Baslat", "Bitir")
+                once, sonra = kod.split("finally", 1)
+                self.assertIn("DurumuUygula();", once.split(f"ekran.{basla}(", 1)[1].split("await ", 1)[0])
+                self.assertIn("DurumuUygula();", sonra.split(f"ekran.{bitir}(", 1)[1])
 
     def test_oturum_gunlugu(self):
         kod = oku("src/AnaPencere.Guncelleme.cs")

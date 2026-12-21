@@ -12,7 +12,6 @@ namespace KartOnar
         private readonly Button paylasim = new Button { Text = "Önceki paylaşım bilgileri", AutoSize = true, Visible = false };
         private LogSonucu sonLog;
         private string paylasilanYol;
-        private bool gonderiliyor;
 
         private BildirimBilgisi BildirimHazirla()
         {
@@ -41,22 +40,21 @@ namespace KartOnar
 
         private async Task LogGonder()
         {
-            if (dur != null || destekIslem || gonderiliyor) return;
+            if (!ekran.Bosta) return;
             if (sonLog != null && paylasilanYol == oturum.LogYolu) { KodGoster(); return; }
-            gonderiliyor = true;
-            guncelle.Enabled = GuncellemeEtkin();
-            gonder.Enabled = false;
+            if (!ekran.Baslat(EkranIslemi.Gonder)) return;
+            DurumuUygula();
             geriBildirim.Text = "Önizleme hazırlanıyor…";
             try
             {
                 var aktarim = WindowsOturumOrtami.LogAktarimiOlustur(oturum);
                 var metin = log.ToString();
                 var onizleme = await Task.Run(() => aktarim.Onizle(metin));
-                if (!Onay("Bu oturumun teknik günlüğü maskelenmeden gönderilecek. Bilgisayar adı, kullanıcı adı ve dosya yolları kayıtta yer alabilir. " +
+                if (!ekran.Onayla(() => Onay("Bu oturumun teknik günlüğü maskelenmeden gönderilecek. Bilgisayar adı, kullanıcı adı ve dosya yolları kayıtta yer alabilir. " +
                     "Kodu veya bağlantıyı bilen herkes günlüğü 7 gün okuyabilir. Yalnızca eğitmeninle paylaş.\n\n" +
                     oturum.SonTeshis.Manifest.logUrl.TrimEnd('/') + "/log\n" +
                     (onizleme.Kirpildi ? "Günlüğün başı 1 MB sınırı için kırpıldı.\n" : "") +
-                    $"Kuyruktan {onizleme.EkSayisi} ek kayıt gönderilecek.", "Gönder", onizleme.Icerik)) return;
+                    $"Kuyruktan {onizleme.EkSayisi} ek kayıt gönderilecek.", "Gönder", onizleme.Icerik))) return;
                 geriBildirim.Text = "Gönderiliyor…";
                 var sonuc = await Task.Run(onizleme.Gonder);
                 if (sonuc == null) MessageBox.Show(this, "Kuyruğa alındı. İnternet gelince Günlüğü paylaş ile yeniden dene.", Text);
@@ -70,7 +68,7 @@ namespace KartOnar
                 }
             }
             catch (Exception hata) { MessageBox.Show(this, "Gönderilemedi. " + hata.Message, Text); }
-            finally { gonderiliyor = false; guncelle.Enabled = GuncellemeEtkin(); gonder.Enabled = true; KuyrukGoster(); }
+            finally { ekran.Bitir(); DurumuUygula(); KuyrukGoster(); }
         }
 
         private void KodGoster()
