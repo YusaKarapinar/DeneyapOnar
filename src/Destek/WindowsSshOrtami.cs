@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Net.NetworkInformation;
 using System.ServiceProcess;
 using System.IO;
@@ -10,7 +11,7 @@ using System.Text;
 
 namespace KartOnar
 {
-    internal sealed class WindowsSshOrtami : ISshOrtami
+    internal sealed partial class WindowsSshOrtami : ISshOrtami
     {
         public static TcpConnectionInformation[] BaglantilariOku() =>
             IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections();
@@ -29,7 +30,7 @@ namespace KartOnar
             komut = new Komut(this.log);
         }
 
-        public string Ps(string kod)
+        private string Ps(string kod)
         {
             var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
                 "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
@@ -41,6 +42,30 @@ namespace KartOnar
                 CiktiyiLogla = false
             }).Cikti;
         }
+
+        public void HizmetiDurdur() => Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");
+
+        public int HizmetSorguKoduOku() => int.Parse(Ps(@"& ""$env:SystemRoot\System32\sc.exe"" qc sshd | Out-Null
+$LASTEXITCODE"), CultureInfo.InvariantCulture);
+
+        public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State");
+
+        public string HizmetYoluOku() => Ps("(Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName");
+
+        public void HazirlikEngeliKoy() => Ps(HazirlikEngeliKoyBetigi);
+
+        public void YerelAgKuraliniAyarla() => Ps(YerelAgKuraliniAyarlaBetigi);
+
+        public void YerelAgiDogrulaVeEngeliKaldir() => Ps(YerelAgiDogrulaVeEngeliKaldirBetigi);
+
+        public void HizmetiYenidenBaslat() => Ps("Set-Service sshd -StartupType Manual; Restart-Service sshd");
+
+        public void HizmetiBaslat() => Ps("if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }");
+
+        public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis) =>
+            Ps(KapanisGorevleriBetigi(betik, bitis));
+
+        public void EskiAdlariGecir(string betik) => Ps(GecisBetigi(betik));
 
         private static FileSecurity Izin()
         {

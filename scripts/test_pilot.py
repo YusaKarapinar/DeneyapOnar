@@ -58,9 +58,15 @@ class PilotTest(unittest.TestCase):
                     self.assertIn(f"{yol.name}:2: ASCII disi karakter".encode("ascii"), sonuc.stderr)
 
     def test_kapatma_adlari(self):
-        for yol in ("scripts/pilot-ssh-ac.ps1", "src/Core/UzakDestek.cs", "src/Destek/kapat.ps1"):
-            self.assertEqual(set(re.findall(r"\bKartOnar-SSH[\w-]*", oku(yol))),
-                             {"KartOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik", "-Tunel")}, yol)
+        kurallar_ve_gorevler = {"KartOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}
+        tunel = {"KartOnar-SSH-Tunel"}
+        for yol, beklenen in (
+            ("scripts/pilot-ssh-ac.ps1", kurallar_ve_gorevler | tunel),
+            ("src/Core/UzakDestek.cs", tunel),
+            ("src/Destek/WindowsSshOrtami.Betikler.cs", kurallar_ve_gorevler),
+            ("src/Destek/kapat.ps1", kurallar_ve_gorevler | tunel),
+        ):
+            self.assertEqual(set(re.findall(r"\bKartOnar-SSH[\w-]*", oku(yol))), beklenen, yol)
 
     def test_eski_adlar_temizlenir(self):
         # Ad geçişi: eski adlı kurallar ve görevler her kapatma yolunda bilinmeli.
