@@ -50,7 +50,13 @@ namespace KartOnar
             public bool PenceresiVar => Calisiyorsa(() => surec.MainWindowHandle != IntPtr.Zero);
             public void KapanDe() => Calisiyorsa(surec.CloseMainWindow);
             public bool Bekle(int milisaniye) => Calisiyorsa(() => surec.WaitForExit(milisaniye)) || Cikti;
-            public bool Oldur() => Calisiyorsa(() => { surec.Kill(); return true; });
+            public bool Oldur() => Calisiyorsa(() =>
+            {
+                try { surec.Kill(); }
+                // Ana süreç ölünce alt süreç de kapanır; kapanmakta olan süreçte Kill erişim hatası verir.
+                catch (System.ComponentModel.Win32Exception) when (surec.WaitForExit(5000)) { return false; }
+                return true;
+            });
             public void Dispose() => surec.Dispose();
 
             private bool Calisiyorsa(Func<bool> islem)
