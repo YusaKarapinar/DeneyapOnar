@@ -110,4 +110,79 @@ public sealed class YedekIslemiTests : IDisposable
         Tam(Hedef);
         Assert.False(Directory.Exists(Kaynak));
     }
+
+    [Fact]
+    public void GeriYuklemeYenidenOlusanKaynagiAyirir()
+    {
+        var islem = new YedekIslemi(Profil, _ => { }, true);
+        Assert.Throws<InvalidOperationException>(() => islem.Calistir(() =>
+        {
+            islem.Al(Kaynak, Hedef);
+            Directory.CreateDirectory(Kaynak);
+            File.WriteAllText(Path.Combine(Kaynak, "yeni"), "yarım");
+            throw new InvalidOperationException();
+        }));
+        Tam(Kaynak);
+        Assert.False(Directory.Exists(Hedef));
+        var ayrilan = Assert.Single(Directory.GetDirectories(kok, "yedek.yarim-*"));
+        Assert.Equal("yarım", File.ReadAllText(Path.Combine(ayrilan, "yeni")));
+    }
+
+    [Fact]
+    public void SaltOkunurAltDizinTemizlenir()
+    {
+        var alt = Path.Combine(Kaynak, "alt");
+        File.SetAttributes(alt, File.GetAttributes(alt) | FileAttributes.ReadOnly);
+        new YedekIslemi(Profil, s => Assert.DoesNotContain("temizlenemedi", s), true).Al(Kaynak, Hedef);
+        Tam(Hedef);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(Kaynak)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DizinBaglantisiReddedilir(bool ata)
+    {
+        var dis = Directory.CreateDirectory(Path.Combine(kok, "dış")).FullName;
+        var belge = Path.Combine(dis, "belge");
+        File.WriteAllText(belge, "koru");
+        var bag = Path.Combine(ata ? kok : Kaynak, "bağ");
+        if (OperatingSystem.IsWindows())
+        {
+            using var komut = System.Diagnostics.Process.Start("cmd.exe", $"/d /c mklink /J \"{bag}\" \"{dis}\"");
+            komut.WaitForExit();
+            Assert.Equal(0, komut.ExitCode);
+        }
+        else Directory.CreateSymbolicLink(bag, dis);
+        var hedef = ata ? Path.Combine(bag, "yedek") : Hedef;
+        var islem = new YedekIslemi(Profil, _ => { }, true);
+        Assert.Throws<InvalidDataException>(() => islem.Al(Kaynak, hedef));
+        Tam(Kaynak);
+        Assert.False(Directory.Exists(hedef));
+        Assert.Single(Directory.GetFileSystemEntries(dis));
+        Assert.Equal("koru", File.ReadAllText(belge));
+    }
+
+    [Fact]
+    public void WindowsKopyalamaSirasindaAtalarTasinamaz()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var hedefAta = Directory.CreateDirectory(Path.Combine(kok, "depo")).FullName;
+        var hedef = Path.Combine(hedefAta, "yedek");
+        int deneme = 0;
+        var islem = new YedekIslemi(Profil, _ => { }, true, (ad, yeni) =>
+        {
+            foreach (var ata in new[] { Profil.Kok, hedefAta })
+            {
+                var hata = Record.Exception(() => Directory.Move(ata, ata + "-yeni"));
+                Assert.True(hata is IOException or UnauthorizedAccessException);
+                deneme++;
+            }
+            File.Copy(ad, yeni);
+        });
+        islem.Al(Kaynak, hedef);
+        Assert.Equal(4, deneme);
+        Tam(hedef);
+        Directory.Move(hedefAta, hedefAta + "-yeni");
+    }
 }

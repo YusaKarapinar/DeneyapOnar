@@ -46,6 +46,30 @@ namespace KartOnar
 
         private void SuruculerArasiTasi(string kaynak, string hedef)
         {
+            var kilitler = new Stack<SafeFileHandle>();
+            try
+            {
+                AtalariKilitle(kaynak, kilitler);
+                AtalariKilitle(hedef, kilitler);
+                KopyalaVeTasi(kaynak, hedef);
+            }
+            finally
+            {
+                while (kilitler.Count > 0) kilitler.Pop()?.Dispose();
+            }
+        }
+
+        private static void AtalariKilitle(string yol, Stack<SafeFileHandle> kilitler)
+        {
+            var ata = Path.GetDirectoryName(yol);
+            if (ata == null || ata == Path.GetPathRoot(ata)) return;
+            AtalariKilitle(ata, kilitler);
+            // Çocuklar değişebilir, ancak işlem bitene kadar ata taşınamaz.
+            kilitler.Push(Kilitle(ata, FileShare.ReadWrite));
+        }
+
+        private void KopyalaVeTasi(string kaynak, string hedef)
+        {
             var ek = ".gecici-" + Guid.NewGuid().ToString("N");
             var gecici = Path.Combine(Path.GetDirectoryName(hedef), ek);
             var eski = Path.Combine(Path.GetDirectoryName(kaynak), ".eski-" + Guid.NewGuid().ToString("N"));
@@ -72,12 +96,12 @@ namespace KartOnar
         private static extern SafeFileHandle CreateFile(string ad, uint erisim, FileShare paylasim,
             IntPtr guvenlik, FileMode kip, uint bayraklar, IntPtr sablon);
 
-        private static SafeFileHandle Kilitle(string yol)
+        private static SafeFileHandle Kilitle(string yol, FileShare paylasim = FileShare.Read)
         {
             SafeFileHandle kilit = null;
             if (Path.DirectorySeparatorChar == '\\')
             {
-                kilit = CreateFile(yol, 0x80000000, FileShare.Read, IntPtr.Zero,
+                kilit = CreateFile(yol, 0x80000000, paylasim, IntPtr.Zero,
                     FileMode.Open, 0x02200000, IntPtr.Zero);
                 if (kilit.IsInvalid) throw new IOException(yol, new Win32Exception(Marshal.GetLastWin32Error()));
             }
@@ -126,20 +150,24 @@ namespace KartOnar
             catch (Exception hata) { log("Dizin temizlenemedi " + yol + " • " + hata.Message); }
         }
 
+        private static void SaltOkunuruKaldir(string yol)
+        {
+            var ozellik = File.GetAttributes(yol);
+            if ((ozellik & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(yol, ozellik & ~FileAttributes.ReadOnly);
+        }
+
         private static void Sil(string yol)
         {
             using (Kilitle(yol))
             {
+                SaltOkunuruKaldir(yol);
                 foreach (var girdi in Directory.GetFileSystemEntries(yol))
                 {
-                    var ozellik = File.GetAttributes(girdi);
-                    if ((ozellik & FileAttributes.ReparsePoint) != 0)
-                        throw new InvalidDataException("Bağlantılı yol reddedildi: " + girdi);
-                    if ((ozellik & FileAttributes.Directory) != 0) Sil(girdi);
+                    if ((File.GetAttributes(girdi) & FileAttributes.Directory) != 0) Sil(girdi);
                     else
                     {
-                        if ((ozellik & FileAttributes.ReadOnly) != 0)
-                            File.SetAttributes(girdi, ozellik & ~FileAttributes.ReadOnly);
+                        using (Kilitle(girdi)) SaltOkunuruKaldir(girdi);
                         File.Delete(girdi);
                     }
                 }
