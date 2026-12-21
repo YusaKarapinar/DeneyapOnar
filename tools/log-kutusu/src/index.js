@@ -60,6 +60,13 @@ export class Kota {
 
 const istemciIp = (request) => request.headers.get("CF-Connecting-IP") || "yerel";
 
+// IPv6 istemcisi kendi /64 ağında adres değiştirebilir; ağ tek istemci sayılır.
+function agi(ip) {
+  if (!ip.includes(":")) return ip;
+  const bas = ip.split("::")[0].split(":");
+  return [...bas, "0", "0", "0"].slice(0, 4).join(":");
+}
+
 async function yukle(request, env, origin) {
   if (+request.headers.get("Content-Length") > sinir) return hata(413);
   if (
@@ -158,7 +165,7 @@ async function istek(request, env) {
   if (!/^[2-9A-HJ-KM-NP-Z]{6}$/.test(kod)) return hata(400);
   if (
     !(await yetkili(request, env.EGITMEN_ANAHTARI)) &&
-    !(await env.HIZ.limit({ key: "oku:" + istemciIp(request) })).success
+    !(await env.HIZ.limit({ key: "oku:" + agi(istemciIp(request)) })).success
   )
     return new Response("Çok fazla istek. Bir dakika sonra yeniden dene.", {
       status: 429,

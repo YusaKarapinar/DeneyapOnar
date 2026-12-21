@@ -137,3 +137,10 @@ it("okuma sınırı IP'ye özeldir ve yüklemeyi etkilemez", async () => {
   expect((await get(yol, { "CF-Connecting-IP": "192.0.2.2" })).status).toBe(200);
   expect((await post(JSON.stringify(paket), ip)).status).toBe(201);
 }, 30000);
+it("okuma sınırı IPv6'da /64 ağını tek istemci sayar", async () => {
+  const oku = (ip) => get("/log/AAAAAA", { "CF-Connecting-IP": ip });
+  for (let i = 1; i <= 60; i++)
+    expect((await oku("2001:db8:1:2::" + i.toString(16))).status).toBe(404);
+  expect((await oku("2001:db8:1:2:a:b:c:d")).status).toBe(429);
+  expect((await oku("2001:db8:1:3::1")).status).toBe(404);
+}, 30000);
