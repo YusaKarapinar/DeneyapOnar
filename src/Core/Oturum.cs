@@ -253,16 +253,16 @@ namespace KartOnar
         {
             try
             {
-                List<string> hazirlik;
+                string yol;
                 lock (bellekLog)
                 {
-                    var oncekiYol = logYolu;
+                    yol = logYolu;
                     logYolu = null;
-                    hazirlik = ortam.CalismaDiziniHazirla();
-                    logYolu = yeniLogDosyasi
-                        ? Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()))
-                        : oncekiYol;
                 }
+                // Hazırlık uzun sürebilir; kilit altında çalışırsa kayıt yazan arayüzü dondurur.
+                var hazirlik = ortam.CalismaDiziniHazirla();
+                if (yeniLogDosyasi) yol = Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()));
+                lock (bellekLog) logYolu = yol;
                 if (hazirlik != null)
                     foreach (var satir in hazirlik) Kaydet(satir);
                 return true;

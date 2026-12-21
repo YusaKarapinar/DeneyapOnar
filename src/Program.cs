@@ -208,7 +208,7 @@ namespace KartOnar
             {
                 await Task.Run(() =>
                 {
-                    oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur,
+                    oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur || oturum.LogYolu == null,
                         uyari: u => { lock (bildirim) bildirim.Add(u); });
                     if (ekran.GunluguSurdur) oturum.Kaydet("Aygıt değişikliği algılandı, yeniden taranıyor.");
                     if (hedef == null)
