@@ -251,63 +251,165 @@ public class DestekTests
     }
 
     [Fact]
+    public async Task SureDolarkenSurenYoklamaKapatmaDogrulamasiniGeriAlamaz()
+    {
+        var simdi = new DateTime(2026, 1, 1);
+        var bitis = simdi.AddSeconds(17);
+        var acik = new SahteSsh();
+        acik.Anlik.HizmetAcik = true;
+        acik.Anlik.Bitis = bitis;
+        acik.Anlik.TunelAdresi = "https://yeni.trycloudflare.com";
+        var kapali = new SahteSsh();
+        var basladi = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var birak = new ManualResetEventSlim();
+        var okuma = 0;
+        ISshOrtami Ortam(Action<string> yaz)
+        {
+            if (yaz != null) return kapali;
+            switch (Interlocked.Increment(ref okuma))
+            {
+                case 1: return acik;
+                case 2:
+                    basladi.SetResult();
+                    if (!birak.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+                    return acik;
+                default: return kapali;
+            }
+        }
+
+        var yol = Path.GetTempFileName();
+        File.WriteAllLines(yol, new[] { acik.Anlik.TunelAdresi, "K7M2QX" });
+        using var oturum = new UzakDestekOturumu(Ortam, _ => { }, Array.Empty<TcpConnectionInformation>,
+            null, null, yol);
+        try
+        {
+            await oturum.Yenile(simdi);
+            Assert.Equal((acik.Anlik.TunelAdresi, "Destek kodu: K7M2QX", true, true), oturum.Gorunum(simdi, false));
+            Assert.Equal(((string)null, "", false, true), oturum.Gorunum(simdi, true));
+            await oturum.Yokla(simdi.AddSeconds(14), false);
+            Assert.Equal(1, okuma);
+            var eski = oturum.Yokla(simdi.AddSeconds(15), false);
+            await basladi.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await oturum.Yokla(bitis, false);
+            Assert.Equal(2, okuma);
+            Assert.True(oturum.Durum.Acik);
+            Assert.Equal(((string)null, "", false, true), oturum.Gorunum(bitis, false));
+
+            oturum.Degistir(false);
+            await oturum.Yenile(bitis).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(oturum.Durum.Acik);
+            Assert.False(eski.IsCompleted);
+            birak.Set();
+            await eski;
+            Assert.False(oturum.Durum.Acik);
+            Assert.Null(oturum.Durum.TunelAdresi);
+            Assert.Equal(((string)null, "", false, false), oturum.Gorunum(bitis, false));
+        }
+        finally
+        {
+            birak.Set();
+            File.Delete(yol);
+        }
+    }
+
+    [Fact]
+    public async Task UcBildirimdeEgitmeniVeSureDoluncaYerelDestegiYoklar()
+    {
+        var simdi = new DateTime(2026, 1, 1);
+        var ortam = new SahteSsh();
+        ortam.Anlik.HizmetAcik = true;
+        ortam.Anlik.Bitis = simdi.AddSeconds(4);
+        int ssh = 0, tcp = 0;
+        using var oturum = new UzakDestekOturumu(_ => { ssh++; return ortam; }, _ => { },
+            () => { tcp++; return Array.Empty<TcpConnectionInformation>(); }, null, null, null);
+        await oturum.Yenile(simdi);
+        for (int i = 1; i <= 6; i++)
+        {
+            await oturum.Yokla(simdi.AddSeconds(i), false);
+            Assert.Equal(i / 3, tcp);
+            Assert.Equal(i < 4 ? 1 : 2, ssh);
+            Assert.Equal(((string)null, "", false, true), oturum.Gorunum(simdi.AddSeconds(i), false));
+        }
+    }
+
+    [Fact]
     public async Task OturumGecYanitiAtarKoduOnbellektenOkurVeBaglantiyiIzler()
     {
+        var simdi = new DateTime(2026, 1, 1);
         var ortam = new SahteSsh();
+        bool hata = false;
         var log = new List<string>();
         var sunucu = new KodSunucusu();
         using var yanitla = sunucu.Yanitla;
         var yol = Path.GetTempFileName();
         var baglantilar = new List<TcpConnectionInformation>();
-        using var oturum = new UzakDestekOturumu(_ => ortam, log.Add, baglantilar.ToArray,
+        using var oturum = new UzakDestekOturumu(_ => hata ? throw new IOException() : ortam,
+            log.Add, baglantilar.ToArray,
             () => sunucu, () => @"PC\Öğrenci", yol);
         const string adres = "https://yeni.trycloudflare.com";
         try
         {
             ortam.Anlik.HizmetAcik = true;
+            ortam.Anlik.Bitis = simdi.AddHours(1);
             ortam.Anlik.TunelAdresi = "https://api.trycloudflare.com";
-            await oturum.Yenile();
+            await oturum.Yenile(simdi);
             Assert.Null(oturum.Durum.TunelAdresi);
             Assert.Equal(0, sunucu.Istek);
 
             ortam.Anlik.TunelAdresi = "https://eski.trycloudflare.com";
-            await oturum.Yenile();
+            await oturum.Yenile(simdi);
             var eski = oturum.KodIslemi;
             await sunucu.Basladi.Task.WaitAsync(TimeSpan.FromSeconds(5));
             ortam.Anlik.TunelAdresi = adres;
-            await oturum.Yenile();
+            await oturum.Yenile(simdi);
             await oturum.KodIslemi;
-            Assert.Equal("Destek kodu: K7M2QX", oturum.KodMetni(adres));
+            Assert.Equal("Destek kodu: K7M2QX", oturum.Gorunum(simdi, false).KodMetni);
             yanitla.Set();
             await eski;
             Assert.Equal(new[] { adres, "K7M2QX" }, File.ReadAllLines(yol));
             Assert.Equal(GunlukSatiri.DestekKodu("K7M2QX"), Assert.Single(log));
 
             ortam.Anlik.TunelAdresi = null;
-            await oturum.Yenile();
-            Assert.False(oturum.KodVar(adres));
+            await oturum.Yenile(simdi);
+            Assert.False(oturum.Gorunum(simdi, false).KodVar);
             ortam.Anlik.TunelAdresi = adres;
-            await oturum.Yenile();
+            await oturum.Yenile(simdi);
             await oturum.KodIslemi;
-            Assert.True(oturum.KodVar(adres));
+            Assert.True(oturum.Gorunum(simdi, false).KodVar);
+            Assert.Equal(2, sunucu.Istek);
+
+            ortam.Anlik.Bitis = null;
+            await oturum.Yenile(simdi);
+            Assert.Equal(((string)null, "", false, true), oturum.Gorunum(simdi, false));
+            hata = true;
+            await oturum.Yenile(simdi);
+            Assert.Null(oturum.Durum);
+            Assert.Equal(((string)null, "", false, true), oturum.Gorunum(simdi, false));
+            Assert.Equal(new[] { adres, "K7M2QX" }, File.ReadAllLines(yol));
+            File.Delete(yol);
+            hata = false;
+            ortam.Anlik.Bitis = simdi.AddHours(1);
+            await oturum.Yenile(simdi);
+            await oturum.KodIslemi;
+            Assert.Equal("Destek kodu: K7M2QX", oturum.Gorunum(simdi, false).KodMetni);
             Assert.Equal(2, sunucu.Istek);
 
             baglantilar.Add(new Baglanti());
-            oturum.BaglantiyiYokla();
+            for (int i = 0; i < 3; i++) await oturum.Yokla(simdi, false);
             Assert.True(oturum.EgitmenBagli);
             Assert.Equal("Eğitmen bağlandı", log[^1]);
             baglantilar.Clear();
-            oturum.BaglantiyiYokla();
+            for (int i = 0; i < 3; i++) await oturum.Yokla(simdi, false);
             Assert.False(oturum.EgitmenBagli);
             Assert.Equal("Eğitmen ayrıldı", log[^1]);
             baglantilar.Add(new Baglanti());
-            oturum.BaglantiyiYokla();
+            for (int i = 0; i < 3; i++) await oturum.Yokla(simdi, false);
             oturum.Degistir(false);
             Assert.Contains("kapat", ortam.Sira);
             ortam.Anlik.HizmetAcik = false;
-            await oturum.Yenile();
+            await oturum.Yenile(simdi);
             Assert.False(oturum.Durum.Acik);
-            Assert.False(oturum.KodVar(adres));
+            Assert.False(oturum.Gorunum(simdi, false).KodVar);
             Assert.False(oturum.EgitmenBagli);
             Assert.Equal("Eğitmen ayrıldı", log[^1]);
         }
@@ -339,8 +441,8 @@ public class DestekTests
             log.Add, () => Array.Empty<TcpConnectionInformation>(), () => new KodSunucusu(),
             () => "ogrenci", null);
 
-        await oturum.Yenile();
-        await oturum.Yenile();
+        await oturum.Yenile(DateTime.Now);
+        await oturum.Yenile(DateTime.Now);
         Assert.NotNull(oturum.Durum);
         Assert.Empty(log);
 

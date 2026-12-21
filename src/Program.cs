@@ -40,7 +40,6 @@ namespace KartOnar
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
         private readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 1000 };
         private readonly UzakDestekOturumu uzakDestek;
-        private int baglantiSayaci;
 
         private AnaPencere()
         {
@@ -49,7 +48,7 @@ namespace KartOnar
             uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
                 () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
-            uzakDestek.KodDegisti += DestekGoster;
+            uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
             ArayuzuKur();
@@ -88,18 +87,11 @@ namespace KartOnar
             kapat.Click += async (s, e) => await DestegiDegistir(false);
             saat.Tick += async (s, e) =>
             {
-                if (uzakDestek.Durum?.Acik == true && ++baglantiSayaci >= 3)
-                {
-                    baglantiSayaci = 0;
-                    uzakDestek.BaglantiyiYokla();
-                }
+                var yoklama = uzakDestek.Yokla(DateTime.Now, ekran.DestekDegisiyor);
                 DestekGoster();
                 if (ekran.TaramaGerekiyor(DateTime.Now, Enabled))
-                {
                     await Calistir(null, Array.Empty<string>());
-                }
-                if (!ekran.DestekDegisiyor && (DateTime.Now >= sonrakiOkuma || uzakDestek.Durum?.Bitis <= DateTime.Now && uzakDestek.Durum.Bitis > sonOkuma))
-                    await DurumOku();
+                await yoklama;
             };
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
             kopyala.Click += (s, e) =>
@@ -122,22 +114,11 @@ namespace KartOnar
             {
                 akit.Start();
                 saat.Start();
-                await Task.WhenAll(DurumOku(), Calistir(null, Array.Empty<string>()), SurumDenetle());
+                await Task.WhenAll(uzakDestek.Yenile(DateTime.Now), Calistir(null, Array.Empty<string>()), SurumDenetle());
             };
         }
 
         private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
-
-        private DateTime sonOkuma, sonrakiOkuma;
-
-        private async Task DurumOku()
-        {
-            if (uzakDestek.Okunuyor && !ekran.DestekDegisiyor) return;
-            sonOkuma = DateTime.Now;
-            sonrakiOkuma = sonOkuma.AddSeconds(15);
-            await uzakDestek.Yenile();
-            if (!IsDisposed) DestekGoster();
-        }
 
         private async Task DestegiDegistir(bool baslat)
         {
@@ -175,7 +156,7 @@ namespace KartOnar
             }
             finally
             {
-                if (!IsDisposed) await DurumOku();
+                if (!IsDisposed) await uzakDestek.Yenile(DateTime.Now);
                 ekran.Bitir();
                 if (!IsDisposed)
                 {

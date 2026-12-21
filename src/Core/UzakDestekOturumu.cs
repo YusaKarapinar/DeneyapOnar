@@ -15,6 +15,9 @@ namespace KartOnar
         private readonly EgitmenBaglantisi egitmen;
         private readonly TunelKoduDurumu kod = new TunelKoduDurumu();
         private int okumaSirasi;
+        private int baglantiSayaci;
+        private DateTime sonOkuma;
+        private bool okunuyor;
         private bool kapandi;
 
         public UzakDestekOturumu(Func<Action<string>, ISshOrtami> ortamOlustur, Action<string> kaydet,
@@ -30,11 +33,14 @@ namespace KartOnar
         }
 
         public DestekDurumu Durum { get; private set; }
-        public bool Okunuyor { get; private set; }
         public bool EgitmenBagli => egitmen.Bagli;
-        public bool KodVar(string adres) => kod.KodVar(adres);
-        public string KodMetni(string adres) => kod.Metin(adres);
-        public event Action KodDegisti;
+        public (string Adres, string KodMetni, bool KodVar, bool KapatGorunur) Gorunum(DateTime simdi, bool degisiyor)
+        {
+            var adres = !degisiyor && Durum?.Bitis > simdi ? Durum.TunelAdresi : null;
+            return (adres, adres == null ? "" : kod.Metin(adres), kod.KodVar(adres), degisiyor || Durum?.Acik != false);
+        }
+
+        public event Action GorunumDegisti;
         public Task KodIslemi { get; private set; } = Task.CompletedTask;
 
         public void Dispose() => kapandi = true;
@@ -47,15 +53,27 @@ namespace KartOnar
             return islem.YenidenBaslat;
         }
 
-        public void BaglantiyiYokla()
+        public Task Yokla(DateTime simdi, bool degisiyor)
         {
-            if (Durum?.Acik == true) egitmen.Guncelle(true, kaydet);
+            if (kapandi) return Task.CompletedTask;
+            if (Durum?.Acik == true && ++baglantiSayaci == 3)
+            {
+                baglantiSayaci = 0;
+                egitmen.Guncelle(true, kaydet);
+            }
+
+            var sureDoldu = Durum?.Bitis <= simdi && Durum.Bitis > sonOkuma;
+            if (degisiyor || okunuyor || (!sureDoldu && simdi < sonOkuma.AddSeconds(15)))
+                return Task.CompletedTask;
+            return Yenile(simdi);
         }
 
-        public async Task Yenile()
+        // İlk okuma ve değişiklik sonrası doğrulama, sürmekte olan yoklamanın yerini alır.
+        public async Task Yenile(DateTime simdi)
         {
+            sonOkuma = simdi;
             var sira = ++okumaSirasi;
-            Okunuyor = true;
+            okunuyor = true;
             try
             {
                 // Periyodik okumada adaptörün tünel uyarılarını her seferinde günlüğe ekleme.
@@ -75,8 +93,9 @@ namespace KartOnar
             }
             finally
             {
-                if (sira == okumaSirasi) Okunuyor = false;
+                if (sira == okumaSirasi) okunuyor = false;
             }
+            GorunumDegisti?.Invoke();
         }
 
         private async Task KodAl(string adres, int sira)
@@ -93,7 +112,7 @@ namespace KartOnar
             if (kapandi || !kod.Tamamla(sira, sonuc)) return;
             if (sonuc != null) Tunel.KoduSakla(kodDosyasi, adres, sonuc);
             kaydet(mesaj);
-            KodDegisti?.Invoke();
+            GorunumDegisti?.Invoke();
         }
     }
 }
