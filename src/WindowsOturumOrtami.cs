@@ -40,8 +40,8 @@ namespace KartOnar
         public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem)
         {
             var araclar = OnarimOlustur(profil, _ => { }, CancellationToken.None);
-            var motor = new OnarimMotoru(profil, manifest, sistem, araclar.Komut, araclar.Ortam, null, _ => { }, false);
-            return new KutuphaneKontrol(Directory.Exists(araclar.Ortam.PayloadDizini), motor.KutuphaneEksikleri, profil.YoneticiyeDonuldu);
+            var arduino = new ArduinoAraclari(profil, manifest, sistem, araclar.Ortam, _ => { });
+            return new AtolyeKutuphaneleri(profil, manifest, araclar.Komut, arduino, CancellationToken.None).Kontrol();
         }
 
         public void DosyayaEkle(string yol, string satir) => File.AppendAllText(yol, satir, Encoding.UTF8);

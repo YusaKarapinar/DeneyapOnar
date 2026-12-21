@@ -8,6 +8,82 @@ using System.Threading;
 
 namespace KartOnar
 {
+    internal sealed class AtolyeKutuphaneleri
+    {
+        private readonly Profil profil;
+        private readonly Manifest manifest;
+        private readonly IKomut komut;
+        private readonly ArduinoAraclari arduino;
+        private readonly PaketDeposu depo;
+        private readonly Action<TimeSpan> kalpAtisi;
+
+        internal AtolyeKutuphaneleri(Profil profil, Manifest manifest, IKomut komut, ArduinoAraclari arduino,
+            CancellationToken iptal, Action<TimeSpan> kalpAtisi = null)
+        {
+            this.profil = profil;
+            this.manifest = manifest;
+            this.komut = komut;
+            this.arduino = arduino;
+            depo = arduino.Depo(iptal);
+            this.kalpAtisi = kalpAtisi;
+        }
+
+        internal KutuphaneKontrol Kontrol() =>
+            new KutuphaneKontrol(depo.Cevrimdisi, Tara, profil.YoneticiyeDonuldu);
+
+        private string KutuphaneDizini()
+        {
+            var yol = Path.Combine(Yollar.Eskiz(profil), "libraries");
+            Yollar.BaglantiEngelle(yol);
+            return yol;
+        }
+
+        private string[] Tara()
+        {
+            if (!Directory.Exists(KutuphaneDizini())) return manifest.kutuphaneler;
+            return Komutlarla(EksikleriBul);
+        }
+
+        private delegate KomutSonucu LibKomutu(string arg);
+
+        private string[] EksikleriBul(LibKomutu calistir) =>
+            KutuphaneKontrol.Eksikler(manifest.kutuphaneler, calistir("list --json").Cikti);
+
+        internal void Onar(Action<string, Action> yap)
+        {
+            if (depo.Cevrimdisi) throw new InvalidOperationException("Çevrimdışı kütüphane onarımı desteklenmiyor.");
+            if (profil.YoneticiyeDonuldu) throw new InvalidOperationException("Hedef oturum belirlenemedi.");
+            KutuphaneDizini();
+            Komutlarla(calistir =>
+            {
+                var eksik = EksikleriBul(calistir);
+                if (eksik.Length == 0) return eksik;
+                yap("Kütüphane dizini güncelleniyor", () => calistir("update-index"));
+                foreach (var ad in eksik)
+                    yap(ad + " kuruluyor", () => calistir("install --no-overwrite \"" + ad + "\""));
+                return eksik;
+            });
+        }
+
+        private string[] Komutlarla(Func<LibKomutu, string[]> islem)
+        {
+            var cli = arduino.Cli(depo);
+            arduino.Dizin(profil.Arduino15);
+            var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
+            KomutSonucu Calistir(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
+                "--config-file \"" + yaml + "\" lib " + arg)
+            {
+                KullaniciOturumu = true,
+                KalpAtisi = kalpAtisi,
+                CiktiyiLogla = arg != "list --json"
+            });
+            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
+                dosya.Write(Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
+            try { return islem(Calistir); }
+            finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
+        }
+    }
+
     public sealed class KutuphaneKontrol : IKontrol
     {
         private readonly Func<string[]> eksikleriBul;
