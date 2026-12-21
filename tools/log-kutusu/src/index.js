@@ -58,6 +58,21 @@ export class Kota {
   }
 }
 
+const istemciIp = (request) => request.headers.get("CF-Connecting-IP") || "yerel";
+
+// IPv6 istemcisi kendi /64 ağında adres değiştirebilir; ağ tek istemci sayılır.
+function agi(ip) {
+  if (!ip.includes(":")) return ip;
+  const ipv4 = /:ffff:(\d+(?:\.\d+){3})$/i.exec(ip);
+  if (ipv4) return ipv4[1];
+  const [bas, son] = ip.split("::").map((s) => (s ? s.split(":") : []));
+  const sifir = son ? Math.max(0, 8 - bas.length - son.length) : 0;
+  return [...bas, ...Array(sifir).fill("0"), ...(son || [])]
+    .slice(0, 4)
+    .map((grup) => parseInt(grup, 16).toString(16))
+    .join(":");
+}
+
 async function yukle(request, env, origin) {
   if (+request.headers.get("Content-Length") > sinir) return hata(413);
   if (
@@ -66,7 +81,7 @@ async function yukle(request, env, origin) {
     !request.body
   )
     return hata(400);
-  const ip = request.headers.get("CF-Connecting-IP") || "yerel";
+  const ip = istemciIp(request);
   if (!(await env.HIZ.limit({ key: ip })).success) return hata(429);
   const veri = new Uint8Array(sinir);
   let boyut = 0;
@@ -154,6 +169,13 @@ async function istek(request, env) {
     return hata(400);
   }
   if (!/^[2-9A-HJ-KM-NP-Z]{6}$/.test(kod)) return hata(400);
+  if (
+    !(await yetkili(request, env.EGITMEN_ANAHTARI)) &&
+    !(await env.HIZ.limit({ key: "oku:" + agi(istemciIp(request)) })).success
+  )
+    return new Response("Çok fazla istek. Bir dakika sonra yeniden dene.", {
+      status: 429,
+    });
   const p = await env.LOGS.get("log:" + kod, "json");
   if (!p) return hata(404);
   if (searchParams.get("indir") === "1") {

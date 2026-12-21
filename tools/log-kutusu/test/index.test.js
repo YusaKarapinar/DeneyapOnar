@@ -30,10 +30,10 @@ const paket = {
   surum: "1",
   log: "<script>alert(1)</script>",
 };
-const post = (body) =>
+const post = (body, headers = {}) =>
   mf.dispatchFetch("https://ornek.test/log", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body,
   });
 it("kod, ham log, HTML ve liste", async () => {
@@ -118,3 +118,37 @@ it("liste yalnız iki saatten eski tünel kodlarını gizler", async () => {
     expect(kodlar).toEqual(expect.arrayContaining(["YENI", "LOG"]));
   }
 });
+it("okuma sınırı IP'ye özeldir ve yüklemeyi etkilemez", async () => {
+  const ip = { "CF-Connecting-IP": "192.0.2.1" };
+  const yanlis = { ...ip, Authorization: "Bearer yanlis" };
+  const dogru = { ...ip, Authorization: "Bearer test" };
+  const { kod } = await (await post(JSON.stringify(paket), ip)).json();
+  const yol = "/log/" + kod + "?indir=1";
+  for (let i = 0; i < 61; i++)
+    expect((await get(yol, dogru)).status).toBe(200);
+  expect((await get(yol, yanlis)).status).toBe(200);
+  const yok = kod === "AAAAAA" ? "/log/BBBBBB" : "/log/AAAAAA";
+  for (let i = 0; i < 59; i++)
+    expect((await get(yok, ip)).status).toBe(404);
+  expect((await get(yol, ip)).status).toBe(429);
+  expect((await get(yol, yanlis)).status).toBe(429);
+  expect((await get(yok, ip)).status).toBe(429);
+  expect((await get(yol, dogru)).status).toBe(200);
+  expect((await get(yol, { "CF-Connecting-IP": "192.0.2.2" })).status).toBe(200);
+  expect((await post(JSON.stringify(paket), ip)).status).toBe(201);
+}, 30000);
+it.each([
+  ["2001:db8:1:2::1", "2001:DB8:1:2:a:b:c:d", "2001:db8:1:3::1"],
+  ["2001:0:0:1::1", "2001::1:a:b:c:d", "2001::2:a:b:c:d"],
+  ["::ffff:192.0.2.9", "192.0.2.9", "::ffff:198.51.100.2"],
+])("okuma sınırı ağa göre sayar %s", async (ilk, ayni, baska) => {
+  const oku = (ip, yol = "/log/AAAAAA", ek = {}) =>
+    get(yol, { "CF-Connecting-IP": ip, ...ek });
+  for (let i = 0; i < 60; i++) expect((await oku(ilk)).status).toBe(404);
+  expect((await oku(ayni)).status).toBe(429);
+  expect((await oku(ayni, "/log/aaa-aaa?format=json")).status).toBe(429);
+  expect(
+    (await oku(ayni, "/log/AAAAAA", { Accept: "application/json" })).status,
+  ).toBe(429);
+  expect((await oku(baska)).status).toBe(404);
+}, 30000);
