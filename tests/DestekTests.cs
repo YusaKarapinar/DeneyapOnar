@@ -259,7 +259,7 @@ public class DestekTests
         using var yanitla = sunucu.Yanitla;
         var yol = Path.GetTempFileName();
         var baglantilar = new List<TcpConnectionInformation>();
-        using var oturum = new UzakDestekOturumu(ortam, log.Add, baglantilar.ToArray,
+        using var oturum = new UzakDestekOturumu(_ => ortam, log.Add, baglantilar.ToArray,
             () => sunucu, () => @"PC\Öğrenci", yol);
         const string adres = "https://yeni.trycloudflare.com";
         try
@@ -331,6 +331,24 @@ public class DestekTests
         Assert.Equal(destek.DurumOku().Metin(simdi.LocalDateTime), Assert.Single(log));
     }
 
+    [Fact]
+    public async Task PeriyodikOkumaSessizKalirKapatmaAdaptoruGunlugeYazar()
+    {
+        var log = new List<string>();
+        using var oturum = new UzakDestekOturumu(yaz => new SahteSsh { AdaptorGunlugu = yaz },
+            log.Add, () => Array.Empty<TcpConnectionInformation>(), () => new KodSunucusu(),
+            () => "ogrenci", null);
+
+        await oturum.Yenile();
+        await oturum.Yenile();
+        Assert.NotNull(oturum.Durum);
+        Assert.Empty(log);
+
+        oturum.Degistir(false);
+        Assert.Contains("Kapatma betiği çalıştı.", log);
+        Assert.Equal(GunlukSatiri.DestekBitti(false), log[^1]);
+    }
+
     private sealed class SahteSsh : ISshOrtami
     {
         public readonly List<string> Sira = new();
@@ -348,7 +366,12 @@ public class DestekTests
         public int MsiKodu;
         public bool AyarVar { get; private set; }
         public bool SilinmeBayragiVar() => Siliniyor;
-        public SshDurumAnlik DurumOku() => Anlik;
+        public Action<string> AdaptorGunlugu;
+        public SshDurumAnlik DurumOku()
+        {
+            AdaptorGunlugu?.Invoke("Tünel durumu okunamadı.");
+            return Anlik;
+        }
         public string Protokol;
         public bool TunelHatasi;
         public int DurdurmaSayisi;
@@ -414,6 +437,7 @@ public class DestekTests
 
         public void KapatBetigiCalistir()
         {
+            AdaptorGunlugu?.Invoke("Kapatma betiği çalıştı.");
             Sira.Add("kapat");
             if (KapatmaHatasi) throw new IOException("kapatma hatası");
         }

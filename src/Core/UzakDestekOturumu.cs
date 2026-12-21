@@ -7,7 +7,7 @@ namespace KartOnar
     // Durum değişiklikleri çağıranın bağlamında, SSH ve HTTP işlemleri arka planda yürür.
     internal sealed class UzakDestekOturumu : IDisposable
     {
-        private readonly ISshOrtami ortam;
+        private readonly Func<Action<string>, ISshOrtami> ortamOlustur;
         private readonly Action<string> kaydet;
         private readonly Func<ILogAktarici> aktarici;
         private readonly Func<string> kimlik;
@@ -17,10 +17,11 @@ namespace KartOnar
         private int okumaSirasi;
         private bool kapandi;
 
-        public UzakDestekOturumu(ISshOrtami ortam, Action<string> kaydet, Func<TcpConnectionInformation[]> baglantilar,
+        public UzakDestekOturumu(Func<Action<string>, ISshOrtami> ortamOlustur, Action<string> kaydet,
+            Func<TcpConnectionInformation[]> baglantilar,
             Func<ILogAktarici> aktarici, Func<string> kimlik, string kodDosyasi)
         {
-            this.ortam = ortam;
+            this.ortamOlustur = ortamOlustur;
             this.kaydet = kaydet;
             this.aktarici = aktarici;
             this.kimlik = kimlik;
@@ -40,8 +41,9 @@ namespace KartOnar
 
         public bool Degistir(bool baslat)
         {
-            var islem = new UzakDestek(ortam, kaydet);
+            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet);
             if (baslat) islem.Ac(); else islem.Kapat();
+            kaydet(GunlukSatiri.DestekBitti(baslat));
             return islem.YenidenBaslat;
         }
 
@@ -56,7 +58,8 @@ namespace KartOnar
             Okunuyor = true;
             try
             {
-                var yeni = await Task.Run(() => new UzakDestek(ortam, kaydet).DurumOku());
+                // Periyodik okumada adaptörün tünel uyarılarını her seferinde günlüğe ekleme.
+                var yeni = await Task.Run(() => DestekDurumu.Olustur(ortamOlustur(null).DurumOku()));
                 if (kapandi || sira != okumaSirasi) return;
                 Durum = yeni;
                 if (!yeni.Acik) egitmen.Guncelle(false, kaydet);

@@ -49,7 +49,7 @@ namespace KartOnar
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
-            uzakDestek = new UzakDestekOturumu(new WindowsSshOrtami(Kaydet), Kaydet,
+            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
                 () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
             uzakDestek.KodDegisti += DestekGoster;
@@ -170,9 +170,7 @@ namespace KartOnar
                 {
                     // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
                     oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
-                    var gerekli = uzakDestek.Degistir(baslat);
-                    oturum.Kaydet(GunlukSatiri.DestekBitti(baslat));
-                    return gerekli;
+                    return uzakDestek.Degistir(baslat);
                 });
                 if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
