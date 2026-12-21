@@ -29,6 +29,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Pilot paketi olusturulamadi.' }
 $null = [Management.Automation.Language.Parser]::ParseInput(($paket -join [Environment]::NewLine), [ref]$null, [ref]$hatalar)
 if ($hatalar) { throw $hatalar[0] }
 
+# Pilotun gercek kurulum hata blogunu sahte SSH hatasiyla calistir.
+$kurulum = $agac.Find({
+    param($dugum)
+    $dugum -is [Management.Automation.Language.CatchClauseAst] -and
+        $dugum.Extent.Text.Contains('SSH kapali birakildi.')
+}, $true)
+if (!$kurulum) { throw 'SSH hata blogu bulunamadi.' }
+$sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $kurulum.Extent.Text)
+
 # Gorev durunca islem cikabilir. Gercek gorevlere, dosyalara ve hizmetlere dokunma.
 & {
     $betik = [scriptblock]::Create([IO.File]::ReadAllText((Join-Path $PSScriptRoot '../src/Destek/kapat.ps1')))
@@ -41,10 +50,46 @@ if ($hatalar) { throw $hatalar[0] }
     function Get-Process { $sahte }
     function Stop-Process { param($InputObject) $kayit.Add('surec'); throw 'Surec durdurulamadi' }
     function Test-Path { $false }
-    function Get-Service { }
+    function Get-Service { $true }
+    function Set-Service { param($Name, $StartupType) $kayit.Add("$Name $StartupType") }
+    function Stop-Service {
+        param($Name)
+        $kayit.Add("dur $Name")
+        if ($durmaHatasi) { throw 'Durdurma hatasi' }
+    }
     function Get-NetFirewallRule { param($Name) $Name }
     function Disable-NetFirewallRule { }
-    function Remove-NetFirewallRule { process { $kayit.Add("kural $_") } }
+    function Remove-NetFirewallRule {
+        param($Name)
+        process { if ($Name) { $kayit.Add("kural $Name") } else { $kayit.Add("kural $_") } }
+    }
+
+    $Engel = 'KartOnar-SSH-Hazirlik'
+    $kapat = $betik.ToString()
+    foreach ($durmaHatasi in $true, $false) {
+        $AdresDondur = $false
+        $kayit.Clear()
+        $ekran = (& $sahteKurulum 3>&1 6>&1) -join ' '
+        if (!$ekran.Contains('SSH kurulum hatasi') -or !$kayit.Contains('sshd Manual') -or
+            !$kayit.Contains('dur sshd')) { throw "Eksik kapatma: $ekran" }
+        if ($durmaHatasi) {
+            if ($kayit.Contains("kural $Engel") -or $ekran.Contains('SSH kapali birakildi.') -or
+                !$ekran.Contains('SSH kapatilamadi. Port 22 engeli yerinde birakildi. Hata: Durdurma hatasi')) {
+                throw "Kapatma hatasi yanlis islendi: $ekran"
+            }
+        } elseif (!$kayit.Contains("kural $Engel") -or !$ekran.Contains('SSH kapali birakildi.')) {
+            throw "Kapanis bildirilmedi: $ekran"
+        }
+        $AdresDondur = $true
+        $kayit.Clear()
+        try { & $sahteKurulum 3>$null 6>$null; throw 'Ilk hata gizlendi.' }
+        catch { if ($_.Exception.Message -ne 'SSH kurulum hatasi') { throw } }
+        if (!$kayit.Contains('dur sshd') -or $kayit.Contains("kural $Engel") -eq $durmaHatasi) {
+            throw 'AdresDondur kipinde kapatma hatali.'
+        }
+    }
+    $durmaHatasi = $false
+    $kayit.Clear()
 
     & $betik
     foreach ($beklenenKayit in 'dur KartOnar-SSH-Tunel', 'surec', 'kural KartOnar-SSH-Hazirlik',
@@ -98,16 +143,6 @@ return 'https://ornek.trycloudflare.com'
     $denemeler = [Collections.Generic.List[string]]::new()
     $durum = @{ Ilk = 'https://ornek.trycloudflare.com.evil'; Post = 0; Hata = $false }
     function whoami { 'pc\ogrenci' }
-    function Kapat { }
-    function Remove-NetFirewallRule { }
-    # Pilotun gercek kurulum hata blogunu sahte SSH hatasiyla calistir.
-    $kurulum = $agac.Find({
-        param($dugum)
-        $dugum -is [Management.Automation.Language.CatchClauseAst] -and
-            $dugum.Extent.Text.Contains('SSH kapali birakildi.')
-    }, $true)
-    if (!$kurulum) { throw 'SSH hata blogu bulunamadi.' }
-    $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $kurulum.Extent.Text)
     function Invoke-RestMethod {
         param($Uri, $Method, $ContentType, $Body, $TimeoutSec)
         if ($Uri -eq 'https://yusakarapinar.github.io/KartOnar/ac.txt') {
