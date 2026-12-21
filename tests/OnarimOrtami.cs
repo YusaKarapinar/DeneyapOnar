@@ -92,7 +92,11 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
         bildir?.Invoke(new IndirmeDurumu(boyut, boyut, TimeSpan.Zero, true));
     }
 
-    public void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log) => KapatmaSayisi++;
+    public IKapatilacakSurec[] SurecleriListele(string[] adlar)
+    {
+        KapatmaSayisi++;
+        return [];
+    }
     public string PortSahipleriniKapat(string port, Func<string, bool> sor, Action<string> log)
     {
         if (PortHatalari.TryGetValue(port, out var hata)) return hata;

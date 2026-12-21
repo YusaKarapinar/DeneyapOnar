@@ -32,37 +32,62 @@ namespace KartOnar
                 catch (Exception) when (iptal.IsCancellationRequested) { throw new OperationCanceledException(iptal); }
         }
 
-        private static void Kapat(Process surec, string neden, Func<string, bool> sor, Action<string> log)
+        private sealed class WindowsSureci : IKapatilacakSurec
         {
-            if (surec.HasExited) return;
-            var ad = $"{surec.ProcessName} (PID {surec.Id})";
-            // PID yeniden kullanılsa bile onaydan sonra aynı sürece işlem yapmak için tutamacı şimdi aç.
-            var tutamac = surec.Handle;
-            log(neden + " • " + ad);
-            if (!sor(neden + "\n" + ad + " kapatılsın mı? Önce çalışmalarınızı kaydedin."))
-                throw new OperationCanceledException();
-            if (surec.HasExited) return;
-            if (surec.CloseMainWindow() && surec.WaitForExit(10000)) return;
-            if (!sor(ad + " hâlâ açık. Zorla kapatılırsa kaydedilmemiş veriler kaybolabilir. Zorla kapatılsın mı?"))
-                throw new OperationCanceledException();
-            if (!surec.HasExited) surec.Kill();
-            if (!surec.WaitForExit(5000)) throw new IOException(ad + " kapanmadı.");
-            log(ad + " zorla kapatıldı.");
+            private readonly Process surec;
+            public string Ad { get; }
+            public int Pid => surec.Id;
+            public bool Cikti => surec.HasExited;
+
+            public WindowsSureci(Process surec)
+            {
+                this.surec = surec;
+                // PID yeniden kullanılsa bile onaydan sonra aynı sürece işlem yap.
+                _ = surec.Handle;
+                Ad = surec.ProcessName;
+            }
+
+            public bool PenceresiVar => Calisiyorsa(() => surec.MainWindowHandle != IntPtr.Zero);
+            public void KapanDe() => Calisiyorsa(surec.CloseMainWindow);
+            public bool Bekle(int milisaniye) => Calisiyorsa(() => surec.WaitForExit(milisaniye)) || Cikti;
+            public bool Oldur() => Calisiyorsa(() =>
+            {
+                try { surec.Kill(); }
+                // Ana süreç ölünce alt süreç de kapanır; kapanmakta olan süreçte Kill erişim hatası verir.
+                catch (System.ComponentModel.Win32Exception) when (surec.WaitForExit(5000)) { return false; }
+                return true;
+            });
+            public void Dispose() => surec.Dispose();
+
+            private bool Calisiyorsa(Func<bool> islem)
+            {
+                try { return islem(); }
+                catch (Exception hata) when (CikisYarisi(hata, surec)) { return false; }
+            }
         }
 
-        public void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log)
+        private static bool CikisYarisi(Exception hata, Process surec) =>
+            (hata is InvalidOperationException || hata is ArgumentException ||
+                hata is System.ComponentModel.Win32Exception) && surec.HasExited;
+
+        public IKapatilacakSurec[] SurecleriListele(string[] adlar)
         {
-            foreach (var ad in adlar)
+            var liste = new List<IKapatilacakSurec>();
+            var bulunan = new List<Process>();
+            try
             {
-                var surecler = Process.GetProcessesByName(ad);
-                try
+                foreach (var ad in adlar) bulunan.AddRange(Process.GetProcessesByName(ad));
+                foreach (var surec in bulunan)
                 {
-                    foreach (var surec in surecler)
-                        try { Kapat(surec, neden, sor, log); }
-                        catch (InvalidOperationException) when (surec.HasExited) { }
-                        catch (ArgumentException) when (surec.HasExited) { }
+                    try { liste.Add(new WindowsSureci(surec)); }
+                    catch (Exception hata) when (CikisYarisi(hata, surec)) { surec.Dispose(); }
                 }
-                finally { foreach (var surec in surecler) surec.Dispose(); }
+                return liste.ToArray();
+            }
+            catch
+            {
+                foreach (var surec in bulunan) surec.Dispose();
+                throw;
             }
         }
 
@@ -79,7 +104,11 @@ namespace KartOnar
                 using (surec)
                     try
                     {
-                        if (PortSahibi.Bul(port).Contains(pid)) Kapat(surec, port + " kullanımda.", sor, log);
+                        if (!PortSahibi.Bul(port).Contains(pid)) continue;
+                        WindowsSureci sahip;
+                        try { sahip = new WindowsSureci(surec); }
+                        catch (Exception hata) when (CikisYarisi(hata, surec)) { continue; }
+                        SurecKapatma.Kapat(new[] { sahip }, port + " kullanımda.", sor, log);
                     }
                     catch (InvalidOperationException) when (surec.HasExited) { }
             }
