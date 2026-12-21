@@ -154,13 +154,18 @@ public sealed class YedekIslemiTests : IDisposable
             Assert.Equal(0, komut.ExitCode);
         }
         else Directory.CreateSymbolicLink(bag, dis);
-        var hedef = ata ? Path.Combine(bag, "yedek") : Hedef;
-        var islem = new YedekIslemi(Profil, _ => { }, true);
-        Assert.Throws<InvalidDataException>(() => islem.Al(Kaynak, hedef));
-        Tam(Kaynak);
-        Assert.False(Directory.Exists(hedef));
-        Assert.Single(Directory.GetFileSystemEntries(dis));
-        Assert.Equal("koru", File.ReadAllText(belge));
+        try
+        {
+            var hedef = ata ? Path.Combine(bag, "yedek") : Hedef;
+            var islem = new YedekIslemi(Profil, _ => { }, true);
+            Assert.Throws<InvalidDataException>(() => islem.Al(Kaynak, hedef));
+            Tam(Kaynak);
+            Assert.False(Directory.Exists(hedef));
+            Assert.Single(Directory.GetFileSystemEntries(dis));
+            Assert.Equal("koru", File.ReadAllText(belge));
+        }
+        // Windows'ta özyinelemeli silme junction'da hata verir; yalnız bağlantıyı kaldır.
+        finally { Directory.Delete(bag); }
     }
 
     [Fact]
