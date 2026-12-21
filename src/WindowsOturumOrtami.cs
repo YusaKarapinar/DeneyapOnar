@@ -2,12 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Threading;
 
 namespace KartOnar
 {
-    internal sealed class WindowsOturumOrtami : IOturumOrtami
+    internal sealed partial class WindowsOturumOrtami : IOturumOrtami
     {
         public string MakineAdi => Environment.MachineName;
         public string UygulamaSurumu => FileVersionInfo.GetVersionInfo(typeof(WindowsOturumOrtami).Assembly.Location).ProductVersion;
@@ -43,7 +42,5 @@ namespace KartOnar
             var arduino = new ArduinoAraclari(profil, manifest, sistem, araclar.Ortam, _ => { });
             return new AtolyeKutuphaneleri(profil, manifest, araclar.Komut, arduino, CancellationToken.None).Kontrol();
         }
-
-        public void DosyayaEkle(string yol, string satir) => File.AppendAllText(yol, satir, Encoding.UTF8);
     }
 }

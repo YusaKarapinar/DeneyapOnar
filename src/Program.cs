@@ -90,7 +90,7 @@ namespace KartOnar
                 var yoklama = uzakDestek.Yokla(DateTime.Now, ekran.DestekDegisiyor);
                 DestekGoster();
                 if (ekran.TaramaGerekiyor(DateTime.Now, Enabled))
-                    await Calistir(null, Array.Empty<string>());
+                    await Calistir(null, Array.Empty<string>(), aygitTaramasi: true);
                 await yoklama;
             };
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
@@ -171,7 +171,7 @@ namespace KartOnar
             MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes));
 
-        private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari)
+        private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari, bool aygitTaramasi = false)
         {
             bool OnarimiOnayla()
             {
@@ -184,7 +184,8 @@ namespace KartOnar
                     (hedef.Hepsi || hedef.TekKimlik == "arduino-ide" ?
                     "Çalışmanı kaydet. IDE onarılırsa özel kart adresleri, IDE ayarları ve önbellek yedeklenip sıfırlanır. Sketch dosyaların korunur." : ""), "Onar");
             }
-            if (!ekran.Baslat(hedef == null ? EkranIslemi.Tara : EkranIslemi.Onar, () => hedef == null || OnarimiOnayla())) return;
+            if (!ekran.Baslat(hedef == null ? EkranIslemi.Tara : EkranIslemi.Onar, () => hedef == null || OnarimiOnayla(),
+                aygitTaramasi, oturum.LogYolu, paylasilanYol, sonLog)) return;
             DurumuUygula();
             var bildirim = new List<string>();
             durumBasligi.Text = hedef == null ? "Kontrol ediliyor…" : "Onarılıyor…";
@@ -192,10 +193,13 @@ namespace KartOnar
             paylasim.Visible = sonLog != null;
             gonder.Text = "Günlüğü paylaş";
             gonder.Visible = false;
-            log = new CanliGunluk(oturum.SonTeshis?.Manifest, ogrenci: true);
-            oturum.LogSifirla(GunlugeYaz);
-            gunluk.Clear();
-            ozet.Clear();
+            if (!ekran.GunluguSurdur)
+            {
+                log = new CanliGunluk(oturum.SonTeshis?.Manifest, ogrenci: true);
+                oturum.LogSifirla(GunlugeYaz);
+                gunluk.Clear();
+                ozet.Clear();
+            }
             kopyala.Enabled = false;
             geriBildirim.Text = "";
 
@@ -204,8 +208,9 @@ namespace KartOnar
             {
                 await Task.Run(() =>
                 {
-                    oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: true,
+                    oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur,
                         uyari: u => { lock (bildirim) bildirim.Add(u); });
+                    if (ekran.GunluguSurdur) oturum.Kaydet("Aygıt değişikliği algılandı, yeniden taranıyor.");
                     if (hedef == null)
                         oturum.Tara(adim: AdimiGoster, guncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
                     else
@@ -238,7 +243,7 @@ namespace KartOnar
                 bilgi.Text = ekran.Token.IsCancellationRequested ? GunlukSatiri.Durduruldu :
                     hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
                 bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Kopyalayın." : " Log kaydedildi.";
-                if (hedef != null && !ekran.Token.IsCancellationRequested && sonucEkrani.Islem != AnaIslem.IdeAc)
+                if (ekran.OnarimGunlugu && !ekran.Token.IsCancellationRequested && sonucEkrani.Islem != AnaIslem.IdeAc)
                     bilgi.Text = (sonucEkrani.Satirlar.Any(TeshisGorunumu.Bekliyor) ?
                         "Veri aktarabilen başka bir USB kablosu dene." : "Uyarı ve hata satırlarını kontrol et.") + " Sorun sürerse eğitmeninden yardım iste.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);

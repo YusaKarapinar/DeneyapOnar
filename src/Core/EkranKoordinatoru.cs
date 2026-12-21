@@ -27,12 +27,22 @@ namespace KartOnar
         public bool IptalEtkin => (islem == EkranIslemi.Onar || islem == EkranIslemi.Guncelle) && !Token.IsCancellationRequested;
         public CancellationToken Token => dur?.Token ?? CancellationToken.None;
 
-        public bool Baslat(EkranIslemi yeni, Func<bool> onay = null)
+        public bool OnarimGunlugu { get; private set; }
+        public bool GunluguSurdur { get; private set; }
+
+        public bool Baslat(EkranIslemi yeni, Func<bool> onay = null, bool aygitTaramasi = false,
+            string logYolu = null, string paylasilanYol = null, LogSonucu sonLog = null)
         {
             if (!IslemBaslayabilir) return false;
             // Onay sırasında gelen yeni aygıt bildirimini sakla.
             if (yeni == EkranIslemi.Tara || yeni == EkranIslemi.Onar) taramaZamani = null;
             if (onay != null && !Onayla(onay)) return false;
+            if (yeni == EkranIslemi.Tara || yeni == EkranIslemi.Onar)
+            {
+                bool paylasildi = logYolu != null && logYolu == paylasilanYol && sonLog != null;
+                GunluguSurdur = yeni == EkranIslemi.Tara && aygitTaramasi && OnarimGunlugu && !paylasildi;
+                OnarimGunlugu = yeni == EkranIslemi.Onar || GunluguSurdur;
+            }
             islem = yeni;
             if (yeni == EkranIslemi.Tara || yeni == EkranIslemi.Onar || yeni == EkranIslemi.Guncelle) dur = new CancellationTokenSource();
             return true;
