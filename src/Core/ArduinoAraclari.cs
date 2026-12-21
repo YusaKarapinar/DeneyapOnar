@@ -9,6 +9,9 @@ namespace KartOnar
 {
     internal sealed class ArduinoAraclari
     {
+        // lib list --json için gereken CLI 1.0 ilk kez IDE 2.3.3 ile gelir.
+        private static readonly Version EnDusukCliUyumluIde = new Version(2, 3, 3);
+
         private readonly Profil profil;
         private readonly Manifest manifest;
         private readonly ISistem sistem;
@@ -35,15 +38,20 @@ namespace KartOnar
                 ortam.Indir(url, hedef, iptal, indirme, boyut);
             }, indirme, iptal);
 
-        internal IEnumerable<string> IdeDizinleri() => sistem.IdeKurulumlari()
+        internal IEnumerable<string> IdeDizinleri() => IdeDizinleri(sistem.IdeKurulumlari());
+
+        private static IEnumerable<string> IdeDizinleri(IEnumerable<IdeKurulum> kurulumlar) => kurulumlar
             .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
 
         internal string Cli(PaketDeposu depo)
         {
-            foreach (var dizin in new[] { ortam.GenelIdeDizini, profil.IdeKurulum }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
+            var kurulumlar = sistem.IdeKurulumlari().ToArray();
+            foreach (var dizin in new[] { ortam.GenelIdeDizini, profil.IdeKurulum }.Concat(IdeDizinleri(kurulumlar)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var cli = Path.Combine(dizin, "resources", "app", "lib", "backend", "resources", "arduino-cli.exe");
                 Yollar.BaglantiEngelle(cli);
+                if (kurulumlar.Any(k => string.Equals(k.Dizin?.TrimEnd('\\'), dizin.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                    && Version.TryParse(k.Surum, out var surum) && surum < EnDusukCliUyumluIde)) continue;
                 if (File.Exists(cli)) return cli;
             }
             var zip = depo.Al(manifest.Bul("arduino-cli"));
