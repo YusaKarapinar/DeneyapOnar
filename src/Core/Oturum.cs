@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -162,6 +163,19 @@ namespace KartOnar
 
     public sealed class Oturum
     {
+        private const string LogTarihi = "yyyyMMdd-HHmmss-fff";
+
+        internal static string LogAdi(DateTime zaman) =>
+            zaman.ToString(LogTarihi, CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N") + ".log";
+
+        internal static bool OturumLogu(string ad)
+        {
+            int n = LogTarihi.Length;
+            return ad.Length == n + 1 + 32 + 4 && ad[n] == '-' && ad.EndsWith(".log", StringComparison.OrdinalIgnoreCase)
+                && DateTime.TryParseExact(ad.Substring(0, n), LogTarihi, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                && Guid.TryParseExact(ad.Substring(n + 1, 32), "N", out _);
+        }
+
         internal const string ProfilDegisti = "Konsol kullanıcısı değişti.";
         internal const string ManifestOkunamadi = "Manifest okunamadı; onarım durduruldu.";
 
@@ -225,7 +239,7 @@ namespace KartOnar
             {
                 var hazirlik = ortam.CalismaDiziniHazirla();
                 LogYolu = yeniLogDosyasi
-                    ? Path.Combine(ortam.LogDizini, $"{ortam.Simdi():yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.log")
+                    ? Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()))
                     : oncekiYol;
                 if (hazirlik != null)
                     foreach (var satir in hazirlik) Kaydet(satir);

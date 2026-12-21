@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Xunit;
@@ -29,6 +30,41 @@ namespace KartOnar.Tests
             var sorgu = url.Substring(url.IndexOf('?') + 1).Split('&');
             var deger = sorgu.Single(p => p.StartsWith(alan + "=")).Substring(alan.Length + 1);
             return Uri.UnescapeDataString(deger);
+        }
+
+        [Fact]
+        public void YalnizHaricTutulmayanEnYeniOturumSecilir()
+        {
+            var zaman = new DateTime(2026, 1, 1);
+            var onceki = Oturum.LogAdi(zaman);
+            var simdiki = Oturum.LogAdi(zaman.AddMilliseconds(1));
+            var diger = new[] { "tunel.log", "20991231-235959-999-gecersiz.log", simdiki };
+            Assert.Null(SorunBildirimi.OncekiLogYolu(diger, simdiki));
+            Assert.Equal(onceki, SorunBildirimi.OncekiLogYolu(
+                diger.Append(onceki).Append(Oturum.LogAdi(zaman.AddDays(-1))), simdiki.ToUpperInvariant()));
+        }
+
+        [Fact]
+        public void KirpilanGunlugunYarimSatiriAtilir()
+        {
+            string Oku(string metin) => SorunBildirimi.LogSonu(new MemoryStream(Encoding.UTF8.GetBytes(metin)));
+            var son = "K7M2QX\r\n" + new string('a', 65536 - 8);
+            Assert.Equal(son, Oku(son));
+            Assert.Equal(son.Substring(8), Oku(GunlukSatiri.DestekKodu(son)));
+        }
+
+        [Fact]
+        public void TaslaginHerBolumundeKodlarVeTunelGizlenir()
+        {
+            var b = Bilgi(GunlukSatiri.DestekKodu("ABC234") + "\n--hostname gizli-a.trycloudflare.com kullanici@GIZLI-B.TRYCLOUDFLARE.COM");
+            b.Satirlar.Add((GunlukSatiri.LogGonderildi("XYZ789"), "Hata",
+                "https://gizli-c.trycloudflare.com https://api.trycloudflare.com " + GunlukSatiri.DestekKodu("DEF567")));
+            var taslak = Uri.UnescapeDataString(SorunBildirimi.Url(b));
+            Assert.DoesNotContain("ABC234", taslak);
+            Assert.DoesNotContain("XYZ789", taslak);
+            Assert.DoesNotContain("DEF567", taslak);
+            Assert.DoesNotContain("gizli-", taslak, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("https://api.trycloudflare.com", taslak);
         }
 
         [Fact]
