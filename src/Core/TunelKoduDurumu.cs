@@ -4,7 +4,7 @@ namespace KartOnar
     /// Destek kodunun hangi tünel adresine ait olduğunu izler. Kayıt yalnız adres değişince bir kez gönderilir;
     /// başarısız deneme de adresi tüketir, böylece sınıfın ortak IP kotası boşa harcanmaz.
     /// </summary>
-    public sealed class TunelKoduDurumu
+    internal sealed class TunelKoduDurumu
     {
         private int sira;
         public string Adres { get; private set; }
@@ -21,7 +21,7 @@ namespace KartOnar
             var url = acik == true ? tunelAdresi : null;
             if (url == Adres) return null;
             Adres = url;
-            Kod = url == null || kodDosyasi == null ? null : TunelKaydi.SonKod(kodDosyasi, url);
+            Kod = url == null || kodDosyasi == null ? null : Tunel.SonKod(kodDosyasi, url);
             sira++;
             Bekleniyor = url != null && Kod == null;
             return Bekleniyor ? sira : (int?)null;

@@ -4,7 +4,7 @@ using System.Net.NetworkInformation;
 
 namespace KartOnar
 {
-    public sealed class EgitmenBaglantisi
+    internal sealed class EgitmenBaglantisi
     {
         private readonly Func<TcpConnectionInformation[]> oku;
         public bool Bagli { get; private set; }
