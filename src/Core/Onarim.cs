@@ -14,7 +14,7 @@ namespace KartOnar
         string GenelIdeDizini { get; }
         string SistemAraci(string ad);
         void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir, long? boyut = null);
-        void SurecleriKapat(string[] adlar, string neden, Func<string, bool> sor, Action<string> log);
+        IKapatilacakSurec[] SurecleriListele(string[] adlar);
         // İlk sahip sorgusunun hatası diğer portları engellemez. Kapatma hataları yayılır.
         string PortSahipleriniKapat(string port, Func<string, bool> sor, Action<string> log);
         void OgrenciDiziniHazirla(string yol, string sid);
@@ -67,7 +67,7 @@ namespace KartOnar
                 finally { adim(ad + " • " + sure.ElapsedMilliseconds + " ms"); }
             };
 
-        private void IdeKapat() => ortam.SurecleriKapat(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" },
+        private void IdeKapat() => SurecKapatma.Kapat(ortam.SurecleriListele(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" }),
             "IDE dosyaları değiştirilecek.", sor, log);
 
         internal void IdeOnar(CancellationToken iptal, Action<string> adim)
