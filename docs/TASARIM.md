@@ -39,7 +39,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 - CLI hedef oturumun sınırlı yetkileriyle çalışır. Geçici YAML, --config-file ile verilir. directories.data hedef profilin AppData\Local\Arduino15 yoludur. directories.user hedef profilin Documents\Arduino yoludur. Kartlar için core update-index ve core install, atölye için lib list --json, lib update-index ve lib install --no-overwrite kullanılır. [Kurulum betiklerini atlayan seçenekler](https://arduino.github.io/arduino-cli/1.6/commands/arduino-cli_core_install/) etkinleştirilir.
 - M2 onarımlarını C# yürütür. Windows Installer, NSIS ve Arduino CLI doğrudan çağrılır.
 - Yetki: exe yönetici olarak çalışır (manifest'te `requireAdministrator`). UAC parolasını eğitmen girer. Çocuk tek başına yönetici işlemi yapamaz.
-- İmza: exe imzasızdır. SmartScreen uyarısında eğitmen "Ek bilgi → Yine de çalıştır" der.
+- İmza: exe şimdilik imzasızdır (kod imzalama ertelendi, issue #6). Smart App Control (SAC) kapalı veya değerlendirme kipindeyken (0/2) tarayıcıdan indirilen exe SmartScreen uyarısında "Ek bilgi → Yine de çalıştır" ile açılır; PowerShell `irm ... | iex` yolu MOTW eklemez. SAC zorlamada (1) olan bilgisayarlarda imzasız exe engellenebilir; SAC kapatılmaz, bu ortamda geçici giriş `irm ... | iex` PowerShell akışıdır. Kod imzalama (SignPath Foundation / Azure Trusted Signing) gerekirse ileride yeniden değerlendirilir.
 - Derleme: yerelde Linux'ta `dotnet build` ile derlenir (`Microsoft.NETFramework.ReferenceAssemblies` paketiyle). Release'ler GitHub Actions `windows-latest` üzerinde üretilir.
 
 ## 4. Dağıtım
