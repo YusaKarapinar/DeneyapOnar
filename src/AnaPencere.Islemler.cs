@@ -169,10 +169,11 @@ namespace KartOnar
                 destek.Bitis <= simdi ? "Kapanış bekleniyor" : "●  " + (destek.Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
             ac.Text = acik ? "Bağlantıyı göster" : "Uzak desteği aç";
             if (acik && uzakDestek.EgitmenBagli) destekBilgi.Text += Environment.NewLine + "Eğitmen bağlandı";
-            kapat.Visible = ekran.DestekDegisiyor || destek?.Acik != false;
+            var gorunum = uzakDestek.Gorunum(simdi, ekran.DestekDegisiyor);
+            kapat.Visible = gorunum.KapatGorunur;
             if (baglanti == null) return;
             if (ekran.BaglantiKapanabilir && destek?.Acik == false) { baglanti.Close(); return; }
-            var url = !ekran.DestekDegisiyor && destek?.Bitis > simdi ? destek.TunelAdresi : null;
+            var url = gorunum.Adres;
             if (url != gosterilenAdres)
             {
                 qr.Image?.Dispose();
@@ -181,8 +182,8 @@ namespace KartOnar
                 adresKopyala.Text = "Adresi kopyala";
             }
             qr.Visible = adresKopyala.Visible = destekKodu.Visible = url != null;
-            destekKodu.Font = uzakDestek.KodVar(url) ? kodFontu : Font;
-            destekKodu.Text = uzakDestek.KodMetni(url);
+            destekKodu.Font = gorunum.KodVar ? kodFontu : Font;
+            destekKodu.Text = gorunum.KodMetni;
             erisim.Text = ekran.DestekDegisiyor || !acik ? destekBilgi.Text : url ??
                 (destek.TunelAdresi == null ? "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı");
             yerel.Text = adres.Text + Environment.NewLine + destekBilgi.Text;
