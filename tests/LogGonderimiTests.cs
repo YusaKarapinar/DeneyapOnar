@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Text;
 using KartOnar;
 using Xunit;
 
@@ -8,6 +10,7 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
 {
     private readonly string kok = Directory.CreateTempSubdirectory().FullName;
     private const string Yanit = "{\"kod\":\"K7M2QX\",\"url\":\"https://ornek.test/log/K7M2QX\",\"silinme\":\"2027-01-01T00:00:00Z\"}";
+    private readonly List<byte[]> denemeler = new();
     private int kalan, cagrilar;
     private LogKuyrugu kuyruk;
     public LogGonderimiTests()
@@ -20,12 +23,72 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
     public string KokAdres => "https://ornek.test";
     public string Gonder(byte[] json)
     {
+        denemeler.Add(json);
         cagrilar++;
         if (kalan-- <= 0) throw new WebException();
         return json[0] == 1 ? yanit : Yanit;
     }
 
     private string yanit = Yanit.Replace("ornek.test", "baska.test");
+
+    private LogAktarimi Aktarim(Oturum oturum)
+    {
+        oturum.CalismaDiziniHazirla(true);
+        oturum.Tara();
+        return new LogAktarimi(oturum, this, kok, () => throw new InvalidOperationException());
+    }
+
+    [Fact]
+    public void KirpilanGunlukVeBekleyenKayitOnizlendigiGibiGonderilir()
+    {
+        using var ortam = new OturumTests.SahteOrtam();
+        var oturum = new Oturum(ortam);
+        var aktarim = Aktarim(oturum);
+        var ek = LogGonderimi.Yaz(new LogPaketi { log = "önceki" });
+        Assert.Null(kuyruk.Gonder("eski.log", ek, this));
+        var onizleme = aktarim.Onizle(new string('ş', 600000) + "son");
+        Assert.True(onizleme.Kirpildi);
+        Assert.Equal(1, onizleme.EkSayisi);
+        Assert.Equal(1, cagrilar);
+        Assert.Null(kuyruk.Gonder("yeni.log", new byte[1], this));
+        kalan = 3;
+        Assert.Equal("K7M2QX", onizleme.Gonder().kod);
+        Assert.Equal(4, cagrilar);
+        var json = denemeler[2];
+        Assert.True(json.Length <= LogGonderimi.Sinir);
+        var paket = LogGonderimi.Oku<LogPaketi>(json);
+        Assert.EndsWith("son", paket.log);
+        Assert.Equal(ortam.UygulamaSurumu, paket.commit);
+        Assert.Equal(oturum.SonTeshis.Satirlar.Count, paket.teshis.Length);
+        Assert.Equal(ek, denemeler[3]);
+        Assert.Equal(Encoding.UTF8.GetString(json) + Environment.NewLine + Environment.NewLine +
+            Encoding.UTF8.GetString(ek), onizleme.Icerik);
+        Assert.Equal(1, LogAktarimi.BekleyenSayisi(kok));
+        Assert.Contains("Log gönderildi: K7M2QX", oturum.LogMetni);
+    }
+
+    [Fact]
+    public void BaglantiHatasindaOnaylananBaytlarSaklanirVeKonsolKuyruguGonderir()
+    {
+        using var ortam = new OturumTests.SahteOrtam();
+        var oturum = new Oturum(ortam);
+        var aktarim = Aktarim(oturum);
+        var onizleme = aktarim.Onizle("kısa günlük");
+        Assert.False(onizleme.Kirpildi);
+        Assert.Equal(0, onizleme.EkSayisi);
+        Assert.Null(onizleme.Gonder());
+        var yol = Path.Combine(kok, "kuyruk", Path.GetFileName(oturum.LogYolu) + ".json");
+        var veri = File.ReadAllBytes(yol);
+        Assert.Equal(Encoding.UTF8.GetBytes(onizleme.Icerik), veri);
+        Assert.Equal("kısa günlük", LogGonderimi.Oku<LogPaketi>(veri).log);
+        Assert.Contains("Log gönderilemedi, kuyruğa alındı.", oturum.LogMetni);
+        Assert.Equal(0, aktarim.Onizle("tekrar").EkSayisi);
+
+        kalan = 2;
+        Assert.Equal("K7M2QX", Aktarim(new Oturum(ortam)).Gonder("yeni").kod);
+        Assert.Equal(veri, denemeler[2]);
+        Assert.Equal(0, kuyruk.Adet);
+    }
 
     [Theory]
     [InlineData(false)]

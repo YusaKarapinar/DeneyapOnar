@@ -65,7 +65,7 @@ namespace KartOnar
                 var teshis = oturum.Tara();
                 if (secim.Islem == "--logu-gonder")
                 {
-                    var sonuc = LogAktarimi.Gonder(oturum, oturum.LogMetni);
+                    var sonuc = WindowsOturumOrtami.LogAktarimiOlustur(oturum).Gonder(oturum.LogMetni);
                     if (sonuc == null) { Console.WriteLine(LogAktarimi.Bekliyor); return 1; }
                     Console.WriteLine(sonuc.kod + " " + sonuc.url);
                     return 0;

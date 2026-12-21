@@ -14,6 +14,10 @@ namespace KartOnar
         public string LogDizini => KorumaliDizin.LogDizini;
         public DateTime Simdi() => DateTime.Now;
 
+        internal static LogAktarimi LogAktarimiOlustur(Oturum oturum) =>
+            new LogAktarimi(oturum, new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl),
+                KorumaliDizin.Kok, WindowsSistem.WindowsOku);
+
         public List<string> CalismaDiziniHazirla()
         {
             var hazirlik = KorumaliDizin.Hazirla();
