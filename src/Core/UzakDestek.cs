@@ -70,7 +70,7 @@ namespace KartOnar
                 "IPv4 " + (ipler.Length > 0 ? string.Join(", ", ipler) : "bilinmiyor");
             return new DestekDurumu(ag, anlik.HizmetAcik, anlik.Bitis)
             {
-                TunelAdresi = anlik.HizmetAcik && TunelPlani.Gecerli(anlik.TunelAdresi) ? anlik.TunelAdresi : null,
+                TunelAdresi = anlik.HizmetAcik && Tunel.Gecerli(anlik.TunelAdresi) ? anlik.TunelAdresi : null,
                 TunelDenenmis = anlik.TunelDenenmis
             };
         }
@@ -80,7 +80,7 @@ namespace KartOnar
             var durum = !Acik ? "kapalı" : Bitis == null ? "çalışıyor, kapanış görevi bulunamadı" :
                 Bitis <= simdi ? "kapanış bekleniyor" :
                 "açık • " + (Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
-            var tunel = TunelPlani.TunelDurumMetni(TunelAdresi, null, Acik && TunelDenenmis);
+            var tunel = Tunel.TunelDurumMetni(TunelAdresi, null, Acik && TunelDenenmis);
             return Ag + Environment.NewLine + "SSH " + durum + (tunel == "" ? "" : Environment.NewLine + tunel);
         }
 
@@ -199,6 +199,20 @@ namespace KartOnar
         }
 
         public DestekDurumu DurumOku() => DestekDurumu.Olustur(ortam.DurumOku());
+
+        public int KomutCalistir(string hedef, string protokol)
+        {
+            if (hedef == "ac") Ac(protokol);
+            if (hedef == "kapat")
+            {
+                log("Uyarı: SSH kapatılıyor. Mevcut SSH bağlantınız kesilecek.");
+                Kapat();
+            }
+            var durum = DurumOku();
+            var simdi = saat().LocalDateTime;
+            log(durum.Metin(simdi));
+            return durum.CikisKodu(hedef, YenidenBaslat, simdi);
+        }
 
         private void Adim(string ad, Action yap)
         {
@@ -345,7 +359,7 @@ namespace KartOnar
             try
             {
                 log("Cloudflare tüneli açılıyor.");
-                var adres = TunelPlani.TunelUrlAyristir(ortam.TunelBaslat(protokol));
+                var adres = Tunel.TunelUrlAyristir(ortam.TunelBaslat(protokol));
                 if (adres == null) throw new InvalidDataException("Tünel adresi bulunamadı.");
                 ortam.TunelAdresiYaz(adres);
                 log("Tünel açıldı.");

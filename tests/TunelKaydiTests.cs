@@ -25,7 +25,7 @@ public sealed class TunelKaydiTests : ILogAktarici
     [Fact]
     public void KayitBaglanPyIleCozulur()
     {
-        var paket = TunelKaydi.Olustur("PC-07", Url, @"PC-07\Öğrenci");
+        var paket = Tunel.Olustur("PC-07", Url, @"PC-07\Öğrenci");
         Assert.Equal("tunel-kod", paket.surum);
         Assert.Equal("PC-07", paket.bilgisayar);
         Assert.Empty(paket.teshis);
@@ -43,7 +43,7 @@ public sealed class TunelKaydiTests : ILogAktarici
     [Fact]
     public void GonderilenJsonWorkerBiciminde()
     {
-        Assert.Equal("K7M2QX", TunelKaydi.KodAl(this, TunelKaydi.Olustur("PC", Url, "PC\\ogrenci")));
+        Assert.Equal("K7M2QX", Tunel.KodAl(this, Tunel.Olustur("PC", Url, "PC\\ogrenci")));
         var json = Encoding.UTF8.GetString(giden);
         Assert.Contains("\"surum\":\"tunel-kod\"", json);
         Assert.Contains("\"teshis\":[]", json);
@@ -57,14 +57,14 @@ public sealed class TunelKaydiTests : ILogAktarici
     [InlineData(Url, "")]
     [InlineData(Url, "PC\\a\nTUNEL https://baska.trycloudflare.com")]
     public void GecersizGirdiReddedilir(string url, string kimlik) =>
-        Assert.Throws<ArgumentException>(() => TunelKaydi.Olustur("PC", url, kimlik));
+        Assert.Throws<ArgumentException>(() => Tunel.Olustur("PC", url, kimlik));
 
     [Fact]
     public void NedenDildenBagimsizdir()
     {
-        Assert.Equal("NameResolutionFailure", TunelKaydi.Neden(new WebException("Uzak ad çözümlenemedi", WebExceptionStatus.NameResolutionFailure)));
-        Assert.Equal("sunucu tanımlı değil", TunelKaydi.Neden(new InvalidOperationException("x")));
-        Assert.Equal("geçersiz yanıt", TunelKaydi.Neden(new InvalidDataException("x")));
+        Assert.Equal("NameResolutionFailure", Tunel.Neden(new WebException("Uzak ad çözümlenemedi", WebExceptionStatus.NameResolutionFailure)));
+        Assert.Equal("sunucu tanımlı değil", Tunel.Neden(new InvalidOperationException("x")));
+        Assert.Equal("geçersiz yanıt", Tunel.Neden(new InvalidDataException("x")));
     }
 
     [Theory]
@@ -87,8 +87,8 @@ public sealed class TunelKaydiTests : ILogAktarici
         var yol = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         try
         {
-            Assert.Null(TunelKaydi.SonKod(yol, Url));
-            TunelKaydi.KoduSakla(yol, Url, "K7M2QX");
+            Assert.Null(Tunel.SonKod(yol, Url));
+            Tunel.KoduSakla(yol, Url, "K7M2QX");
             var durum = new TunelKoduDurumu();
             Assert.Null(durum.Guncelle(true, Url, yol));
             Assert.Equal("K7M2QX", durum.Kod);

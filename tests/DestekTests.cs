@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
+using System.Threading;
+using System.Threading.Tasks;
 using KartOnar;
 using Xunit;
 
@@ -219,6 +222,133 @@ public class DestekTests
         Assert.Contains("KartOnar-SSH-Sure", gorev);
     }
 
+    private sealed class Baglanti : TcpConnectionInformation
+    {
+        public override IPEndPoint LocalEndPoint => new(IPAddress.Any, 22);
+        public override IPEndPoint RemoteEndPoint => new(IPAddress.Loopback, 1234);
+        public override TcpState State => TcpState.Established;
+    }
+
+    private sealed class KodSunucusu : ILogAktarici
+    {
+        public string KokAdres => "https://ornek.test";
+        public int Istek;
+        public readonly TaskCompletionSource Basladi = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly ManualResetEventSlim Yanitla = new();
+
+        public string Gonder(byte[] json)
+        {
+            Interlocked.Increment(ref Istek);
+            var eski = LogGonderimi.Oku<LogPaketi>(json).log.StartsWith("TUNEL https://eski.");
+            if (eski)
+            {
+                Basladi.SetResult();
+                if (!Yanitla.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            }
+            var kod = eski ? "ABCD23" : "K7M2QX";
+            return $$"""{"kod":"{{kod}}","url":"https://ornek.test/log/{{kod}}","silinme":"2027-01-01T00:00:00Z"}""";
+        }
+    }
+
+    [Fact]
+    public async Task OturumGecYanitiAtarKoduOnbellektenOkurVeBaglantiyiIzler()
+    {
+        var ortam = new SahteSsh();
+        var log = new List<string>();
+        var sunucu = new KodSunucusu();
+        using var yanitla = sunucu.Yanitla;
+        var yol = Path.GetTempFileName();
+        var baglantilar = new List<TcpConnectionInformation>();
+        using var oturum = new UzakDestekOturumu(_ => ortam, log.Add, baglantilar.ToArray,
+            () => sunucu, () => @"PC\Öğrenci", yol);
+        const string adres = "https://yeni.trycloudflare.com";
+        try
+        {
+            ortam.Anlik.HizmetAcik = true;
+            ortam.Anlik.TunelAdresi = "https://api.trycloudflare.com";
+            await oturum.Yenile();
+            Assert.Null(oturum.Durum.TunelAdresi);
+            Assert.Equal(0, sunucu.Istek);
+
+            ortam.Anlik.TunelAdresi = "https://eski.trycloudflare.com";
+            await oturum.Yenile();
+            var eski = oturum.KodIslemi;
+            await sunucu.Basladi.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            ortam.Anlik.TunelAdresi = adres;
+            await oturum.Yenile();
+            await oturum.KodIslemi;
+            Assert.Equal("Destek kodu: K7M2QX", oturum.KodMetni(adres));
+            yanitla.Set();
+            await eski;
+            Assert.Equal(new[] { adres, "K7M2QX" }, File.ReadAllLines(yol));
+            Assert.Equal(GunlukSatiri.DestekKodu("K7M2QX"), Assert.Single(log));
+
+            ortam.Anlik.TunelAdresi = null;
+            await oturum.Yenile();
+            Assert.False(oturum.KodVar(adres));
+            ortam.Anlik.TunelAdresi = adres;
+            await oturum.Yenile();
+            await oturum.KodIslemi;
+            Assert.True(oturum.KodVar(adres));
+            Assert.Equal(2, sunucu.Istek);
+
+            baglantilar.Add(new Baglanti());
+            oturum.BaglantiyiYokla();
+            Assert.True(oturum.EgitmenBagli);
+            Assert.Equal("Eğitmen bağlandı", log[^1]);
+            baglantilar.Clear();
+            oturum.BaglantiyiYokla();
+            Assert.False(oturum.EgitmenBagli);
+            Assert.Equal("Eğitmen ayrıldı", log[^1]);
+            baglantilar.Add(new Baglanti());
+            oturum.BaglantiyiYokla();
+            oturum.Degistir(false);
+            Assert.Contains("kapat", ortam.Sira);
+            ortam.Anlik.HizmetAcik = false;
+            await oturum.Yenile();
+            Assert.False(oturum.Durum.Acik);
+            Assert.False(oturum.KodVar(adres));
+            Assert.False(oturum.EgitmenBagli);
+            Assert.Equal("Eğitmen ayrıldı", log[^1]);
+        }
+        finally
+        {
+            yanitla.Set();
+            File.Delete(yol);
+        }
+    }
+
+    [Fact]
+    public void DurumKomutuAyniAndaMetniVeCikisKodunuBelirler()
+    {
+        var ortam = new SahteSsh();
+        var log = new List<string>();
+        var simdi = DateTimeOffset.Now;
+        ortam.Anlik.HizmetAcik = true;
+        ortam.Anlik.Bitis = simdi.LocalDateTime;
+        var destek = new UzakDestek(ortam, log.Add, () => simdi);
+        Assert.Equal(1, destek.KomutCalistir("durum", null));
+        Assert.Equal(destek.DurumOku().Metin(simdi.LocalDateTime), Assert.Single(log));
+    }
+
+    [Fact]
+    public async Task PeriyodikOkumaSessizKalirKapatmaAdaptoruGunlugeYazar()
+    {
+        var log = new List<string>();
+        using var oturum = new UzakDestekOturumu(yaz => new SahteSsh { AdaptorGunlugu = yaz },
+            log.Add, () => Array.Empty<TcpConnectionInformation>(), () => new KodSunucusu(),
+            () => "ogrenci", null);
+
+        await oturum.Yenile();
+        await oturum.Yenile();
+        Assert.NotNull(oturum.Durum);
+        Assert.Empty(log);
+
+        oturum.Degistir(false);
+        Assert.Contains("Kapatma betiği çalıştı.", log);
+        Assert.Equal(GunlukSatiri.DestekBitti(false), log[^1]);
+    }
+
     private sealed class SahteSsh : ISshOrtami
     {
         public readonly List<string> Sira = new();
@@ -236,7 +366,12 @@ public class DestekTests
         public int MsiKodu;
         public bool AyarVar { get; private set; }
         public bool SilinmeBayragiVar() => Siliniyor;
-        public SshDurumAnlik DurumOku() => Anlik;
+        public Action<string> AdaptorGunlugu;
+        public SshDurumAnlik DurumOku()
+        {
+            AdaptorGunlugu?.Invoke("Tünel durumu okunamadı.");
+            return Anlik;
+        }
         public string Protokol;
         public bool TunelHatasi;
         public int DurdurmaSayisi;
@@ -302,6 +437,7 @@ public class DestekTests
 
         public void KapatBetigiCalistir()
         {
+            AdaptorGunlugu?.Invoke("Kapatma betiği çalıştı.");
             Sira.Add("kapat");
             if (KapatmaHatasi) throw new IOException("kapatma hatası");
         }

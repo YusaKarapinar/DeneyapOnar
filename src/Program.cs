@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -39,14 +41,19 @@ namespace KartOnar
         private readonly Button ac = new Button { Text = "Uzak desteği aç", AutoSize = true };
         private readonly Button kapat = new Button { Text = "Desteği kapat", AutoSize = true };
         private readonly System.Windows.Forms.Timer saat = new System.Windows.Forms.Timer { Interval = 1000 };
-        private readonly EgitmenBaglantisi egitmen = new EgitmenBaglantisi(WindowsSshOrtami.BaglantilariOku);
+        private readonly UzakDestekOturumu uzakDestek;
         private int baglantiSayaci;
-        private DestekDurumu destek;
-        private bool destekIslem, okunuyor;
+        private bool destekIslem;
 
         private AnaPencere()
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
+            void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
+            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
+                WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
+                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
+            uzakDestek.KodDegisti += DestekGoster;
+            Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
             ArayuzuKur();
             guncelle.Click += async (s, e) => await (hedefSurum == null ? SurumDenetle(true) : Guncelle());
@@ -79,16 +86,16 @@ namespace KartOnar
             };
             ac.Click += async (s, e) =>
             {
-                if (destek?.Acik == true) BaglantiyiGoster();
+                if (uzakDestek.Durum?.Acik == true) BaglantiyiGoster();
                 else await DestegiDegistir(true);
             };
             kapat.Click += async (s, e) => await DestegiDegistir(false);
             saat.Tick += async (s, e) =>
             {
-                if (destek?.Acik == true && ++baglantiSayaci >= 3)
+                if (uzakDestek.Durum?.Acik == true && ++baglantiSayaci >= 3)
                 {
                     baglantiSayaci = 0;
-                    egitmen.Guncelle(true, mesaj => oturum.Kaydet(mesaj));
+                    uzakDestek.BaglantiyiYokla();
                 }
                 DestekGoster();
                 if (aygitDegisti <= DateTime.Now && Enabled && !onayAcik && !destekIslem && !gonderiliyor && dur == null)
@@ -96,7 +103,7 @@ namespace KartOnar
                     aygitDegisti = null;
                     await Calistir(null, Array.Empty<string>());
                 }
-                if (!destekIslem && (DateTime.Now >= sonrakiOkuma || destek?.Bitis <= DateTime.Now && destek.Bitis > sonOkuma))
+                if (!destekIslem && (DateTime.Now >= sonrakiOkuma || uzakDestek.Durum?.Bitis <= DateTime.Now && uzakDestek.Durum.Bitis > sonOkuma))
                     await DurumOku();
             };
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
@@ -130,30 +137,11 @@ namespace KartOnar
 
         private async Task DurumOku()
         {
-            if (okunuyor && !destekIslem) return;
+            if (uzakDestek.Okunuyor && !destekIslem) return;
             sonOkuma = DateTime.Now;
             sonrakiOkuma = sonOkuma.AddSeconds(15);
-            int sira = ++okumaSirasi;
-            okunuyor = true;
-            try
-            {
-                var yeni = await Task.Run(() => DestekDurumu.Olustur(new WindowsSshOrtami().DurumOku()));
-                if (sira == okumaSirasi)
-                {
-                    destek = yeni;
-                    if (!yeni.Acik) egitmen.Guncelle(false, mesaj => oturum.Kaydet(mesaj));
-                }
-            }
-            catch (Exception hata)
-            {
-                if (sira == okumaSirasi) destek = null;
-                oturum.Kaydet("Destek durumu okunamadı. " + hata.Message);
-            }
-            finally
-            {
-                if (sira == okumaSirasi) okunuyor = false;
-                if (!IsDisposed) { TunelKoduGuncelle(); DestekGoster(); }
-            }
+            await uzakDestek.Yenile();
+            if (!IsDisposed) DestekGoster();
         }
 
         private async Task DestegiDegistir(bool baslat)
@@ -178,18 +166,15 @@ namespace KartOnar
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
             try
             {
-                void Yaz(string mesaj) => oturum.Kaydet(mesaj);
-                var islem = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
-                await Task.Run(() =>
+                var yenidenBaslat = await Task.Run(() =>
                 {
                     // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
                     oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
-                    if (baslat) islem.Ac(); else islem.Kapat();
-                    oturum.Kaydet(GunlukSatiri.DestekBitti(baslat));
+                    return uzakDestek.Degistir(baslat);
                 });
                 if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
-                if (islem.YenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
+                if (yenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
@@ -205,7 +190,7 @@ namespace KartOnar
                 if (!IsDisposed)
                 {
                     DestekGoster();
-                    if (!baslat && destek?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
+                    if (!baslat && uzakDestek.Durum?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
                     OnarDugmeleriniAyarla(true);
                     ac.Enabled = kapat.Enabled = bildir.Enabled = true;
                     if (GuncellemeEtkin()) guncelle.Enabled = true;

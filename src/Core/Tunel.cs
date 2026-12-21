@@ -2,26 +2,52 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text.RegularExpressions;
 
 namespace KartOnar
 {
-    /// <summary>
-    /// scripts/tunel-kod.ps1 ile aynı biçimde tünel kaydı. scripts/baglan.py tam bir TUNEL ve
-    /// tam bir KULLANICI satırı bekler; satırlar bu sözleşmeye göre yazılır.
-    /// </summary>
-    public static class TunelKaydi
+    internal static class Tunel
     {
+        private const string Alan = @"(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com";
+
+        public static string TunelUrlAyristir(string logMetni)
+        {
+            var adres = Regex.Match(logMetni ?? "", @"(?<!\S)https://" + Alan + @"(?!\S)");
+            return adres.Success ? adres.Value : null;
+        }
+
+        public static bool Gecerli(string adres) =>
+            Regex.IsMatch(adres ?? "", @"\Ahttps://" + Alan + @"\z");
+
+        public static string SshKomutu(string hostname, string kullanici)
+        {
+            if (!Gecerli("https://" + hostname) || !Regex.IsMatch(kullanici ?? "", @"\A[a-zA-Z0-9_][a-zA-Z0-9_.-]*\z"))
+                throw new ArgumentException("Tünel adresi veya kullanıcı adı geçersiz.");
+            return KomutMetni(hostname, kullanici, tirnakli: false);
+        }
+
+        private static string KomutMetni(string hostname, string kullanici, bool tirnakli)
+        {
+            var tirnak = tirnakli ? "\"" : "";
+            return $"ssh -o ProxyCommand=\"cloudflared access ssh --hostname {hostname}\" {tirnak}{kullanici}@{hostname}{tirnak}";
+        }
+
+        public static string TunelDurumMetni(string url, string kisaKod, bool denendi) =>
+            Gecerli(url) ? url + (string.IsNullOrEmpty(kisaKod) ? "" : " • " + kisaKod) :
+            denendi ? "Yerel ağ SSH açık · Tünel açılamadı" : "";
+
         public const string Surum = "tunel-kod";
 
         public static LogPaketi Olustur(string bilgisayar, string url, string kimlik)
         {
-            if (!TunelPlani.Gecerli(url)) throw new ArgumentException("Tünel adresi geçersiz.");
+            if (!Gecerli(url)) throw new ArgumentException("Tünel adresi geçersiz.");
             if (string.IsNullOrWhiteSpace(bilgisayar) || string.IsNullOrWhiteSpace(kimlik) ||
                 (bilgisayar + kimlik).Any(char.IsControl))
                 throw new ArgumentException("Bilgisayar veya hesap adı geçersiz.");
             var sunucu = url.Substring("https://".Length);
             var kullanici = kimlik.Split('\\').Last();
-            var ssh = $"ssh -o ProxyCommand=\"cloudflared access ssh --hostname {sunucu}\" \"{kullanici}@{sunucu}\"";
+            // baglan.py TUNEL ve KULLANICI satırlarını okur. Kayıtta hedef daima tırnaklıdır.
+            var ssh = KomutMetni(sunucu, kullanici, tirnakli: true);
             return new LogPaketi
             {
                 bilgisayar = bilgisayar,

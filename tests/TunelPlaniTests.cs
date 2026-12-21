@@ -9,11 +9,11 @@ public class TunelPlaniTests
     {
         const string alan = "bright-river-stone-lamp.trycloudflare.com";
         var metin = $"INF https://api.trycloudflare.com \n2026-12-19T08:00:00Z INF |  https://{alan}   |\r\n";
-        Assert.Equal("https://" + alan, TunelPlani.TunelUrlAyristir(metin));
+        Assert.Equal("https://" + alan, Tunel.TunelUrlAyristir(metin));
         Assert.Equal($"ssh -o ProxyCommand=\"cloudflared access ssh --hostname {alan}\" hesap@{alan}",
-            TunelPlani.SshKomutu(alan, "hesap"));
-        Assert.Throws<ArgumentException>(() => TunelPlani.SshKomutu(alan, "ad & komut"));
-        Assert.Throws<ArgumentException>(() => TunelPlani.SshKomutu(alan + ";komut", "hesap"));
+            Tunel.SshKomutu(alan, "hesap"));
+        Assert.Throws<ArgumentException>(() => Tunel.SshKomutu(alan, "ad & komut"));
+        Assert.Throws<ArgumentException>(() => Tunel.SshKomutu(alan + ";komut", "hesap"));
     }
 
     [Theory]
@@ -28,7 +28,7 @@ public class TunelPlaniTests
     [InlineData("https://a.b.trycloudflare.com")]
     public void SahteAdresiGostermez(string adres)
     {
-        Assert.Null(TunelPlani.TunelUrlAyristir(adres));
+        Assert.Null(Tunel.TunelUrlAyristir(adres));
         var durum = DestekDurumu.Olustur(new SshDurumAnlik
         {
             HizmetAcik = true,
