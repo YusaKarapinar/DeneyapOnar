@@ -26,14 +26,19 @@ namespace KartOnar
             Assert.Equal("1 kontrol tamamlandı", g.Ozet);
         }
 
-        [Fact]
-        public void OgrenciOzetindeBaglantiBeklenir()
+        [Theory]
+        [InlineData("COM portu", "Desteklenen kart takılı değil.")]
+        [InlineData("Bağlantı", "Aygıt bulunamadı.")]
+        public void OgrenciOzetindeBaglantiBeklenir(string ad, string mesaj)
         {
             var log = new CanliGunluk(ogrenci: true);
-            var satir = GunlukSatiri.Teshis("COM portu", new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", PortKontrol.KartYok));
-            log.Ekle(satir);
+            var satir = new TeshisSatiri(ad, new Sonuc(Durum.Hata, mesaj, PortKontrol.KartYok), kimlik: "port");
+            var liste = new TeshisGorunumu(new[] { satir });
+            Assert.Equal("Kart bekleniyor", liste.Baslik);
+            Assert.Contains("1 bağlantı bekleniyor", liste.Ozet);
+            log.Ekle(new OturumLogu("", liste.Satirlar));
             Assert.Contains("USB bağlantısı bekleniyor", log.YeniOzet());
-            Assert.Contains(satir, log.ToString());
+            Assert.Contains(GunlukSatiri.Teshis(ad, satir.Sonuc), log.ToString());
         }
 
         [Fact]

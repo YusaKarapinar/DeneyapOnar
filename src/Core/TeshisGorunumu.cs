@@ -12,8 +12,7 @@ namespace KartOnar
         public string Ozet { get; }
         public string Dugme => Islem == AnaIslem.Onar ? "⚒  Hepsini onar" : Islem == AnaIslem.IdeAc ? "▶  IDE’yi aç" : "↻  Yeniden tara";
         public AnaIslem Islem { get; }
-        public static bool Bekliyor(TeshisSatiri s) =>
-            s.Kimlik == "port" && s.Sonuc.TopluAtlamaNedeni == PortKontrol.KartYok;
+        public static bool Bekliyor(TeshisSatiri s) => s.KartBekliyor;
 
         private static int Sira(TeshisSatiri s) =>
             Bekliyor(s) || s.Sonuc.Durum == Durum.Uyari ? 1 : s.Sonuc.Durum == Durum.Hata ? 0 : 2;

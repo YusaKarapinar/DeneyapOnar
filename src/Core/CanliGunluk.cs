@@ -66,6 +66,12 @@ namespace KartOnar
             degisti = true;
         }
 
+        private void PortAtlandi(string saat)
+        {
+            portAtlandi = true;
+            Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
+        }
+
         private void Ozetle(string satir, ref string saat, bool onarimHatasi, ref bool hataYazildi)
         {
             if (satir.Length >= 20 && satir[10] == 'T' && satir[19] == ' ' &&
@@ -81,13 +87,6 @@ namespace KartOnar
             else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
             {
                 bool hata = sonuc[1] == "Hata";
-                if (hata && (portAtlandi || ogrenci) && sonuc[0] == "COM portu" &&
-                    sonuc[2].IndexOf("kart takılı değil", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    if (portAtlandi) Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
-                    else Adim(saat + "◷ Kart algılanmadı. USB bağlantısı bekleniyor.");
-                    return;
-                }
                 if (hata && hataYazildi) return;
                 hataYazildi |= hata;
                 var oneri = Regex.IsMatch(satir, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
@@ -95,15 +94,10 @@ namespace KartOnar
                     : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
                 Adim(saat + (hata ? "✕ " : "⚠ ") + sonuc[0] + "  " + sonuc[2] + "  " + oneri);
             }
+            else if (satir == GunlukSatiri.Bilgi(PortKontrol.KartYok))
+                PortAtlandi(saat);
             else if (satir.StartsWith("Bilgi: ") && satir.IndexOf("atlandı", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                if (satir.IndexOf("kart takılı değil", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    portAtlandi = true;
-                    Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
-                }
-                else Adim(saat + "– " + satir.Substring("Bilgi: ".Length));
-            }
+                Adim(saat + "– " + satir.Substring("Bilgi: ".Length));
             else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı "))
             {
                 bool indir = satir.StartsWith("İndiriliyor ");
@@ -166,8 +160,23 @@ namespace KartOnar
                 zaman = default;
                 string saat = "";
                 bool hataYazildi = false;
-                foreach (var parca in (satir ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                    Ozetle(parca, ref saat, kayit.OnarimHatasi, ref hataYazildi);
+                void MetniOzetle(string metin)
+                {
+                    foreach (var parca in (metin ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                        Ozetle(parca, ref saat, kayit.OnarimHatasi, ref hataYazildi);
+                }
+
+                MetniOzetle(kayit.Giris ?? satir);
+                if (kayit.Teshis == null) return;
+                foreach (var s in kayit.Teshis)
+                {
+                    if (s.KartBekliyor && (ogrenci || portAtlandi))
+                    {
+                        if (portAtlandi) PortAtlandi(saat);
+                        else Adim(saat + "◷ Kart algılanmadı. USB bağlantısı bekleniyor.");
+                    }
+                    else MetniOzetle(GunlukSatiri.Teshis(s.Ad, s.Sonuc));
+                }
             }
         }
 

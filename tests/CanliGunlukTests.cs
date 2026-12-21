@@ -8,6 +8,22 @@ namespace KartOnar
     public class CanliGunlukTests
     {
         [Theory]
+        [InlineData("port", "COM portu", "Kart takılı değil.", PortKontrol.KartYok, true)]
+        [InlineData("port", "Bağlantı", "Aygıt bulunamadı.", PortKontrol.KartYok, true)]
+        [InlineData("port", "COM portu", "Kart takılı değil. Port atlandı.", "Başka neden", false)]
+        [InlineData("usb", "COM portu", "Kart takılı değil.", PortKontrol.KartYok, false)]
+        public void KartBeklemeKimlikVeAtlamaNedenineBaglidir(string kimlik, string ad, string mesaj, string neden, bool bekler)
+        {
+            var satir = new TeshisSatiri(ad, new Sonuc(Durum.Hata, mesaj, neden), kimlik: kimlik);
+            var log = new CanliGunluk(ogrenci: true);
+            log.Ekle(new OturumLogu("2026-01-01T10:00:00 PC\n", new[] { satir }));
+            var ozet = log.YeniOzet();
+            Assert.Equal(bekler, ozet.Contains("USB bağlantısı bekleniyor"));
+            Assert.Equal(!bekler, ozet.Contains("✕ " + ad));
+            Assert.Equal(bekler, new TeshisGorunumu(new[] { satir }).Baslik == "Kart bekleniyor");
+        }
+
+        [Theory]
         [InlineData(UzakDestek.BekleyenKurulum, true)]
         [InlineData(UzakDestek.BekleyenKurulum, false)]
         [InlineData("Uzak destek işlemi başarısız. " + UzakDestek.BekleyenKurulum, false)]
@@ -142,8 +158,13 @@ namespace KartOnar
         public void TopluOnarimdaAtlananPortHataDegilBilgiOlarakOzetlenir()
         {
             var log = new CanliGunluk();
-            log.Ekle("2026-01-01T10:00:00 Bilgi: Kart takılı değil. Port onarımı atlandı.");
-            log.Ekle("2026-01-01T10:00:05 CP210x | Tamam | Kurulu: 11.3.0.176\r\nCOM portu | Hata | Desteklenen kart takılı değil.\r\nArduino IDE | Hata | Kurulum bulunamadı.");
+            log.Ekle("2026-01-01T10:00:00 " + GunlukSatiri.Bilgi(PortKontrol.KartYok));
+            log.Ekle(new OturumLogu("2026-01-01T10:00:05 PC\n", new[]
+            {
+                new TeshisSatiri("CP210x", new Sonuc(Durum.Tamam, "Kurulu: 11.3.0.176")),
+                new TeshisSatiri("COM portu", new Sonuc(Durum.Hata, "Desteklenen kart takılı değil.", PortKontrol.KartYok), kimlik: "port"),
+                new TeshisSatiri("Arduino IDE", new Sonuc(Durum.Hata, "Kurulum bulunamadı."))
+            }));
             var ozet = log.YeniOzet();
             Assert.Contains("– COM portu atlandı: kart takılı değil", ozet);
             Assert.DoesNotContain("✕ COM portu", ozet);

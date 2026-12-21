@@ -64,6 +64,20 @@ public class GunlukTests
         return tablo;
     }
 
+    [Fact]
+    public void AyniHamMetindeKartBeklemeYalnizTeshisNedenindenGelir()
+    {
+        var gunluk = new CanliGunluk(ogrenci: true);
+        var sonuc = new Sonuc(Durum.Hata, "Kart takılı değil.", PortKontrol.KartYok);
+        var satir = new TeshisSatiri("COM portu", sonuc, kimlik: "port");
+        var ham = GunlukSatiri.Teshis(satir.Ad, sonuc);
+        gunluk.Ekle(new OturumLogu("", new[] { satir }));
+        Assert.Equal("◷ Kart algılanmadı. USB bağlantısı bekleniyor.", gunluk.YeniOzet());
+        gunluk.Ekle(ham);
+        Assert.Contains("✕ COM portu", gunluk.YeniOzet());
+        Assert.Equal(ham + Environment.NewLine + ham + Environment.NewLine, gunluk.ToString());
+    }
+
     [Theory]
     [MemberData(nameof(Bicimler))]
     public void UreticiSatiriVeOzeti(string satir, string ozet, bool hata, string ham)

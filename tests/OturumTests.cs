@@ -179,6 +179,7 @@ public class OturumTests
         Assert.Equal(new[] { "CP210x", "CH340" }, ortam.Sistem.Calisan);
         var ozet = canli.YeniOzet();
         Assert.Contains("– COM portu atlandı: kart takılı değil", ozet);
+        Assert.Single(ozet.Split('\n'), s => s.Contains("COM portu atlandı"));
         Assert.DoesNotContain("✕ COM portu", ozet);
         Assert.DoesNotContain("✕ CH340", ozet);
         Assert.Contains("✓ CP210x hazır", ozet);
@@ -315,7 +316,7 @@ public class OturumTests
         using var iptal = new CancellationTokenSource();
         using var ortam = new SahteOrtam();
         ortam.Sistem.OnarimSonrasi = ad => ortam.Sistem.KuruluSuruculer.Add(ad);
-        var gunluk = new CanliGunluk();
+        var gunluk = new CanliGunluk(ogrenci: true);
         var oturum = new Oturum(ortam, gunluk.Ekle);
         oturum.Tara(ozetle: false);
         var sonuc = oturum.Onar(OnarimHedefi.Tumu(), _ => true, true, iptal.Token,
@@ -326,7 +327,9 @@ public class OturumTests
             });
         Assert.True(sonuc.Durduruldu);
         Assert.Equal("CP210x", Assert.Single(ortam.Sistem.Calisan));
-        Assert.Contains("10:00  ✓ CP210x hazır", gunluk.YeniOzet());
+        var ozet = gunluk.YeniOzet();
+        Assert.Contains("10:00  ✓ CP210x hazır", ozet);
+        Assert.Contains("10:00  ◷ Kart algılanmadı. USB bağlantısı bekleniyor.", ozet);
         Assert.Equal(oturum.LogMetni, gunluk.ToString());
         Assert.Single(oturum.LogMetni.Split('\n'), s => s.Contains("CP210x | Tamam"));
     }

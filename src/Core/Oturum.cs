@@ -14,6 +14,7 @@ namespace KartOnar
         public Sonuc Sonuc { get; }
         public IKontrol Kontrol { get; }
         public KontrolBolumu Bolum => Kontrol?.Bolum ?? (Kimlik == "sistem" ? KontrolBolumu.Sistem : KontrolBolumu.Kurulum);
+        public bool KartBekliyor { get; }
         public bool TopluUygun => Kontrol?.Onarilabilir == true && Sonuc?.TopluOnarimIcinUygun == true;
 
         public TeshisSatiri(string ad, Sonuc sonuc, IKontrol kontrol = null, string kimlik = null)
@@ -22,6 +23,7 @@ namespace KartOnar
             Sonuc = sonuc;
             Kontrol = kontrol;
             Kimlik = kontrol?.Kimlik ?? kimlik ?? ad;
+            KartBekliyor = Kimlik == "port" && sonuc?.TopluAtlamaNedeni == PortKontrol.KartYok;
         }
     }
 
@@ -109,8 +111,33 @@ namespace KartOnar
         public bool Ozetle { get; }
         public bool YalnizOzet { get; }
 
+        internal string Giris { get; }
+        internal IReadOnlyList<TeshisSatiri> Teshis { get; }
+
+        internal OturumLogu(string giris, IReadOnlyList<TeshisSatiri> teshis, bool ozetle = true)
+            : this(giris, ozetle: ozetle)
+        {
+            Giris = giris;
+            Teshis = teshis;
+            var metin = new StringBuilder(giris);
+            foreach (var satir in teshis)
+                metin.AppendLine(GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
+            Satir = metin.ToString().TrimEnd('\r', '\n');
+        }
+
+        internal OturumLogu OzeteAl() => new OturumLogu(this);
+
+        private OturumLogu(OturumLogu kayit)
+            : this(kayit.Satir, yalnizOzet: true)
+        {
+            Giris = kayit.Giris;
+            Teshis = kayit.Teshis;
+        }
+
         public OturumLogu(string satir, bool onarimHatasi = false, bool ozetle = true, bool yalnizOzet = false)
         {
+            Giris = null;
+            Teshis = null;
             Satir = satir;
             OnarimHatasi = onarimHatasi;
             Ozetle = ozetle;
@@ -164,10 +191,17 @@ namespace KartOnar
 
         public string Kaydet(string mesaj, bool onarimHatasi = false, bool ozetle = true)
         {
-            var satir = $"{ortam.Simdi():s} {mesaj}";
+            var kayit = new OturumLogu($"{ortam.Simdi():s} {mesaj}", onarimHatasi, ozetle);
+            Kaydet(kayit);
+            return kayit.Satir;
+        }
+
+        private void Kaydet(OturumLogu kayit)
+        {
+            var satir = kayit.Satir;
             lock (bellekLog) bellekLog.AppendLine(satir);
-            logDinleyici?.Invoke(new OturumLogu(satir, onarimHatasi, ozetle));
-            if (LogYolu == null) return satir;
+            logDinleyici?.Invoke(kayit);
+            if (LogYolu == null) return;
             try { ortam.DosyayaEkle(LogYolu, satir + Environment.NewLine); }
             catch (Exception hata)
             {
@@ -177,7 +211,6 @@ namespace KartOnar
                 logDinleyici?.Invoke(new OturumLogu(uyari));
                 logHatasi?.Invoke(uyari);
             }
-            return satir;
         }
 
         /// <summary>
@@ -214,12 +247,19 @@ namespace KartOnar
         {
             var sonuc = TaraIc(adim);
             SonTeshis = sonuc.Teshis;
-            Kaydet(sonuc.Log, onarimHatasi: false, ozetle: ozetle);
+            TeshisKaydet(sonuc, ozetle);
             guncellendi?.Invoke(sonuc.Teshis);
             return sonuc.Teshis;
         }
 
-        private (TeshisSonucu Teshis, string Log) TaraIc(Action<string> adim)
+        private OturumLogu TeshisKaydet((TeshisSonucu Teshis, string Giris) sonuc, bool ozetle)
+        {
+            var kayit = new OturumLogu($"{ortam.Simdi():s} {sonuc.Giris}", sonuc.Teshis.Satirlar, ozetle);
+            Kaydet(kayit);
+            return kayit;
+        }
+
+        private (TeshisSonucu Teshis, string Giris) TaraIc(Action<string> adim)
         {
             adim?.Invoke("Kurulum denetleniyor…");
             var metin = new StringBuilder();
@@ -254,9 +294,7 @@ namespace KartOnar
             {
                 satirlar.Add(new TeshisSatiri("Teşhis", new Sonuc(Durum.Hata, "Teşhis tamamlanamadı: " + hata.Message)));
             }
-            foreach (var satir in satirlar)
-                metin.AppendLine(GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
-            return (new TeshisSonucu(satirlar, profil, manifest, bilgi), metin.ToString().TrimEnd('\r', '\n'));
+            return (new TeshisSonucu(satirlar, profil, manifest, bilgi), metin.ToString());
         }
 
         public OnarimOturumSonucu Onar(
@@ -334,7 +372,7 @@ namespace KartOnar
             bool yenidenBaslat = false;
             bool durduruldu = false;
 
-            string bekleyenOzet = null;
+            OturumLogu? bekleyenOzet = null;
             while (aday != null && !iptal.IsCancellationRequested)
             {
                 bekleyenOzet = null;
@@ -391,7 +429,7 @@ namespace KartOnar
                 aday = hedef.Hepsi && !durduruldu && !iptal.IsCancellationRequested && !yenidenBaslat && !hedefKayboldu
                     ? Siradaki(out kalan) : null;
                 // Ara teşhisi ham logda bir kez tut. Sonraki adım başlamazsa yalnız özetini yayımla.
-                var damgaliTeshis = Kaydet(sonraki.Log, ozetle: aday == null);
+                var damgaliTeshis = TeshisKaydet(sonraki, ozetle: aday == null);
                 if (aday != null) bekleyenOzet = damgaliTeshis;
                 teshisGuncellendi?.Invoke(sonraki.Teshis);
 
@@ -409,7 +447,7 @@ namespace KartOnar
             {
                 durduruldu = true;
                 if (bekleyenOzet != null)
-                    logDinleyici?.Invoke(new OturumLogu(bekleyenOzet, ozetle: true, yalnizOzet: true));
+                    logDinleyici?.Invoke(bekleyenOzet.Value.OzeteAl());
                 const string uyari = GunlukSatiri.Durduruldu;
                 Kaydet(uyari);
                 mesaj?.Invoke(uyari);
