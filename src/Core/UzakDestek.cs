@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,7 +22,17 @@ namespace KartOnar
 
     public interface ISshOrtami
     {
-        string Ps(string kod);
+        string OpenSshDurumuOku();
+        int HizmetSorguKoduOku();
+        string HizmetYoluOku();
+        void HizmetiDurdur();
+        void HizmetiBaslat();
+        void HizmetiYenidenBaslat();
+        void HazirlikEngeliKoy();
+        void YerelAgKuraliniAyarla();
+        void YerelAgiDogrulaVeEngeliKaldir();
+        void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis);
+        void EskiAdlariGecir(string betik);
         string TunelBaslat(string protokol);
         void TunelDurdur();
         void TunelAdresiYaz(string adres);
@@ -204,12 +213,9 @@ namespace KartOnar
             log($"{ad} • çıkış 0 • {sureOlcer.ElapsedMilliseconds} ms");
         }
 
-        private void Durdur() => ortam.Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");
-
         private bool HizmetVar()
         {
-            var kod = int.Parse(ortam.Ps(@"& ""$env:SystemRoot\System32\sc.exe"" qc sshd | Out-Null
-$LASTEXITCODE"), CultureInfo.InvariantCulture);
+            var kod = ortam.HizmetSorguKoduOku();
             if (Bekliyor(null, kod)) throw new InvalidOperationException(BekleyenKurulum);
             if (kod == 1060) return false;
             if (kod != 0) throw new System.ComponentModel.Win32Exception(kod);
@@ -218,7 +224,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
 
         private void OnKontrol()
         {
-            var durum = ortam.Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State");
+            var durum = ortam.OpenSshDurumuOku();
             log("OpenSSH.Server • " + durum);
             if (Bekliyor(durum, 0) || ortam.SilinmeBayragiVar())
                 throw new InvalidOperationException(BekleyenKurulum);
@@ -247,27 +253,14 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
 
         private string HizmetYolu()
         {
-            var exe = ortam.Ps("(Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName").Trim('"');
+            var exe = ortam.HizmetYoluOku().Trim('"');
             log("sshd hizmet yolu • " + exe);
             if (!Path.IsPathRooted(exe) || !string.Equals(Path.GetFileName(exe), "sshd.exe", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("sshd.exe hizmet yolu doğrulanamadı.");
             return exe;
         }
 
-        private static string GorevOrtak(string betik) =>
-            @"$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
-                betik.Replace("'", "''") + @"""'
-$ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
-";
-
-        private void Gorevler(string betik)
-        {
-            string zaman = Bitis(saat()).UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
-            ortam.Ps(@"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
-" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null");
-        }
+        private void Gorevler(string betik) => ortam.KapanisGorevleriniKaydet(betik, Bitis(saat()));
 
         /// <summary>
         /// Eski adlı (DeneyapOnar) kuralları yeni ada taşır ve görevleri yeni kapatma betiğiyle yeniden kaydeder.
@@ -281,7 +274,7 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
                 Adim("Eski adlı SSH görevlerini ve kurallarını taşı", () =>
                 {
                     var betik = ortam.KapatBetigiHazirla();
-                    ortam.Ps(GecisBetigi(betik));
+                    ortam.EskiAdlariGecir(betik);
                 });
                 return true;
             }
@@ -298,13 +291,6 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
                     return false;
                 }
             }
-        }
-
-        internal static string GecisBetigi(string betik)
-        {
-            using (var akim = typeof(UzakDestek).Assembly.GetManifestResourceStream("ad-gecisi.ps1"))
-            using (var okuyucu = new StreamReader(akim))
-                return GorevOrtak(betik) + okuyucu.ReadToEnd();
         }
 
         public void Kapat()
@@ -329,42 +315,25 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
             Adim("OpenSSH kurulum durumunu denetle", OnKontrol);
             string betik = null;
             Adim("Kapatma betiğini hazırla", () => betik = ortam.KapatBetigiHazirla());
-            const string engel = "KartOnar-SSH-Hazirlik";
             try
             {
                 // Yerel TCP engeli, eski bir tünelin loopback erişimini kesmez.
                 ortam.TunelDurdur();
-                Adim("İlk başlatma sırasında TCP 22 erişimini engelle", () => ortam.Ps(
-                    "Get-NetFirewallRule -Name " + engel + " -ErrorAction SilentlyContinue | Remove-NetFirewallRule; " +
-                    "New-NetFirewallRule -Name " + engel + " -DisplayName " + engel +
-                    " -Action Block -Direction Inbound -Protocol TCP -LocalPort 22 -Profile Any | Out-Null"));
-                Adim("SSH dizinini güvenli hale getir", () => ortam.SshDizininiSertlestir(Durdur));
+                Adim("İlk başlatma sırasında TCP 22 erişimini engelle", ortam.HazirlikEngeliKoy);
+                Adim("SSH dizinini güvenli hale getir", () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
                 Adim("OpenSSH kurulumunu kontrol et", Kur);
-                Adim("Hizmet öncesi SSH izinlerini doğrula", () => ortam.SshDizininiSertlestir(Durdur));
+                Adim("Hizmet öncesi SSH izinlerini doğrula", () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
                 Adim("İlk yapılandırmayı oluştur", () =>
                 {
-                    if (!ortam.AyarVar) Durdur();
-                    ortam.Ps("if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }");
+                    if (!ortam.AyarVar) ortam.HizmetiDurdur();
+                    ortam.HizmetiBaslat();
                     if (!ortam.AyarVar) throw new FileNotFoundException("sshd başlatıldı ancak sshd_config oluşmadı.");
                 });
                 Adim("Anahtar, ACL ve sshd_config denetimi", () => ortam.AyarVeAnahtarYaz(Ayarla, Anahtar, HizmetYolu));
-                Adim("TCP 22 erişimini yerel ağla sınırla", () => ortam.Ps(@"
-Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object {
-    $f = $_ | Get-NetFirewallPortFilter
-    $f.Protocol -in 'TCP','6','Any' -and $f.LocalPort -contains '22'
-} | Disable-NetFirewallRule | Out-Null
-Get-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -Name KartOnar-SSH -DisplayName 'KartOnar SSH' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalPort 22 -RemoteAddress LocalSubnet | Out-Null"));
+                Adim("TCP 22 erişimini yerel ağla sınırla", ortam.YerelAgKuraliniAyarla);
                 Adim("Açılış ve süre görevlerini kaydet", () => Gorevler(betik));
-                Adim("SSH hizmetini yeniden başlat", () => ortam.Ps("Set-Service sshd -StartupType Manual; Restart-Service sshd"));
-                Adim("Yerel ağ erişimini aç", () => ortam.Ps(@"
-if ((Get-Service sshd).Status -ne 'Running') { throw 'sshd baslatilamadi' }
-if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object Enabled -ne 'True') { throw 'Windows Guvenlik Duvari kapali' }
-$kural = Get-NetFirewallRule -Name KartOnar-SSH -PolicyStore ActiveStore
-if ($kural.Enabled -ne 'True' -or ($kural | Get-NetFirewallAddressFilter).RemoteAddress -notcontains 'LocalSubnet') {
-    throw 'Yerel ag kurali dogrulanamadi'
-}
-Remove-NetFirewallRule -Name " + engel));
+                Adim("SSH hizmetini yeniden başlat", ortam.HizmetiYenidenBaslat);
+                Adim("Yerel ağ erişimini aç", ortam.YerelAgiDogrulaVeEngeliKaldir);
             }
             catch
             {

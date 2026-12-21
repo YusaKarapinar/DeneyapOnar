@@ -6,6 +6,7 @@
   <ItemGroup>
     <None Update="Sozlesme/golden/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../src/Core/*.cs" />
+    <Compile Include="../src/Destek/WindowsSshOrtami.Betikler.cs" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
     <EmbeddedResource Include="../src/Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />

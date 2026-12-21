@@ -1,0 +1,54 @@
+using System;
+using System.Globalization;
+using System.IO;
+
+namespace KartOnar
+{
+    internal sealed partial class WindowsSshOrtami
+    {
+        private static string GorevOrtak(string betik) =>
+            @"$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
+                betik.Replace("'", "''") + @"""'
+$ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+$hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+";
+
+        internal static string KapanisGorevleriBetigi(string betik, DateTimeOffset bitis)
+        {
+            string zaman = bitis.UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
+            return @"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
+" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null";
+        }
+
+        internal static string GecisBetigi(string betik)
+        {
+            using (var akim = typeof(WindowsSshOrtami).Assembly.GetManifestResourceStream("ad-gecisi.ps1"))
+            using (var okuyucu = new StreamReader(akim))
+                return GorevOrtak(betik) + okuyucu.ReadToEnd();
+        }
+
+        private const string engel = "KartOnar-SSH-Hazirlik";
+
+        internal const string HazirlikEngeliKoyBetigi = "Get-NetFirewallRule -Name " + engel + " -ErrorAction SilentlyContinue | Remove-NetFirewallRule; " +
+            "New-NetFirewallRule -Name " + engel + " -DisplayName " + engel +
+            " -Action Block -Direction Inbound -Protocol TCP -LocalPort 22 -Profile Any | Out-Null";
+
+        internal const string YerelAgKuraliniAyarlaBetigi = @"
+Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object {
+    $f = $_ | Get-NetFirewallPortFilter
+    $f.Protocol -in 'TCP','6','Any' -and $f.LocalPort -contains '22'
+} | Disable-NetFirewallRule | Out-Null
+Get-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -Name KartOnar-SSH -DisplayName 'KartOnar SSH' -Direction Inbound -Action Allow -Profile Any -Protocol TCP -LocalPort 22 -RemoteAddress LocalSubnet | Out-Null";
+
+        internal const string YerelAgiDogrulaVeEngeliKaldirBetigi = @"
+if ((Get-Service sshd).Status -ne 'Running') { throw 'sshd baslatilamadi' }
+if (Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object Enabled -ne 'True') { throw 'Windows Guvenlik Duvari kapali' }
+$kural = Get-NetFirewallRule -Name KartOnar-SSH -PolicyStore ActiveStore
+if ($kural.Enabled -ne 'True' -or ($kural | Get-NetFirewallAddressFilter).RemoteAddress -notcontains 'LocalSubnet') {
+    throw 'Yerel ag kurali dogrulanamadi'
+}
+Remove-NetFirewallRule -Name " + engel;
+    }
+}
