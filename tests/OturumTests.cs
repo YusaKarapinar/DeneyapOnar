@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using KartOnar;
 using Xunit;
 
@@ -48,6 +49,81 @@ public class OturumTests
             DosyaYaz?.Invoke(yol, satir);
             Yazilanlar.Add((yol, satir));
         }
+    }
+
+    [Fact]
+    public async Task EszamanliKayitlarBellekVeDosyadaAyniSirada()
+    {
+        using var ortam = new SahteOrtam();
+        using var basla = new Barrier(2);
+        int yazan = 0;
+        ortam.DosyaYaz = (_, _) =>
+        {
+            if (Interlocked.Increment(ref yazan) != 1) throw new IOException("Çakışma");
+            Thread.Yield();
+            Interlocked.Decrement(ref yazan);
+        };
+        var oturum = new Oturum(ortam);
+        oturum.CalismaDiziniHazirla(true);
+        Task Yaz(string ad) => Task.Run(() =>
+        {
+            basla.SignalAndWait();
+            for (int i = 0; i < 100; i++) oturum.Kaydet(ad + i);
+        });
+        await Task.WhenAll(Yaz("onarım"), Yaz("destek"));
+        Assert.NotNull(oturum.LogYolu);
+        Assert.Equal(200, ortam.Yazilanlar.Count);
+        Assert.Equal(oturum.LogMetni, string.Concat(ortam.Yazilanlar.Select(x => x.Satir)));
+    }
+
+    [Fact]
+    public void EskiYazimHatasiYeniYoluKapatmaz()
+    {
+        using var ortam = new SahteOrtam();
+        var oturum = new Oturum(ortam);
+        oturum.CalismaDiziniHazirla(true);
+        var eski = oturum.LogYolu;
+        ortam.DosyaYaz = (_, _) =>
+        {
+            oturum.LogSifirla(null);
+            oturum.CalismaDiziniHazirla(true);
+            throw new IOException("Eski dosya");
+        };
+        oturum.Kaydet("eski");
+        Assert.NotEqual(eski, oturum.LogYolu);
+        Assert.NotNull(oturum.LogYolu);
+        Assert.Empty(oturum.LogMetni);
+    }
+
+    [Fact]
+    public void DinleyiciBaskaIsParcacigindanKaydiEngellemez()
+    {
+        using var ortam = new SahteOrtam();
+        var oturum = new Oturum(ortam);
+        var ikinci = new Thread(() => oturum.Kaydet("ikinci"));
+        oturum.LogSifirla(k =>
+        {
+            if (!k.Satir.EndsWith("ilk")) return;
+            ikinci.Start();
+            Assert.True(ikinci.Join(TimeSpan.FromSeconds(5)));
+        });
+        oturum.Kaydet("ilk");
+    }
+
+    [Fact]
+    public void AcikOkuyucuylaGunlugeEklerVeTekBomYazar()
+    {
+        var yol = Path.GetTempFileName();
+        try
+        {
+            var ortam = new WindowsOturumOrtami();
+            using var okuyucu = File.Open(yol, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            ortam.DosyayaEkle(yol, "ö");
+            ortam.DosyayaEkle(yol, "ç");
+            var utf8 = System.Text.Encoding.UTF8;
+            Assert.Equal(utf8.GetPreamble().Concat(utf8.GetBytes("öç")), File.ReadAllBytes(yol));
+        }
+        finally { File.Delete(yol); }
     }
 
     [Theory]

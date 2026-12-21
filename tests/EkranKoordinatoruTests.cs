@@ -10,6 +10,46 @@ namespace KartOnar
         private readonly SurumBilgisi yeni = new SurumBilgisi("v0.5.2", false, null, null, null);
 
         [Theory]
+        [InlineData("a", "a", true, false)]
+        [InlineData("a", "a", false, true)]
+        [InlineData("a", "b", true, true)]
+        [InlineData(null, null, true, true)]
+        public void AygitTaramalariYalnizPaylasilmamisOnarimiSurdurur(string yol, string paylasilan, bool sonuc, bool surdur)
+        {
+            Assert.True(ekran.Baslat(EkranIslemi.Onar));
+            ekran.Bitir();
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.True(ekran.Baslat(EkranIslemi.Tara, aygitTaramasi: true, logYolu: yol,
+                    paylasilanYol: paylasilan, sonLog: sonuc ? new LogSonucu() : null));
+                Assert.Equal(surdur, ekran.GunluguSurdur);
+                Assert.Equal(surdur, ekran.OnarimGunlugu);
+                ekran.Bitir();
+            }
+        }
+
+        [Fact]
+        public void AcilisElleTaramaVeYeniOnarimYeniGunlukAcar()
+        {
+            void Baslat(EkranIslemi islem, bool aygit = false)
+            {
+                Assert.True(ekran.Baslat(islem, aygitTaramasi: aygit));
+                Assert.False(ekran.GunluguSurdur);
+                Assert.Equal(islem == EkranIslemi.Onar, ekran.OnarimGunlugu);
+                ekran.Bitir();
+            }
+            Baslat(EkranIslemi.Tara);
+            Assert.False(ekran.Baslat(EkranIslemi.Onar, () => false));
+            Baslat(EkranIslemi.Tara, true);
+            Baslat(EkranIslemi.Onar);
+            Assert.False(ekran.Baslat(EkranIslemi.Onar, () => false));
+            Assert.True(ekran.OnarimGunlugu);
+            Baslat(EkranIslemi.Onar);
+            Baslat(EkranIslemi.Tara);
+            Baslat(EkranIslemi.Tara, true);
+        }
+
+        [Theory]
         [InlineData("Tara", true, false)]
         [InlineData("Onar", true, true)]
         [InlineData("Guncelle", true, true)]

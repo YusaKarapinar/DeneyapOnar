@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="Sozlesme/golden/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../src/WindowsOturumOrtami.Gunluk.cs" />
     <Compile Include="../src/Core/*.cs" />
     <Compile Include="../src/Destek/WindowsSshOrtami.Betikler.cs" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />

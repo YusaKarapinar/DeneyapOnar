@@ -185,7 +185,8 @@ namespace KartOnar
         private Action<OturumLogu> logDinleyici;
 
         internal string UygulamaSurumu => ortam.UygulamaSurumu;
-        public string LogYolu { get; private set; }
+        private string logYolu;
+        public string LogYolu { get { lock (bellekLog) return logYolu; } }
         public TeshisSonucu SonTeshis { get; private set; }
         public string LogMetni { get { lock (bellekLog) return bellekLog.ToString(); } }
 
@@ -198,9 +199,12 @@ namespace KartOnar
 
         public void LogSifirla(Action<OturumLogu> dinleyici)
         {
-            lock (bellekLog) bellekLog.Clear();
-            LogYolu = null;
-            logDinleyici = dinleyici;
+            lock (bellekLog)
+            {
+                bellekLog.Clear();
+                logYolu = null;
+                logDinleyici = dinleyici;
+            }
         }
 
         public string Kaydet(string mesaj, bool onarimHatasi = false, bool ozetle = true)
@@ -212,17 +216,31 @@ namespace KartOnar
 
         private void Kaydet(OturumLogu kayit)
         {
-            var satir = kayit.Satir;
-            lock (bellekLog) bellekLog.AppendLine(satir);
-            logDinleyici?.Invoke(kayit);
-            if (LogYolu == null) return;
-            try { ortam.DosyayaEkle(LogYolu, satir + Environment.NewLine); }
-            catch (Exception hata)
+            Action<OturumLogu> dinleyici;
+            string uyari = null;
+            lock (bellekLog)
             {
-                LogYolu = null;
-                var uyari = GunlukSatiri.LogHatasi(hata.Message);
-                lock (bellekLog) bellekLog.AppendLine(uyari);
-                logDinleyici?.Invoke(new OturumLogu(uyari));
+                dinleyici = logDinleyici;
+                bellekLog.AppendLine(kayit.Satir);
+                var yol = logYolu;
+                if (yol != null)
+                {
+                    try { ortam.DosyayaEkle(yol, kayit.Satir + Environment.NewLine); }
+                    catch (Exception hata)
+                    {
+                        if (logYolu == yol)
+                        {
+                            logYolu = null;
+                            uyari = GunlukSatiri.LogHatasi(hata.Message);
+                            bellekLog.AppendLine(uyari);
+                        }
+                    }
+                }
+            }
+            dinleyici?.Invoke(kayit);
+            if (uyari != null)
+            {
+                dinleyici?.Invoke(new OturumLogu(uyari));
                 logHatasi?.Invoke(uyari);
             }
         }
@@ -233,14 +251,18 @@ namespace KartOnar
         /// </summary>
         public bool CalismaDiziniHazirla(bool yazan, bool yeniLogDosyasi = true, Action<string> uyari = null)
         {
-            var oncekiYol = LogYolu;
-            LogYolu = null;
             try
             {
+                string yol;
+                lock (bellekLog)
+                {
+                    yol = logYolu;
+                    logYolu = null;
+                }
+                // Hazırlık uzun sürebilir; kilit altında çalışırsa kayıt yazan arayüzü dondurur.
                 var hazirlik = ortam.CalismaDiziniHazirla();
-                LogYolu = yeniLogDosyasi
-                    ? Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()))
-                    : oncekiYol;
+                if (yeniLogDosyasi) yol = Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()));
+                lock (bellekLog) logYolu = yol;
                 if (hazirlik != null)
                     foreach (var satir in hazirlik) Kaydet(satir);
                 return true;
