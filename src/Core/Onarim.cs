@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Text;
 using System.Linq;
 using System.Threading;
@@ -25,6 +24,7 @@ namespace KartOnar
 
     public sealed class OnarimMotoru
     {
+        private readonly ArduinoAraclari arduino;
         private readonly Profil profil;
         private readonly Manifest manifest;
         private readonly ISistem sistem;
@@ -41,6 +41,7 @@ namespace KartOnar
             IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli,
             Action<IndirmeDurumu> indirme = null, Action<TimeSpan> kalpAtisi = null)
         {
+            arduino = new ArduinoAraclari(profil, manifest, sistem, ortam, log, indirme);
             this.profil = profil;
             this.manifest = manifest;
             this.sistem = sistem;
@@ -66,14 +67,6 @@ namespace KartOnar
                 finally { adim(ad + " • " + sure.ElapsedMilliseconds + " ms"); }
             };
 
-        private PaketDeposu Depo(CancellationToken iptal) =>
-            new PaketDeposu(ortam.PayloadDizini, Path.Combine(ortam.KorumaliKok, "cache"), (url, hedef) =>
-            {
-                log(GunlukSatiri.Indiriliyor(url));
-                var boyut = manifest.packages.FirstOrDefault(p => p.url == url.OriginalString)?.size;
-                ortam.Indir(url, hedef, iptal, indirme, boyut);
-            }, indirme, iptal);
-
         private void IdeKapat() => ortam.SurecleriKapat(new[] { "Arduino IDE", "arduino-ide", "arduino-cli" },
             "IDE dosyaları değiştirilecek.", sor, log);
 
@@ -84,7 +77,7 @@ namespace KartOnar
             yap("Ayarlar ve önbellek yedekleniyor", AyarlariYedekle);
             if (IdeSaglam()) return;
             string msi = null;
-            yap("IDE kurucusu doğrulanıyor", () => msi = Depo(iptal).Al(manifest.Bul("arduino-ide")));
+            yap("IDE kurucusu doğrulanıyor", () => msi = arduino.Depo(iptal).Al(manifest.Bul("arduino-ide")));
             // Kaldırma ile yeniden kurma arasında iptal edilmez.
             yap("IDE yeniden kuruluyor", () => { Kaldir(); Kur(msi); });
         }
@@ -125,7 +118,7 @@ namespace KartOnar
                     Path.Combine(profil.Arduino15, "staging"), Path.Combine(profil.Yerel, "arduino") })
                     if (Directory.Exists(yol)) islem.Al(yol, Path.Combine(yedek, Path.GetFileName(yol)));
                 var ayar = Path.Combine(profil.Kok, ".arduinoIDE");
-                Dizin(ayar);
+                arduino.Dizin(ayar);
                 var yaml = Yollar.Yazilabilir(profil, Path.Combine(ayar, "arduino-cli.yaml"));
                 using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
                     dosya.WriteLine("board_manager:\n  additional_urls:\n    - " + manifest.Bul("deneyap:esp32").index);
@@ -150,9 +143,6 @@ namespace KartOnar
         private const string TumKullanicilar = " ALLUSERS=1";
         private const string Nsis = "/S";
 
-        private IEnumerable<string> IdeDizinleri() => sistem.IdeKurulumlari()
-            .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
-
         private void Kaldir()
         {
             var msi = ortam.SistemAraci("msiexec.exe");
@@ -167,7 +157,7 @@ namespace KartOnar
                     YenidenBaslat |= komut.Calistir(new KomutIstegi(KomutAraci.MsiKaldir, msi, "/x " + guid.ToString("B") + Sessiz)
                     { KalpAtisi = kalpAtisi, KullaniciOturumu = kayit.KullaniciKapsami }).YenidenBaslat;
             }
-            foreach (var dizin in new[] { profil.IdeKurulum, ortam.GenelIdeDizini }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var dizin in new[] { profil.IdeKurulum, ortam.GenelIdeDizini }.Concat(arduino.IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 var exe = Path.Combine(dizin, "Uninstall Arduino IDE.exe");
                 if (!File.Exists(exe)) continue;
@@ -190,66 +180,9 @@ namespace KartOnar
             if (!YenidenBaslat && !HedefIdeVar()) throw new IOException("IDE kurulumu doğrulanamadı.");
         }
 
-        internal string[] KutuphaneEksikleri() =>
-            KutuphaneKomutlari(CancellationToken.None, null);
-
         internal void KutuphaneleriOnar(CancellationToken iptal, Action<string> adim) =>
-            KutuphaneKomutlari(iptal, AdimYurutucu(iptal, adim));
-
-        private string[] KutuphaneKomutlari(CancellationToken iptal, Action<string, Action> yap)
-        {
-            var depo = Depo(iptal);
-            if (depo.Cevrimdisi) throw new InvalidOperationException("Çevrimdışı kütüphane onarımı desteklenmiyor.");
-            if (profil.YoneticiyeDonuldu) throw new InvalidOperationException("Hedef oturum belirlenemedi.");
-            Yollar.BaglantiEngelle(Path.Combine(Yollar.Eskiz(profil), "libraries"));
-            if (yap == null && !Directory.Exists(Path.Combine(Yollar.Eskiz(profil), "libraries")))
-                return manifest.kutuphaneler;
-            var cli = Cli(depo);
-            Dizin(profil.Arduino15);
-            var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
-            KomutSonucu Calistir(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
-                "--config-file \"" + yaml + "\" lib " + arg)
-            {
-                KullaniciOturumu = true,
-                KalpAtisi = kalpAtisi,
-                CiktiyiLogla = arg != "list --json"
-            });
-            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
-                dosya.Write(Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
-            try
-            {
-                var eksik = KutuphaneKontrol.Eksikler(manifest.kutuphaneler, Calistir("list --json").Cikti);
-                if (yap == null || eksik.Length == 0) return eksik;
-                yap("Kütüphane dizini güncelleniyor", () => Calistir("update-index"));
-                foreach (var ad in eksik)
-                    yap(ad + " kuruluyor", () => Calistir("install --no-overwrite \"" + ad + "\""));
-                return eksik;
-            }
-            finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
-        }
-
-        private string Cli(PaketDeposu depo)
-        {
-            foreach (var dizin in new[] { ortam.GenelIdeDizini, profil.IdeKurulum }.Concat(IdeDizinleri()).Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                var cli = Path.Combine(dizin, "resources", "app", "lib", "backend", "resources", "arduino-cli.exe");
-                Yollar.BaglantiEngelle(cli);
-                if (File.Exists(cli)) return cli;
-            }
-            var zip = depo.Al(manifest.Bul("arduino-cli"));
-            var hedef = Path.Combine(Path.GetDirectoryName(zip), "arduino-cli.exe");
-            Yollar.BaglantiEngelle(hedef);
-            if (File.Exists(hedef)) File.Delete(hedef);
-            using (var arsiv = ZipFile.OpenRead(zip))
-                arsiv.Entries.Single(e => e.Name == "arduino-cli.exe").ExtractToFile(hedef);
-            return hedef;
-        }
-
-        private void Dizin(string yol)
-        {
-            Yollar.Yazilabilir(profil, yol);
-            ortam.OgrenciDiziniHazirla(yol, profil.Sid);
-        }
+            new AtolyeKutuphaneleri(profil, manifest, komut, arduino, iptal, kalpAtisi)
+                .Onar(AdimYurutucu(iptal, adim));
 
         private void Kopyala(string kaynak, string hedef, string sha, YedekIslemi islem)
         {
@@ -300,7 +233,7 @@ namespace KartOnar
             string cab = null;
             yap(paket.id + " sürücü paketi doğrulanıyor", () =>
             {
-                cab = Depo(iptal).Al(paket);
+                cab = arduino.Depo(iptal).Al(paket);
                 log(GunlukSatiri.Dogrulandi(cab));
             });
             yap(GunlukSatiri.Kuruluyor(paket.id), () => SurucuKur(paket, cab));
@@ -371,13 +304,13 @@ namespace KartOnar
             Func<string, Stream> dizinAc)
         {
             Yollar.BaglantiEngelle(profil.Arduino15);
-            var depo = Depo(iptal);
-            var cli = Cli(depo);
+            var depo = arduino.Depo(iptal);
+            var cli = arduino.Cli(depo);
             var arsiv = depo.Al(paket);
             log(GunlukSatiri.Dogrulandi(arsiv));
             var staging = Path.Combine(profil.Arduino15, "staging", "packages");
-            Dizin(profil.Arduino15);
-            Dizin(staging);
+            arduino.Dizin(profil.Arduino15);
+            arduino.Dizin(staging);
             var index = manifest.Bul("deneyap:esp32").index;
             if (depo.Cevrimdisi)
             {

@@ -32,7 +32,9 @@ public class OturumTests
         public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
         public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem) =>
-            new(false, () => [], profil.YoneticiyeDonuldu);
+            Sistem.KutuphaneJson == null ? new(false, () => [], profil.YoneticiyeDonuldu)
+                : new AtolyeKutuphaneleri(profil, manifest, Sistem,
+                    new ArduinoAraclari(profil, manifest, sistem, Sistem, _ => { }), default).Kontrol();
         public bool ManifestHatasi;
         public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Sistem.Liste;
         public ISistem SistemOlustur(Manifest manifest, Profil profil) { Sistem.Hedef = profil; return Sistem; }
@@ -158,6 +160,48 @@ public class OturumTests
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Arduino IDE" && s.Sonuc.Durum == Durum.Uyari && s.Sonuc.Mesaj.Contains("Okunamadı"));
         Assert.Contains(sonuc.Satirlar, s => s.Kimlik == "kutuphaneler" && !s.Kontrol.Onarilabilir);
         Assert.Equal(11, sonuc.Satirlar.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KutuphaneOnarimiGuncelEksikleriKurar(bool eksikKaldi)
+    {
+        using var ortam = new SahteOrtam();
+        var sistem = ortam.Sistem;
+        Directory.CreateDirectory(Path.Combine(Yollar.Eskiz(ortam.Profil), "libraries"));
+        sistem.Liste.kutuphaneler = ["Servo", "LCD"];
+        sistem.KutuphaneJson = """{"installed_libraries":[{"library":{"name":"Servo","location":"builtin"}}]}""";
+        var oturum = new Oturum(ortam);
+        var ilk = oturum.Tara().Satirlar.Single(s => s.Kimlik == "kutuphaneler");
+        Assert.Equal("Eksik: Servo, LCD", ilk.Sonuc.Mesaj);
+        Assert.EndsWith(" lib list --json", Assert.Single(sistem.Komutlar).Arguman);
+
+        const string tam = """
+            {"installed_libraries":[{"library":{"name":"servo","location":"user","version":"0.1"}},
+                                    {"library":{"name":"LCD","location":"user"}}]}
+            """;
+        sistem.KutuphaneJson = eksikKaldi
+            ? """{"installed_libraries":[{"library":{"name":"servo","location":"user","version":"0.1"}}]}"""
+            : tam;
+        sistem.Komutta = k =>
+        {
+            if (k.Arguman.Contains(" lib install ")) sistem.KutuphaneJson = tam;
+        };
+        oturum.Onar(OnarimHedefi.Tek("kutuphaneler"), _ => true, false, default);
+
+        string[] beklenen = eksikKaldi
+            ? ["list --json", "list --json", "update-index", "install --no-overwrite \"LCD\"", "list --json"]
+            : ["list --json", "list --json", "list --json"];
+        Assert.Equal(beklenen, sistem.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
+        Assert.All(sistem.Komutlar, k =>
+        {
+            Assert.True(k.KullaniciOturumu);
+            if (k.Arguman.EndsWith("list --json")) Assert.False(k.CiktiyiLogla);
+        });
+        Assert.DoesNotContain("installed_libraries", oturum.LogMetni);
+        Assert.Equal(Durum.Tamam, oturum.SonTeshis.Satirlar.Single(s => s.Kimlik == "kutuphaneler").Sonuc.Durum);
+        Assert.Empty(Directory.GetFiles(ortam.Profil.Arduino15, "*.yaml"));
     }
 
     [Fact]

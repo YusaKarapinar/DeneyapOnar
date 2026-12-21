@@ -31,6 +31,34 @@ public class KutuphaneTests
         Assert.Equal(Durum.Bilgi, kontrol.Calistir().Durum);
     }
 
+    [Theory]
+    [InlineData(true, Durum.Bilgi)]
+    [InlineData(false, Durum.Uyari)]
+    public void UygunOlmayanOturumdaKomutCalismaz(bool cevrimdisi, Durum beklenen)
+    {
+        using var ortam = new OnarimOrtami();
+        if (cevrimdisi) Directory.CreateDirectory(ortam.PayloadDizini);
+        else ortam.Hedef = new Profil("admin", "S-1-5-21-9", ortam.Hedef.Kok, yoneticiyeDonuldu: true);
+        Directory.CreateDirectory(Path.Combine(Yollar.Eskiz(ortam.Hedef), "libraries"));
+        var arduino = new ArduinoAraclari(ortam.Hedef, ortam.Liste, ortam, ortam, ortam.Log);
+        var kontrol = new AtolyeKutuphaneleri(ortam.Hedef, ortam.Liste, ortam, arduino, default).Kontrol();
+
+        Assert.False(kontrol.Onarilabilir);
+        Assert.Equal(beklenen, kontrol.Calistir().Durum);
+        Assert.Throws<InvalidOperationException>(() => ortam.Motor().KutuphaneleriOnar(default, _ => { }));
+        Assert.Empty(ortam.Komutlar);
+    }
+
+    [Fact]
+    public void ListelemeHatasindaYamlSilinir()
+    {
+        using var ortam = new OnarimOrtami();
+        ortam.CikisKodlari[KomutAraci.ArduinoCli] = 1;
+        Assert.Throws<InvalidOperationException>(() => ortam.Motor().KutuphaneleriOnar(default, _ => { }));
+        Assert.EndsWith(" lib list --json", Assert.Single(ortam.Komutlar).Arguman);
+        Assert.Empty(Directory.GetFiles(ortam.Hedef.Arduino15, "*.yaml"));
+    }
+
     [Fact]
     public void YalnizEksigiOturumdaKurar()
     {
