@@ -46,6 +46,41 @@ public sealed class KartOnarimTests
         }
     }
 
+    private static string IdeCliYaz(string dizin)
+    {
+        var cli = Path.Combine(dizin, "resources", "app", "lib", "backend", "resources", "arduino-cli.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(cli));
+        File.WriteAllText(cli, "ide");
+        return cli;
+    }
+
+    [Theory]
+    [InlineData("2.3.2", false)]
+    [InlineData("2.3.3", true)]
+    [InlineData(null, true)]
+    [InlineData("bilinmiyor", true)]
+    public void ProfilIdeSurumuneGoreCliSecilir(string surum, bool ide)
+    {
+        using var o = new OnarimOrtami();
+        var cli = IdeCliYaz(o.Hedef.IdeKurulum);
+        o.Kurulumlar = [new IdeKurulum(o.Hedef.IdeKurulum.ToUpperInvariant() + "\\", surum)];
+        var araclar = new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log);
+        var secilen = araclar.Cli(araclar.Depo(default));
+        if (ide) Assert.Equal(cli, secilen);
+        else Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(secilen));
+    }
+
+    [Fact]
+    public void EskiGenelIdeAtlanipYeniProfilCliSecilir()
+    {
+        using var o = new OnarimOrtami();
+        IdeCliYaz(o.GenelIdeDizini);
+        var cli = IdeCliYaz(o.Hedef.IdeKurulum);
+        o.Kurulumlar = [new IdeKurulum(o.GenelIdeDizini, "2.3.2"), new IdeKurulum(o.Hedef.IdeKurulum, "2.3.4")];
+        var araclar = new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log);
+        Assert.Equal(cli, araclar.Cli(araclar.Depo(default)));
+    }
+
     private static void Kart(OnarimOrtami o) =>
         o.Motor().Calistir(new PaketKontrol(o, o.Liste.Bul("deneyap:esp32")), default, o.Gunluk.Add);
 
