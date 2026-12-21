@@ -24,6 +24,7 @@ namespace KartOnar
         public static string DestekBitti(bool ac) => ac ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
         public static string DestekHatasi(string ad, long ms, string hata) => $"{ad} başarısız • {ms} ms • {hata}";
         public static string KapatmaHatasi(string hata) => "Acil kapatma başarısız: " + hata;
+        public static string LogGonderildi(string kod) => "Log gönderildi: " + kod;
         public static string DestekKodu(string kod) => "Destek kodu alındı: " + kod;
         public static string DestekKoduYok(string neden) => "Destek kodu alınamadı, tünel adresi kullanılabilir (" + neden + ").";
     }

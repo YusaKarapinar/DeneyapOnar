@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -36,9 +37,32 @@ namespace KartOnar
             @"(?<on>(?:kullanıcı|kullanici|user(?:name)?)\s*(?:adı)?\s*[:=]\s*)(?<ad>[^\s|•,;]+)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+        private static readonly Regex GizliKod = new Regex(
+            "(?:" + Regex.Escape(GunlukSatiri.LogGonderildi("")) + "|" + Regex.Escape(GunlukSatiri.DestekKodu("")) + @")\S+");
+        private static readonly Regex TunelAdresi = new Regex(
+            @"(?<![a-z0-9-])(?:https?://)?" + Tunel.Alan, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        internal static string OncekiLogYolu(IEnumerable<string> yollar, string haric) =>
+            yollar.Where(y => !string.Equals(y, haric, StringComparison.OrdinalIgnoreCase) && Oturum.OturumLogu(Path.GetFileName(y)))
+                .OrderByDescending(y => Path.GetFileName(y), StringComparer.Ordinal).FirstOrDefault();
+
+        internal static string LogSonu(Stream akim)
+        {
+            const int sinir = 64 * 1024;
+            bool kirpildi = akim.Length > sinir;
+            if (kirpildi) akim.Seek(-sinir, SeekOrigin.End);
+            using (var okuyucu = new StreamReader(akim, Encoding.UTF8, true, 1024, leaveOpen: true))
+            {
+                if (kirpildi) okuyucu.ReadLine();
+                return okuyucu.ReadToEnd();
+            }
+        }
+
         public static string Gizle(string metin, IEnumerable<string> hesaplar, IEnumerable<string> yollar)
         {
             if (string.IsNullOrEmpty(metin)) return metin ?? "";
+            metin = GizliKod.Replace(metin, "<kod>");
+            metin = TunelAdresi.Replace(metin, "<tünel>");
             var adlar = (hesaplar ?? Enumerable.Empty<string>()).Where(h => !string.IsNullOrWhiteSpace(h)).ToArray();
             // Önce ALAN\ad biçiminin tamamı; PC adı bu biçim dışında görünür kalır.
             foreach (var hesap in adlar.Where(h => h.Contains('\\')).OrderByDescending(h => h.Length))
@@ -146,9 +170,7 @@ namespace KartOnar
             if (teshis.Count == 0) { teshisMetni.Append("_Teşhis yok._\n"); butce -= Uzunluk("_Teşhis yok._\n"); }
 
             // Log sondan eklenir; eski satırlar atılır.
-            // Önceki oturumun paylaşım kodu da otomatik olarak taslağa girmemeli.
-            var temizLog = Regex.Replace(b.Log ?? "", @"Log gönderildi: [A-Z2-9]{6}\b", "Log gönderildi.");
-            var log = Gizli(temizLog).TrimEnd('\n').Split('\n').Where(s => s.Trim().Length > 0)
+            var log = Gizli(b.Log).TrimEnd('\n').Split('\n').Where(s => s.Trim().Length > 0)
                 .Select(s => Kisalt(s.Replace("```", "'''"), LogSatirSiniri)).ToArray();
             var son = new List<string>();
             string Kirpma(int alinan) => "_Log kırpıldı: son " + alinan + " / " + log.Length + " satır._\n";

@@ -41,18 +41,12 @@ namespace KartOnar
         {
             try
             {
-                var dosya = new DirectoryInfo(LogDizini).EnumerateFiles("*.log")
-                    .Where(f => haric == null || !string.Equals(f.FullName, Path.GetFullPath(haric), StringComparison.OrdinalIgnoreCase))
-                    .OrderByDescending(f => f.Name, StringComparer.Ordinal).FirstOrDefault();
+                var dosya = SorunBildirimi.OncekiLogYolu(Directory.EnumerateFiles(Path.GetFullPath(LogDizini), "*.log"),
+                    haric == null ? null : Path.GetFullPath(haric));
                 if (dosya == null) return "";
-                Yollar.BaglantiEngelle(dosya.FullName);
-                using (var akim = new FileStream(dosya.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    const int sinir = 64 * 1024;
-                    if (akim.Length > sinir) akim.Seek(-sinir, SeekOrigin.End);
-                    using (var okuyucu = new StreamReader(akim, Encoding.UTF8))
-                        return "--- Önceki log: " + dosya.Name + " ---\n" + okuyucu.ReadToEnd() + "\n--- Bu oturum ---\n";
-                }
+                Yollar.BaglantiEngelle(dosya);
+                using (var akim = new FileStream(dosya, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    return "--- Önceki log: " + Path.GetFileName(dosya) + " ---\n" + SorunBildirimi.LogSonu(akim) + "\n--- Bu oturum ---\n";
             }
             catch (Exception hata) { return "Önceki log okunamadı: " + hata.GetType().Name + "\n"; }
         }
