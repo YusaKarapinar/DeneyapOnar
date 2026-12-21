@@ -143,6 +143,7 @@ namespace KartOnar
         private readonly Action<string> logHatasi;
         private Action<OturumLogu> logDinleyici;
 
+        internal string UygulamaSurumu => ortam.UygulamaSurumu;
         public string LogYolu { get; private set; }
         public TeshisSonucu SonTeshis { get; private set; }
         public string LogMetni { get { lock (bellekLog) return bellekLog.ToString(); } }
