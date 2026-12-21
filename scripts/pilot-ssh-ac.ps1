@@ -3,7 +3,7 @@
 #   irm https://yusakarapinar.github.io/KartOnar/ac.txt | iex
 # Yaptiklari: resmi Win32-OpenSSH MSI'i indirir (SHA256 dogrulanir), yalniz egitmen anahtariyla
 # girisi acar, firewall'u yalniz yerel aga acar, 2 saat sonra veya yeniden baslatmada SSH'yi
-# kendiliginden kapatir. Hata olursa SSH'yi kapali birakir.
+# kendiliginden kapatir. Hazirlik hatasinda SSH'yi kapatmayi dener.
 # Istege bagli: .\pilot-ssh-ac.ps1 -Tunel -Protokol http2
 # Hemen kapatma: Start-ScheduledTask -TaskName KartOnar-SSH-Sure
 param([switch]$Tunel, [ValidateSet('auto','http2')][string]$Protokol = 'auto', [switch]$AdresDondur)
@@ -111,11 +111,6 @@ function KorumaliYol([string]$yol, [switch]$Dosya) {
             throw "Guvenilmeyen yazma izni: $yol"
         }
     }
-}
-
-function Kapat {
-    Stop-Service sshd -Force -ErrorAction SilentlyContinue
-    Disable-NetFirewallRule -Name 'KartOnar-SSH' -ErrorAction SilentlyContinue
 }
 
 $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -247,12 +242,18 @@ try {
     }
     Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
 } catch {
-    Kapat
-    Remove-NetFirewallRule -Name $Engel -ErrorAction SilentlyContinue
-    if ($AdresDondur) { throw }
-    Write-Host ''
-    Write-Host "HATA: $_" -ForegroundColor Red
-    Write-Host 'SSH kapali birakildi.' -ForegroundColor Red
+    $ilkHata = $_
+    if (!$AdresDondur) {
+        Write-Host ''
+        Write-Host "HATA: $ilkHata" -ForegroundColor Red
+    }
+    try {
+        & ([scriptblock]::Create($kapat))
+        Write-Host 'SSH kapali birakildi.' -ForegroundColor Red
+    } catch {
+        Write-Warning "SSH kapatilamadi. Port 22 engeli yerinde birakildi. Hata: $_" -WarningAction Continue
+    }
+    if ($AdresDondur) { throw $ilkHata }
     return
 }
 
