@@ -13,9 +13,12 @@ namespace KartOnar
         private readonly ILogAktarici aktarici;
         private readonly string kok;
         private readonly Func<SistemBilgisi> windowsOku;
+        private readonly AtolyeBilgisi atolye;
 
-        internal LogAktarimi(Oturum oturum, ILogAktarici aktarici, string kok, Func<SistemBilgisi> windowsOku)
+        internal LogAktarimi(Oturum oturum, ILogAktarici aktarici, string kok, Func<SistemBilgisi> windowsOku,
+            AtolyeBilgisi atolye = null)
         {
+            this.atolye = atolye ?? AtolyeBilgisi.Bos;
             this.oturum = oturum;
             this.aktarici = aktarici;
             this.kok = kok;
@@ -36,6 +39,9 @@ namespace KartOnar
                 commit = oturum.UygulamaSurumu,
                 windows = (t?.Sistem ?? windowsOku()).Surum,
                 log = metin,
+                // Ham günlüğe yazılmaz; böylece GitHub bildirimine de girmez.
+                numara = atolye.Numara,
+                kimlik = atolye.Kimlik,
                 teshis = t.Satirlar.Select(s => new LogPaketi.Satir
                 { ad = s.Ad, durum = s.Sonuc.Durum.ToString(), mesaj = s.Sonuc.Mesaj ?? "" }).ToArray()
             };
@@ -61,7 +67,8 @@ namespace KartOnar
 
             internal string Ozet(string sunucu) =>
                 "Maskelenmeden gönderilecek bilgiler\n" +
-                "• Bilgisayar adı, Windows ve KartOnar sürümleri\n" +
+                "• Bilgisayar adı, atölye numarası ve kurulum kimliği\n" +
+                "• Windows ve KartOnar sürümleri\n" +
                 "• Teşhis sonuçları ve bu oturumun teknik günlüğü\n" +
                 "• Günlükte yer alabilecek kullanıcı adı ve dosya yolları\n" +
                 (EkSayisi > 0 ? $"• Kuyruktan {EkSayisi} ek kayıt\n" : "") +

@@ -110,7 +110,7 @@ async function yukle(request, env, origin) {
     });
     if (izin.status === 409) continue;
     if (izin.status !== 201) return hata(izin.status);
-    const { bilgisayar, surum, teshis = [] } = paket;
+    const { bilgisayar, surum, numara, kimlik, teshis = [] } = paket;
     const metadata = {
       kod,
       bilgisayar,
@@ -118,6 +118,8 @@ async function yukle(request, env, origin) {
       zaman: new Date().toISOString(),
       boyut,
       hataSayisi: teshis.filter((s) => s.durum === "Hata").length,
+      ...(numara != null && { numara }),
+      ...(kimlik != null && { kimlik }),
     };
     await env.LOGS.put("log:" + kod, json, { expirationTtl: hafta, metadata });
     return Response.json(
@@ -145,7 +147,9 @@ async function istek(request, env) {
   if (pathname === "/liste") {
     if (!(await yetkili(request, env.EGITMEN_ANAHTARI))) return hata(401);
     const liste = [];
-    const sinir = Date.now() - 2 * 60 * 60 * 1000;
+    const tumu = searchParams.has("tumu");
+    // Süresi yenilenen destek yeni kayıt göndermez; tam liste tünelin en uzun ömrünü kapsar.
+    const sinir = Date.now() - (tumu ? 6 : 2) * 60 * 60 * 1000;
     let cursor;
     do {
       const sayfa = await env.LOGS.list({ prefix: "log:", cursor });
@@ -157,7 +161,7 @@ async function istek(request, env) {
       cursor = sayfa.cursor;
     } while (cursor);
     liste.sort((a, b) => b.zaman.localeCompare(a.zaman));
-    return Response.json(searchParams.has("tumu") ? liste : liste.slice(0, 50));
+    return Response.json(tumu ? liste : liste.slice(0, 50));
   }
   if (!pathname.startsWith("/log/")) return hata(404);
   let kod;

@@ -23,6 +23,8 @@ Güçlü, rastgele eğitmen anahtarını yalnız Wrangler istemine girin. Worker
 python tools/log-kutusu/indir.py https://kartonar-log.HESAP.workers.dev
 ```
 
-Arşiv `~/KartOnarLoglar/<UTC tarihi>/<PC>-<KOD>.log` altındadır. Ham loglar kişisel bilgi içerebilir. Arşive erişimi sınırlayın. Kodu bilen herkes kaydı yedi gün okuyabilir. KV çoğaltması nedeniyle yeni kod başka bir bölgede hemen görünmeyebilir.
+Arşiv `~/KartOnarLoglar/<UTC tarihi>/<PC>-<KOD>.log` altındadır. Kayıtta atölye numarası ve kurulum kimliği varsa ad `PC12-<PC>-<kimliğin ilk 8 karakteri>-<KOD>.log` olur. Böylece aynı numarayı veya Windows adını taşıyan bilgisayarların kayıtları karışmaz. Ham loglar kişisel bilgi içerebilir. Arşive erişimi sınırlayın. Kodu bilen herkes kaydı yedi gün okuyabilir. KV çoğaltması nedeniyle yeni kod başka bir bölgede hemen görünmeyebilir.
 
 [Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) yalnız 10 ve 60 saniyeyi destekler. IP başına yükleme ve okuma için ayrı ayrı dakikada 60 istek sınırı uygulanır. Geçerli biçimdeki kodlar, kayıt bulunmasa da sayılır. Geçerli eğitmen anahtarıyla yapılan okumalar bu sınırdan muaftır. [KV aynı anahtara saniyede bir yazımla sınırlıdır](https://developers.cloudflare.com/kv/platform/limits/). Eşzamanlı sınıf yüklemelerinde sayaç kaybını önlemek için tek SQLite Durable Object kodu ayırır, son 10 dakikada IP başına 60 ve UTC gününde toplam 500 kabul sınırı uygular. KV yazımı başarısız olursa ayrılan hak yine sayılır. Log gövdesi ve liste metadatası yalnız KV'de 7 gün saklanır. Wrangler ilk dağıtımda nesneyi otomatik oluşturur.
+
+Paketteki `numara` (1–999), `kimlik` (32 onaltılık karakter) ve tünel kaydındaki `bitis` (Unix saniyesi) alanları isteğe bağlıdır. Numarasız eski kayıtlar geçerlidir. Bu alanları tanımayan eski worker kaydı yine saklar, ancak `/liste` sonucunda ve sayfada göstermez. `scripts/baglan.py` alanları kaydın kendisinden okur, bu nedenle eski worker ile de çalışır.

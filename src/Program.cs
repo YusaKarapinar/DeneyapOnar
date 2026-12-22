@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -47,12 +46,13 @@ namespace KartOnar
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
             uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
-                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"),
-                DestekAdimi, DestekIndirmesi);
+                WindowsAtolye.Hesap, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"),
+                DestekAdimi, DestekIndirmesi, WindowsAtolye.Dosya.Oku, WindowsAtolye.Duyuru);
             uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
             Icon = UygulamaSimgesi;
+            AtolyeyiGoster(WindowsAtolye.Dosya.Oku());
             ArayuzuKur();
             TaramaSatirlariniGoster();
             guncelle.Click += async (s, e) => await (ekran.HedefSurum == null ? SurumDenetle(true) : Guncelle());
@@ -69,6 +69,7 @@ namespace KartOnar
                 var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
                 if (adaylar != null && adaylar.Length > 0) await Calistir(OnarimHedefi.Tumu(), adaylar);
             };
+            numaraDugmesi.Click += (s, e) => NumarayiDegistir();
             iptal.Click += (s, e) =>
             {
                 ekran.IptalEt();
@@ -126,12 +127,13 @@ namespace KartOnar
         private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
             if (!ekran.Baslat(EkranIslemi.Destek, () => yalnizTunel
-                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı ve tünel adresi paylaşım sunucusuna gönderilir. " +
+                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. " +
                     "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
                 : Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
                 "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
-                "Bilgisayar adı, Windows hesap adı ve tünel adresi paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
+                "Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
+                "Destek açıkken aynı yerel ağdaki cihazlar da tünel adresi dışındaki bu bilgileri görebilir. " +
                 "Kodu yalnızca eğitmeninle paylaş." :
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
             DurumuUygula();
@@ -299,6 +301,7 @@ namespace KartOnar
                     etkinAdim.Visible = false;
                     GunluguAkit();
                     KuyrukGoster();
+                    AtolyeyiGoster(WindowsAtolye.Dosya.Oku());
                 }
             }
         }

@@ -183,7 +183,7 @@ namespace KartOnar
             tekrar.Visible = !ekran.DestekDegisiyor && destek?.TunelDenenebilir(simdi) == true;
             erisim.Visible = acik && !ekran.DestekDegisiyor;
             erisim.Text = url ?? "Eğitmenin yerel IP adresiyle bağlanabilir.";
-            yerel.Text = adres.Text;
+            yerel.Text = (atolye.Metin == "" ? "" : atolye.Metin + Environment.NewLine) + adres.Text;
         }
     }
 }

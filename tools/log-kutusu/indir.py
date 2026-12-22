@@ -41,6 +41,11 @@ def indir(adres, anahtar, kok):
             raise ValueError("Geçersiz kod.")
         tarih = datetime.fromisoformat(kayit["zaman"]).date()
         pc = re.sub("[^a-zA-Z0-9_-]", "_", kayit["bilgisayar"])
+        numara, kimlik = kayit.get("numara"), kayit.get("kimlik")
+        if type(numara) is int and 1 <= numara <= 999:
+            pc = f"PC{numara}-{pc}"
+        if isinstance(kimlik, str) and re.fullmatch("[0-9a-f]{32}", kimlik):
+            pc += "-" + kimlik[:8]
         yol = kok / str(tarih) / f"{pc}-{kod}.log"
         if yol.exists():
             continue

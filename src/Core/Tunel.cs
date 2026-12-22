@@ -38,7 +38,8 @@ namespace KartOnar
 
         public const string Surum = "tunel-kod";
 
-        public static LogPaketi Olustur(string bilgisayar, string url, string kimlik)
+        public static LogPaketi Olustur(string bilgisayar, string url, string kimlik,
+            AtolyeBilgisi atolye = null, DateTime? bitis = null)
         {
             if (!Gecerli(url)) throw new ArgumentException("Tünel adresi geçersiz.");
             if (string.IsNullOrWhiteSpace(bilgisayar) || string.IsNullOrWhiteSpace(kimlik) ||
@@ -53,7 +54,11 @@ namespace KartOnar
                 bilgisayar = bilgisayar,
                 surum = Surum,
                 log = $"TUNEL {url}\nSSH {ssh}\nKULLANICI {kimlik}",
-                teshis = new LogPaketi.Satir[0]
+                teshis = new LogPaketi.Satir[0],
+                numara = atolye?.Numara,
+                kimlik = atolye?.Kimlik,
+                bitis = bitis == null ? (long?)null :
+                    new DateTimeOffset(DateTime.SpecifyKind(bitis.Value, DateTimeKind.Local)).ToUnixTimeSeconds()
             };
         }
 
