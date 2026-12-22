@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace KartOnar
 {
@@ -210,8 +213,19 @@ namespace KartOnar
             }
         }
 
+        /// <summary>PowerShell'in CLIXML stderr çıktısından hata metnini ayıklar. Diğer metni olduğu gibi döndürür.</summary>
+        internal static string PowerShellHatasi(string hata)
+        {
+            if (hata == null || !hata.TrimStart().StartsWith("#< CLIXML", StringComparison.Ordinal)) return hata;
+            var metin = string.Concat(Regex.Matches(hata, "<S S=\"Error\">([^<]*)</S>").Cast<Match>().Select(m => m.Groups[1].Value));
+            metin = WebUtility.HtmlDecode(metin.Replace("_x000D_", "").Replace("_x000A_", "\n"));
+            var satirlar = metin.Split('\n').Where(s => s.Trim().Length > 0 && !s.TrimStart().StartsWith("+", StringComparison.Ordinal)).ToArray();
+            return satirlar.Length == 0 ? hata : string.Join(Environment.NewLine, satirlar);
+        }
+
         private static InvalidOperationException KisaHataOlustur(int kod, string hata)
         {
+            hata = PowerShellHatasi(hata);
             var detay = string.IsNullOrWhiteSpace(hata) ? "" : " • " + hata.Trim();
             return new InvalidOperationException("Çıkış " + kod + detay);
         }

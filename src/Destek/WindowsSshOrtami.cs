@@ -36,8 +36,9 @@ namespace KartOnar
 
         private static string Ps(IKomut komut, string kod)
         {
-            var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
-                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
+            var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+                // trap içinde yalın throw asıl hatayı "ScriptHalted" yapar; break onu korur.
+                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; break }; " + kod;
             return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
                 "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
             {
@@ -256,8 +257,11 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
         {
             KorumaliDizin.Dogrula(exe);
             Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
-            return Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +
+            var cikti = Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +
                 "\n} -Exe '" + exe.Replace("'", "''") + "' -Protokol '" + protokol.Replace("'", "''") + "'").Trim();
+            foreach (var satir in cikti.Split('\r', '\n').Where(s => s.StartsWith("Tunel sureleri: ", StringComparison.Ordinal)))
+                log(satir);
+            return cikti;
         }
 
         public void TunelAdresiYaz(string adres) => Yaz(tunel, Encoding.ASCII.GetBytes(adres));

@@ -16,14 +16,22 @@ $son = (Get-ScheduledTaskInfo -TaskPath '\' -TaskName KartOnar-SSH-Sure).NextRun
 if ($son -le (Get-Date) -or (Get-Service sshd).Status -ne 'Running') { throw 'SSH suresi doldu.' }
 Start-ScheduledTask -TaskPath '\' -TaskName $ad
 $saat = [Diagnostics.Stopwatch]::StartNew()
-while ($saat.Elapsed.TotalSeconds -lt 20) {
+$program = $null
+# Program bazen gec basliyor; 20 saniyelik sinir pilotta yetmedi. Neden henuz bilinmiyor.
+while ($saat.Elapsed.TotalSeconds -lt 60) {
     Start-Sleep -Milliseconds 250
     if (!(Test-Path -LiteralPath $log)) { continue }
+    if ($null -eq $program) { $program = $saat.Elapsed.TotalSeconds }
     try { $metin = Get-Content -LiteralPath $log -Raw }
     catch [IO.IOException] { continue }
     if ($metin -cmatch '(?<!\S)https://(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com(?!\S)' -and
         (Get-ScheduledTask -TaskPath '\' -TaskName $ad).State -eq 'Running') {
-        return $Matches[0]
+        $adres = $Matches[0]
+        Write-Host ('Tunel sureleri: gunluk {0:0.0} sn, adres {1:0.0} sn' -f $program, $saat.Elapsed.TotalSeconds)
+        return $adres
     }
 }
-throw '20 saniyede tunel adresi alinamadi.'
+$gorev = Get-ScheduledTask -TaskPath '\' -TaskName $ad -ErrorAction SilentlyContinue
+$sonuc = ($gorev | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult
+$gunluk = if ($null -eq $program) { 'olusmadi' } else { '{0:0.0} sn' -f $program }
+throw "60 saniyede tunel adresi alinamadi. Gorev: $($gorev.State), sonuc: $sonuc, gunluk: $gunluk"
