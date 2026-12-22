@@ -257,46 +257,8 @@ namespace KartOnar
         private static readonly string tunel = Path.Combine(kok, "tunel.txt");
 
         // SSH adımlarıyla aynı anda çalışır. Satırları karışmasın diye sınıfın log ve komut alanlarını kullanmaz.
-        public string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal)
-        {
-            var komut = new Komut(log, iptal);
-            var paket = Manifest.Oku().Bul("cloudflared");
-            var windows = new WindowsOnarimOrtami();
-            var depo = new PaketDeposu(windows.PayloadDizini, Path.Combine(kok, "cache"),
-                (url, hedef) =>
-                {
-                    if (indirme != null) log(GunlukSatiri.Indiriliyor(url));
-                    var basla = DateTime.Now;
-                    try
-                    {
-                        windows.Indir(url, hedef, iptal, d =>
-                        {
-                            if (indirme == null || d.Son) log(d.Metin);
-                            indirme?.Invoke(d);
-                        }, paket.size);
-                    }
-                    // Bu satırlar SSH adımları bitince yazılır; gerçek saatler metindedir.
-                    finally { log(GunlukSatiri.IndirmeSaatleri("internet", basla, DateTime.Now)); }
-                }, iptal: iptal);
-            var exe = depo.Al(paket, hedef =>
-            {
-                var basla = DateTime.Now;
-                try
-                {
-                    var kod = Encoding.ASCII.GetString(Kaynak("yerel.ps1"));
-                    return Ps(komut, "& {\n" + kod + "\n} -Paket tunel -Hedef '" + hedef.Replace("'", "''") +
-                        "' -Sha '" + paket.sha256 + "'", log).Trim() == "True";
-                }
-                catch (Exception hata) when (!iptal.IsCancellationRequested)
-                {
-                    log("Yerel indirme başarısız. " + hata.Message);
-                    return false;
-                }
-                finally { log(GunlukSatiri.IndirmeSaatleri("yerel ağ", basla, DateTime.Now)); }
-            });
-            if (indirme != null) log(GunlukSatiri.Dogrulandi(exe));
-            return exe;
-        }
+        public string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal) =>
+            Tunel.ProgramiHazirla(new WindowsOnarimOrtami(), Manifest.Oku(), log, indirme, iptal);
 
         public string TunelBaslat(string exe, string protokol)
         {

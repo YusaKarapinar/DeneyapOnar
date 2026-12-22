@@ -309,7 +309,7 @@ namespace KartOnar
                     Yollar.BaglantiEngelle(gecici);
                     try
                     {
-                        if (!arduino.SiniftanAl(arac.Dosya, arac.Sha, arac.Boyut, gecici, iptal)) continue;
+                        if (!arduino.Kaynak.SiniftanAl(arac.Dosya, arac.Sha, arac.Boyut, gecici, iptal)) continue;
                         Kopyala(gecici, hedef, arac.Sha, islem);
                         log(GunlukSatiri.Dogrulandi(hedef));
                     }
