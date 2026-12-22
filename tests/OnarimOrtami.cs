@@ -14,6 +14,7 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
     public string KorumaliKok { get; } = Directory.CreateTempSubdirectory().FullName;
     public string PayloadDizini => Path.Combine(KorumaliKok, "payload");
     public string GenelIdeDizini => Path.Combine(KorumaliKok, "Arduino IDE");
+    public SinifSunucusu Sinif { get; set; } = new(_ => null);
     public SistemBilgisi Bilgi = new()
     {
         WindowsAd = "Windows 11 Pro",

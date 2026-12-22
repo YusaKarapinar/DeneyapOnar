@@ -30,14 +30,14 @@ namespace KartOnar
         {
             Yollar.BaglantiEngelle(kaynak);
             Yollar.BaglantiEngelle(hedef);
-            if (!Directory.Exists(kaynak)) File.Move(kaynak, hedef);
+            if (!Directory.Exists(kaynak)) HedefKilidi.Tasi(kaynak, hedef);
             else if (ayriSurucu ?? !string.Equals(Path.GetPathRoot(Path.GetFullPath(kaynak)),
                 Path.GetPathRoot(Path.GetFullPath(hedef)), StringComparison.OrdinalIgnoreCase))
                 SuruculerArasiTasi(UzunYol(kaynak), UzunYol(hedef));
             else Directory.Move(kaynak, hedef);
         }
 
-        private static string UzunYol(string yol)
+        internal static string UzunYol(string yol)
         {
             var tam = Path.GetFullPath(yol).TrimEnd(Path.DirectorySeparatorChar);
             if (Path.DirectorySeparatorChar != '\\' || tam.StartsWith(@"\\?\")) return tam;
@@ -59,7 +59,7 @@ namespace KartOnar
             }
         }
 
-        private static void AtalariKilitle(string yol, Stack<SafeFileHandle> kilitler)
+        internal static void AtalariKilitle(string yol, Stack<SafeFileHandle> kilitler)
         {
             var ata = Path.GetDirectoryName(yol);
             if (ata == null || ata == Path.GetPathRoot(ata)) return;
@@ -90,13 +90,13 @@ namespace KartOnar
             Temizle(eski);
         }
 
-        // Her düzeyde yeniden adlandırmayı ve bağlantıya dönüştürmeyi engelle.
+        // Her düzeyde yeniden adlandırmayı engelle ve var olan bağlantıyı reddet.
         // BACKUP_SEMANTICS dizinleri açar, OPEN_REPARSE_POINT bağlantıyı izlemez.
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern SafeFileHandle CreateFile(string ad, uint erisim, FileShare paylasim,
+        internal static extern SafeFileHandle CreateFile(string ad, uint erisim, FileShare paylasim,
             IntPtr guvenlik, FileMode kip, uint bayraklar, IntPtr sablon);
 
-        private static SafeFileHandle Kilitle(string yol, FileShare paylasim = FileShare.Read)
+        internal static SafeFileHandle Kilitle(string yol, FileShare paylasim = FileShare.Read)
         {
             SafeFileHandle kilit = null;
             if (Path.DirectorySeparatorChar == '\\')

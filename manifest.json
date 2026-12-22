@@ -26,19 +26,22 @@
       "id": "arduino-ide",
       "version": "2.3.11",
       "url": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.msi",
-      "sha256": "5a5c69bb46c4f3cfcd64400f02e0e5cef62ddda31a234d73856f36727914006f"
+      "sha256": "5a5c69bb46c4f3cfcd64400f02e0e5cef62ddda31a234d73856f36727914006f",
+      "size": 169410560
     },
     {
       "id": "arduino-cli",
       "version": "1.6.1",
       "url": "https://github.com/arduino/arduino-cli/releases/download/v1.6.1/arduino-cli_1.6.1_Windows_64bit.zip",
-      "sha256": "af2575009a30a0e7963985322857c8ec2439f8ed026c06f293219ee314f99d87"
+      "sha256": "af2575009a30a0e7963985322857c8ec2439f8ed026c06f293219ee314f99d87",
+      "size": 21511459
     },
     {
       "id": "Win32-OpenSSH",
       "version": "10.4.0.0p1-Preview",
       "url": "https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64-v10.4.0.0.msi",
-      "sha256": "788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9"
+      "sha256": "788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9",
+      "size": 6889472
     },
     {
       "id": "deneyap:esp32",
@@ -46,7 +49,8 @@
       "index": "https://raw.githubusercontent.com/deneyapkart/deneyapkart-arduino-core/master/package_deneyapkart_index.json",
       "indexSha256": "935347503a0cad5fd6ce0dceac396778d2d535780b10a00c76a2e74510f74d8e",
       "url": "https://github.com/deneyapkart/deneyapkart-arduino-core/releases/download/2.1.1/deneyapkart-2.1.1.zip",
-      "sha256": "4ce44ea595615cacb1a13a46402bd99d7a779ec1685811b47f6233f5d242f4c5"
+      "sha256": "4ce44ea595615cacb1a13a46402bd99d7a779ec1685811b47f6233f5d242f4c5",
+      "size": 66859491
     },
     {
       "id": "arduino:avr",
@@ -54,7 +58,8 @@
       "index": "https://downloads.arduino.cc/packages/package_index.json",
       "indexSha256": "507e482a140912f98795e1f79ef360e899fe4d84897a7f04d4181f7079835484",
       "url": "https://downloads.arduino.cc/cores/staging/avr-1.8.8.tar.bz2",
-      "sha256": "a234c2a43dcd01ce54be665806f183b8e6ec4e966d2e3e0c3358b63023d6390c"
+      "sha256": "a234c2a43dcd01ce54be665806f183b8e6ec4e966d2e3e0c3358b63023d6390c",
+      "size": 7162150
     },
     {
       "id": "CP210x",
@@ -82,35 +87,40 @@
       "version": "5.8-arduino12",
       "url": "https://downloads.arduino.cc/tools/ctags/ctags-5.8-arduino12-windows_amd64.tar.gz",
       "archiveFileName": "ctags-5.8-arduino12-windows_amd64.tar.gz",
-      "sha256": "c0ea4b3d5ed57ef91762ee0b80dc2e77add2e6161db9a219c35386660e4c2934"
+      "sha256": "c0ea4b3d5ed57ef91762ee0b80dc2e77add2e6161db9a219c35386660e4c2934",
+      "size": 150760
     },
     {
       "name": "dfu-discovery",
       "version": "0.1.2",
       "url": "https://downloads.arduino.cc/discovery/dfu-discovery/dfu-discovery_v0.1.2_Windows_64bit.zip",
       "archiveFileName": "dfu-discovery_v0.1.2_Windows_64bit.zip",
-      "sha256": "5ef334c4d566b0033c229c28b2b401bc98bad70d5c25e3027c038aa3cde0d10f"
+      "sha256": "5ef334c4d566b0033c229c28b2b401bc98bad70d5c25e3027c038aa3cde0d10f",
+      "size": 2282491
     },
     {
       "name": "mdns-discovery",
       "version": "1.1.0",
       "url": "https://downloads.arduino.cc/discovery/mdns-discovery/mdns-discovery_v1.1.0_Windows_64bit.zip",
       "archiveFileName": "mdns-discovery_v1.1.0_Windows_64bit.zip",
-      "sha256": "20a96d21dbc711710a23bc36ec86f906df172f66b0f8d23d9e4f72ebea44a24d"
+      "sha256": "20a96d21dbc711710a23bc36ec86f906df172f66b0f8d23d9e4f72ebea44a24d",
+      "size": 3322320
     },
     {
       "name": "serial-discovery",
       "version": "1.5.2",
       "url": "https://downloads.arduino.cc/discovery/serial-discovery/serial-discovery_v1.5.2_Windows_64bit.zip",
       "archiveFileName": "serial-discovery_v1.5.2_Windows_64bit.zip",
-      "sha256": "53173e898c3bb1b548e1dd6fae663771c9d0b68c91eee9ea8b75f395048c0511"
+      "sha256": "53173e898c3bb1b548e1dd6fae663771c9d0b68c91eee9ea8b75f395048c0511",
+      "size": 2302288
     },
     {
       "name": "serial-monitor",
       "version": "0.15.0",
       "url": "https://downloads.arduino.cc/monitor/serial-monitor/serial-monitor_v0.15.0_Windows_64bit.zip",
       "archiveFileName": "serial-monitor_v0.15.0_Windows_64bit.zip",
-      "sha256": "005202ade1bcc5fd4b3c721a4b865f8608eef4d58518a82d43c67abfc52cdf4f"
+      "sha256": "005202ade1bcc5fd4b3c721a4b865f8608eef4d58518a82d43c67abfc52cdf4f",
+      "size": 2564561
     }
   ],
   "otherCandidates": [

@@ -18,9 +18,10 @@ namespace KartOnar
         private readonly IOnarimOrtami ortam;
         private readonly Action<string> log;
         private readonly Action<IndirmeDurumu> indirme;
+        private readonly bool siniftan;
 
         internal ArduinoAraclari(Profil profil, Manifest manifest, ISistem sistem, IOnarimOrtami ortam,
-            Action<string> log, Action<IndirmeDurumu> indirme = null)
+            Action<string> log, Action<IndirmeDurumu> indirme = null, bool siniftan = true)
         {
             this.profil = profil;
             this.manifest = manifest;
@@ -28,6 +29,7 @@ namespace KartOnar
             this.ortam = ortam;
             this.log = log;
             this.indirme = indirme;
+            this.siniftan = siniftan;
         }
 
         internal PaketDeposu Depo(CancellationToken iptal) =>
@@ -36,7 +38,25 @@ namespace KartOnar
                 log(GunlukSatiri.Indiriliyor(url));
                 var boyut = manifest.packages.FirstOrDefault(p => p.url == url.OriginalString)?.size;
                 ortam.Indir(url, hedef, iptal, indirme, boyut);
-            }, indirme, iptal);
+            }, indirme, iptal, (paket, gecici) =>
+                SiniftanAl(Path.GetFileName(new Uri(paket.url).AbsolutePath), paket.sha256, paket.size, gecici, iptal));
+
+        /// <summary>Sunucu yoksa veya aktarım bozulursa false döner; çağıran asıl kaynağı kullanır.</summary>
+        internal bool SiniftanAl(string ad, string sha, long? boyut, string gecici, CancellationToken iptal)
+        {
+            if (!siniftan || !ortam.Sinif.Var(iptal)) return false;
+            log(GunlukSatiri.SiniftanIndiriliyor(ad));
+            try
+            {
+                ortam.Sinif.Al(sha, gecici, boyut, iptal, indirme);
+                return true;
+            }
+            catch (Exception hata) when (!iptal.IsCancellationRequested)
+            {
+                log(GunlukSatiri.SiniftanAlinamadi(ad, hata.Message));
+                return false;
+            }
+        }
 
         internal IEnumerable<string> IdeDizinleri() => IdeDizinleri(sistem.IdeKurulumlari());
 

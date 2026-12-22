@@ -12,6 +12,11 @@ namespace KartOnar
 
         public static string Teshis(string ad, Sonuc sonuc) => $"{ad} | {sonuc.Durum} | {sonuc.Mesaj}";
         public static string Indiriliyor(Uri url) => "İndiriliyor " + url;
+        public const string SiniftanIndiriliyorBasi = "Sınıf sunucusundan indiriliyor ";
+        public const string SiniftanAlinamadiBasi = "Sınıf sunucusundan alınamadı ";
+        public const string NedenAyraci = " • ";
+        public static string SiniftanIndiriliyor(string dosya) => SiniftanIndiriliyorBasi + dosya;
+        public static string SiniftanAlinamadi(string dosya, string neden) => SiniftanAlinamadiBasi + dosya + NedenAyraci + neden;
         public static string Dogrulandi(string yol) => "SHA256 doğrulandı " + yol;
         public static string Kuruluyor(string ad) => ad + " sürücüsü kuruluyor";
         public static string Kuruldu(string ad, string surum) => ad + " sürücüsü " + surum + " kuruldu.";

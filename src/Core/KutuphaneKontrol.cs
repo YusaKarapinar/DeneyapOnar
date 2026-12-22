@@ -28,6 +28,11 @@ namespace KartOnar
             this.kalpAtisi = kalpAtisi;
         }
 
+        // Teşhis iptal edilemez ve ilerleme göstermez. Sınıf sunucusunu aramaz, ondan indirmez.
+        internal static KutuphaneKontrol Teshis(Profil profil, Manifest manifest, ISistem sistem, IKomut komut, IOnarimOrtami ortam) =>
+            new AtolyeKutuphaneleri(profil, manifest, komut,
+                new ArduinoAraclari(profil, manifest, sistem, ortam, _ => { }, siniftan: false), CancellationToken.None).Kontrol();
+
         internal KutuphaneKontrol Kontrol() =>
             new KutuphaneKontrol(depo.Cevrimdisi, Tara, profil.YoneticiyeDonuldu);
 

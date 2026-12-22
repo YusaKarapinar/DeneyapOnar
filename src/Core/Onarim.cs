@@ -12,6 +12,7 @@ namespace KartOnar
         string PayloadDizini { get; }
         string KorumaliKok { get; }
         string GenelIdeDizini { get; }
+        SinifSunucusu Sinif { get; }
         string SistemAraci(string ad);
         void Indir(Uri url, Stream hedef, CancellationToken iptal, Action<IndirmeDurumu> bildir, long? boyut = null);
         IKapatilacakSurec[] SurecleriListele(string[] adlar);
@@ -36,6 +37,8 @@ namespace KartOnar
         private readonly Action<TimeSpan> kalpAtisi;
         private readonly Action<IndirmeDurumu> indirme;
         public bool YenidenBaslat { get; private set; }
+        // Yalnız test: üst dizinler kilitlenip denetlendikten sonra, hedef açılmadan hemen önce çağrılır.
+        internal Action<string> KopyaOncesi { get; set; }
 
         public OnarimMotoru(Profil profil, Manifest manifest, ISistem sistem, IKomut komut,
             IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli,
@@ -188,14 +191,16 @@ namespace KartOnar
         {
             Yollar.BaglantiEngelle(kaynak);
             Yollar.Yazilabilir(profil, hedef);
-            PaketDeposu.Dogrula(kaynak, sha);
-            if (File.Exists(hedef))
+            using (var kilit = new HedefKilidi(hedef))
             {
-                try { PaketDeposu.Dogrula(hedef, sha); return; }
-                catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
+                PaketDeposu.Dogrula(kaynak, sha);
+                if (File.Exists(hedef))
+                {
+                    try { PaketDeposu.Dogrula(hedef, sha); return; }
+                    catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
+                }
+                kilit.Kopyala(kaynak, sha, KopyaOncesi);
             }
-            File.Copy(kaynak, hedef);
-            PaketDeposu.Dogrula(hedef, sha);
         }
 
         private void CevrimdisiHazirla(string staging, YedekIslemi islem, CancellationToken iptal)
@@ -271,6 +276,54 @@ namespace KartOnar
             });
         }
 
+        // Deneyap dizini bazı araçları Arduino'nun ana dizininden ister.
+        private KartDizini AnaDizin(Paket paket)
+        {
+            if (paket.id != "deneyap:esp32") return null;
+            var yol = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "package_index.json"));
+            if (!File.Exists(yol)) return null;
+            using (var akim = File.OpenRead(yol)) return KartDizini.Oku(akim, manifest.Bul("arduino:avr"));
+        }
+
+        // arduino-cli staging'de özeti tutan arşivi yeniden indirmez, tutmayanı silip indirir
+        // (arduino-cli 1.6.1, internal/arduino/resources/download.go). Buradaki eksik kurulumu bozmaz.
+        private void AraclariSiniftanAl(KartDizini kart, Paket paket, string staging, YedekIslemi islem, CancellationToken iptal)
+        {
+            if (!ortam.Sinif.Var(iptal)) return;
+            try
+            {
+                if (!kart.Guvenilir) log(GunlukSatiri.SiniftanAlinamadi("kart araçları", "Kart dizini manifestteki özetle uyuşmuyor."));
+                var ana = AnaDizin(paket);
+                if (kart.Guvenilir && ana?.Guvenilir == false)
+                    log(GunlukSatiri.SiniftanAlinamadi("kart araçları", "package_index.json manifestteki özetle uyuşmuyor."));
+                foreach (var arac in kart.GerekenAraclar(ana, manifest.builtinTools))
+                {
+                    iptal.ThrowIfCancellationRequested();
+                    if (Directory.Exists(Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, arac.Dizin)))) continue;
+                    var hedef = Yollar.Yazilabilir(profil, Path.Combine(staging, arac.Dosya));
+                    if (File.Exists(hedef))
+                    {
+                        try { PaketDeposu.Dogrula(hedef, arac.Sha); continue; }
+                        catch (InvalidDataException) { /* Kopyala eski dosyayı yedeğe alır. */ }
+                    }
+                    var gecici = Path.Combine(ortam.KorumaliKok, "cache", Guid.NewGuid().ToString("N") + ".part");
+                    Yollar.BaglantiEngelle(gecici);
+                    try
+                    {
+                        if (!arduino.SiniftanAl(arac.Dosya, arac.Sha, arac.Boyut, gecici, iptal)) continue;
+                        Kopyala(gecici, hedef, arac.Sha, islem);
+                        log(GunlukSatiri.Dogrulandi(hedef));
+                    }
+                    finally { File.Delete(gecici); }
+                }
+            }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
+                hata is InvalidDataException || hata is System.Runtime.Serialization.SerializationException)
+            {
+                log(GunlukSatiri.SiniftanAlinamadi("kart araçları", hata.Message));
+            }
+        }
+
         private Action<TimeSpan> KartIlerlemesi(string staging, KartDizini kart, Paket paket)
         {
             if (indirme == null) return kalpAtisi;
@@ -278,13 +331,7 @@ namespace KartOnar
             {
                 var baslangic = KartIlerlemesiOlcumu.Dosyalar(staging);
                 var toplam = kart.BeklenenBoyut(baslangic);
-                if (!toplam.HasValue && paket.id == "deneyap:esp32")
-                {
-                    var yol = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "package_index.json"));
-                    if (File.Exists(yol))
-                        using (var akim = File.OpenRead(yol))
-                            toplam = kart.BeklenenBoyut(baslangic, KartDizini.Oku(akim));
-                }
+                if (!toplam.HasValue && AnaDizin(paket) is KartDizini ana) toplam = kart.BeklenenBoyut(baslangic, ana);
                 var olcum = new KartIlerlemesiOlcumu(baslangic, toplam);
                 return sure =>
                 {
@@ -331,6 +378,7 @@ namespace KartOnar
                     Path.GetFileName(new Uri(paket.index).AbsolutePath)));
                 KartDizini kart;
                 using (var akim = dizinAc(dizin)) kart = KartDizini.Dogrula(akim, paket);
+                if (!depo.Cevrimdisi) AraclariSiniftanAl(kart, paket, staging, islem, iptal);
                 PaketDeposu.Dogrula(Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256);
                 var parca = paket.id.Split(':');
                 var hedef = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "packages", parca[0], "hardware", parca[1], paket.version));
