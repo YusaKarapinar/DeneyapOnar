@@ -28,8 +28,12 @@ namespace KartOnar
 
         public static void Dogrula(string dosya, string sha)
         {
+            using (var akim = File.OpenRead(dosya)) Dogrula(akim, dosya, sha);
+        }
+
+        internal static void Dogrula(Stream akim, string dosya, string sha)
+        {
             using (var hash = SHA256.Create())
-            using (var akim = File.OpenRead(dosya))
                 if (!string.Equals(BitConverter.ToString(hash.ComputeHash(akim)).Replace("-", ""),
                     sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("SHA256 uyuşmuyor: " + Path.GetFileName(dosya));

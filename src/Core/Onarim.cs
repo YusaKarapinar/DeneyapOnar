@@ -191,8 +191,7 @@ namespace KartOnar
         {
             Yollar.BaglantiEngelle(kaynak);
             Yollar.Yazilabilir(profil, hedef);
-            // Öğrenci denetimden sonra üst dizini bağlantıya çeviremesin.
-            using (new HedefKilidi(hedef))
+            using (var kilit = new HedefKilidi(hedef))
             {
                 PaketDeposu.Dogrula(kaynak, sha);
                 if (File.Exists(hedef))
@@ -200,8 +199,7 @@ namespace KartOnar
                     try { PaketDeposu.Dogrula(hedef, sha); return; }
                     catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
                 }
-                HedefKilidi.Kopyala(kaynak, hedef, KopyaOncesi);
-                PaketDeposu.Dogrula(hedef, sha);
+                kilit.Kopyala(kaynak, sha, KopyaOncesi);
             }
         }
 
@@ -295,7 +293,10 @@ namespace KartOnar
             try
             {
                 if (!kart.Guvenilir) log(GunlukSatiri.SiniftanAlinamadi("kart araçları", "Kart dizini manifestteki özetle uyuşmuyor."));
-                foreach (var arac in kart.GerekenAraclar(AnaDizin(paket), manifest.builtinTools))
+                var ana = AnaDizin(paket);
+                if (kart.Guvenilir && ana?.Guvenilir == false)
+                    log(GunlukSatiri.SiniftanAlinamadi("kart araçları", "package_index.json manifestteki özetle uyuşmuyor."));
+                foreach (var arac in kart.GerekenAraclar(ana, manifest.builtinTools))
                 {
                     iptal.ThrowIfCancellationRequested();
                     if (Directory.Exists(Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, arac.Dizin)))) continue;

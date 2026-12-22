@@ -30,7 +30,7 @@ namespace KartOnar
         {
             Yollar.BaglantiEngelle(kaynak);
             Yollar.BaglantiEngelle(hedef);
-            if (!Directory.Exists(kaynak)) File.Move(kaynak, hedef);
+            if (!Directory.Exists(kaynak)) HedefKilidi.Tasi(kaynak, hedef);
             else if (ayriSurucu ?? !string.Equals(Path.GetPathRoot(Path.GetFullPath(kaynak)),
                 Path.GetPathRoot(Path.GetFullPath(hedef)), StringComparison.OrdinalIgnoreCase))
                 SuruculerArasiTasi(UzunYol(kaynak), UzunYol(hedef));
@@ -90,7 +90,7 @@ namespace KartOnar
             Temizle(eski);
         }
 
-        // Her düzeyde yeniden adlandırmayı ve bağlantıya dönüştürmeyi engelle.
+        // Her düzeyde yeniden adlandırmayı engelle ve var olan bağlantıyı reddet.
         // BACKUP_SEMANTICS dizinleri açar, OPEN_REPARSE_POINT bağlantıyı izlemez.
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         internal static extern SafeFileHandle CreateFile(string ad, uint erisim, FileShare paylasim,

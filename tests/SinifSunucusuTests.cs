@@ -6,11 +6,13 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using KartOnar;
+using Microsoft.Win32.SafeHandles;
 using Xunit;
 
 public sealed class SinifSunucusuTests : IDisposable
@@ -292,6 +294,8 @@ public sealed class SinifSunucusuTests : IDisposable
             o.Motor().KartKur(paket, default, o.Gunluk.Add, _ => new MemoryStream(dizin));
             Assert.Contains(o.Gunluk, s => s.StartsWith(GunlukSatiri.SiniftanAlinamadi("kart araçları", "Kart dizini")));
         }
+        Assert.Equal(anaDizin && !pinTutuyor, o.Gunluk.Contains(
+            GunlukSatiri.SiniftanAlinamadi("kart araçları", "package_index.json manifestteki özetle uyuşmuyor.")));
         Assert.Equal(pinTutuyor, File.Exists(Staging(o, "saldirgan.dll")));
         Assert.Equal(pinTutuyor, istekler.Contains("/sha/" + Ozet(sahte).ToLowerInvariant()));
         Assert.Contains("core install", o.Komutlar.Last().Arguman);
@@ -300,7 +304,7 @@ public sealed class SinifSunucusuTests : IDisposable
     [Theory]
     [InlineData("deneyapkart-2.1.1.zip")]
     [InlineData("gcc.zip")]
-    public void KopyaSirasindaUstDizinBaglantiyaCevrilemez(string ad)
+    public void KopyaSirasindaBaglantiHedefineYazilmaz(string ad)
     {
         using var o = new OnarimOrtami();
         byte[] gcc = [1, 2, 3];
@@ -313,7 +317,7 @@ public sealed class SinifSunucusuTests : IDisposable
         var packages = Path.GetDirectoryName(Staging(o, ad));
         var korumali = Directory.CreateDirectory(Path.Combine(kok, "korumali")).FullName;
         var motor = o.Motor();
-        bool denendi = false;
+        bool denendi = false, cevrildi = false;
         motor.KopyaOncesi = hedef =>
         {
             if (Path.GetFileName(hedef) != ad) return;
@@ -326,21 +330,142 @@ public sealed class SinifSunucusuTests : IDisposable
             }
             foreach (var ata in new[] { packages, Path.GetDirectoryName(packages), o.Hedef.Arduino15 })
                 Assert.True(Record.Exception(() => Directory.Move(ata, ata + "-asil")) is IOException or UnauthorizedAccessException);
-            // Boş dizini yerinde bağlantıya çevirmek yazma erişimi ister.
             using var yazma = YedekIslemi.CreateFile(packages, 0x40000000, FileShare.ReadWrite | FileShare.Delete,
                 IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
             Assert.True(yazma.IsInvalid);
+            // Yalnız öznitelik erişimi paylaşım denetimine girmez, boş dizin yine de çevrilebilir.
+            cevrildi = Cevir(packages, korumali);
         };
         var hata = Record.Exception(() => motor.KartKur(paket, default, o.Gunluk.Add, _ => new MemoryStream(dizin)));
         Assert.True(denendi);
-        Assert.All(Directory.GetFiles(korumali), d => Assert.Equal(0, new FileInfo(d).Length));
-        if (OperatingSystem.IsWindows())
+        Assert.Empty(Directory.GetFileSystemEntries(korumali));
+        if (OperatingSystem.IsWindows() && !cevrildi)
         {
             Assert.Null(hata);
             Assert.Equal(gcc, File.ReadAllBytes(Staging(o, "gcc.zip")));
             Directory.Move(packages, packages + "-asil");
         }
+        else if (cevrildi) Assert.IsType<InvalidDataException>(hata);
         else Assert.NotNull(hata);
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle aygit, uint kod, byte[] giris, int boyut,
+        IntPtr cikis, int cikisBoyutu, out int donen, IntPtr es);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetShortPathName(string uzun, StringBuilder kisa, uint boyut);
+
+    // Dizini yalnız FILE_WRITE_ATTRIBUTES ile açıp junction yapar, hedef null ise geri alır.
+    private static bool Cevir(string dizin, string hedef)
+    {
+        using var tanitici = YedekIslemi.CreateFile(dizin, 0x100, FileShare.ReadWrite | FileShare.Delete,
+            IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+        if (tanitici.IsInvalid) return false;
+        using var bellek = new MemoryStream();
+        using var yaz = new BinaryWriter(bellek);
+        yaz.Write(0xA0000003);
+        if (hedef == null) yaz.Write(0);
+        else
+        {
+            var asil = Encoding.Unicode.GetBytes(@"\??\" + hedef);
+            var gorunen = Encoding.Unicode.GetBytes(hedef);
+            foreach (var sayi in new[] { asil.Length + gorunen.Length + 12, 0, 0, asil.Length, asil.Length + 2, gorunen.Length })
+                yaz.Write((ushort)sayi);
+            yaz.Write(asil);
+            yaz.Write((ushort)0);
+            yaz.Write(gorunen);
+            yaz.Write((ushort)0);
+        }
+        var veri = bellek.ToArray();
+        return DeviceIoControl(tanitici, hedef == null ? 0x000900ACu : 0x000900A4u, veri, veri.Length, IntPtr.Zero, 0, out _, IntPtr.Zero);
+    }
+
+    [Fact]
+    public void GeriAlinanBaglantininHedefindeDosyaKalmaz()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var packages = Directory.CreateDirectory(Path.Combine(kok, "packages")).FullName;
+        var korumali = Directory.CreateDirectory(Path.Combine(kok, "korumali")).FullName;
+        var kaynak = Path.Combine(kok, "kaynak");
+        byte[] veri = [1, 2, 3];
+        File.WriteAllBytes(kaynak, veri);
+        bool cevrildi = false, acildi = false;
+        Exception hata;
+        using (var kilit = new HedefKilidi(Path.Combine(packages, "a.zip")))
+            hata = Record.Exception(() => kilit.Kopyala(kaynak, Ozet(veri), _ => cevrildi = Cevir(packages, korumali), () =>
+            {
+                acildi = true;
+                if (!cevrildi) return;
+                Assert.Equal(0, new FileInfo(Assert.Single(Directory.GetFiles(korumali))).Length);
+                Assert.True(Cevir(packages, null));
+                Yollar.BaglantiEngelle(packages);
+            }));
+        Assert.True(acildi);
+        Assert.Empty(Directory.GetFileSystemEntries(korumali));
+        if (cevrildi)
+        {
+            Assert.IsType<InvalidDataException>(hata);
+            Assert.Empty(Directory.GetFileSystemEntries(packages));
+        }
+        else
+        {
+            Assert.Null(hata);
+            Assert.Equal(veri, File.ReadAllBytes(Path.Combine(packages, "a.zip")));
+        }
+    }
+
+    [Fact]
+    public void YolunFarkliYazimiKopyayiBozmaz()
+    {
+        var dizin = Directory.CreateDirectory(Path.Combine(kok, "Uzun Adli Paketler")).FullName;
+        var kaynak = Path.Combine(kok, "kaynak");
+        byte[] veri = [1, 2, 3];
+        File.WriteAllBytes(kaynak, veri);
+        var yazimlar = new List<string> { dizin };
+        if (OperatingSystem.IsWindows())
+        {
+            var kisa = new StringBuilder(1024);
+            Assert.NotEqual(0u, GetShortPathName(dizin, kisa, 1024));
+            yazimlar.AddRange([dizin.ToUpperInvariant(), @"\\?\" + dizin, kisa.ToString(), @"\\?\" + kisa]);
+        }
+        for (int i = 0; i < yazimlar.Count; i++)
+        {
+            using (var kilit = new HedefKilidi(Path.Combine(yazimlar[i], i + ".zip"))) kilit.Kopyala(kaynak, Ozet(veri));
+            Assert.Equal(veri, File.ReadAllBytes(Path.Combine(dizin, i + ".zip")));
+        }
+    }
+
+    [Fact]
+    public void OzetiTutmayanKopyaSilinir()
+    {
+        var kaynak = Path.Combine(kok, "kaynak");
+        File.WriteAllBytes(kaynak, [1]);
+        var hedef = Path.Combine(kok, "hedef");
+        using (var kilit = new HedefKilidi(hedef))
+            Assert.Throws<InvalidDataException>(() => kilit.Kopyala(kaynak, Ozet([2])));
+        Assert.False(File.Exists(hedef));
+    }
+
+    [Fact]
+    public void SaltOkunurBozukDosyaYedeklenirVeHatadaGeriYuklenir()
+    {
+        using var o = new OnarimOrtami();
+        var paket = o.Liste.Bul("deneyap:esp32");
+        var hedef = Staging(o, Path.GetFileName(new Uri(paket.url).AbsolutePath));
+        Directory.CreateDirectory(Path.GetDirectoryName(hedef));
+        File.WriteAllBytes(hedef, [7, 7]);
+        File.SetAttributes(hedef, FileAttributes.ReadOnly);
+        bool kopyalandi = false;
+        o.Komutta = k =>
+        {
+            if (!k.Arguman.Contains("core install")) return;
+            kopyalandi = File.ReadAllBytes(hedef).SequenceEqual(o.Dosyalar[new Uri(paket.url)]);
+            throw new IOException("kurulum hatası");
+        };
+        Assert.Throws<IOException>(() => KartKur(o));
+        Assert.True(kopyalandi);
+        Assert.Equal(new byte[] { 7, 7 }, File.ReadAllBytes(hedef));
     }
 
     [Theory]
