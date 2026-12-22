@@ -92,15 +92,25 @@ namespace KartOnar
         private string[] Bekleyenler() => Directory.GetFiles(dizin, "*.json").OrderBy(x => x, StringComparer.Ordinal).ToArray();
         public int Adet => Bekleyenler().Length;
 
-        public static void Temizle(string logs)
+        public const int SaklamaGunu = 90;
+        public const long AzamiToplamBayt = 50L * 1024 * 1024;
+
+        public static void Temizle(string logs, DateTime? simdiUtc = null, long azamiBayt = AzamiToplamBayt)
         {
             Yollar.BaglantiEngelle(logs);
-            var esik = DateTime.UtcNow.AddDays(-30);
+            var esik = (simdiUtc ?? DateTime.UtcNow).AddDays(-SaklamaGunu);
             var dosyalar = new DirectoryInfo(logs).GetFiles("*.log").OrderByDescending(f => f.LastWriteTimeUtc);
-            foreach (var f in dosyalar.Where((f, i) => i >= 50 || f.LastWriteTimeUtc < esik))
+            long toplam = 0;
+            foreach (var f in dosyalar)
             {
-                Yollar.BaglantiEngelle(f.FullName);
-                f.Delete();
+                bool eski = f.LastWriteTimeUtc < esik;
+                bool tasti = !eski && toplam + f.Length > azamiBayt;
+                if (eski || tasti)
+                {
+                    Yollar.BaglantiEngelle(f.FullName);
+                    f.Delete();
+                }
+                else toplam += f.Length;
             }
         }
 

@@ -183,10 +183,27 @@ public sealed class LogGonderimiTests : IDisposable, ILogAktarici
     public void EskiLoglarTemizlenir()
     {
         var logs = Path.Combine(kok, "logs");
-        for (int i = 0; i < 52; i++) File.WriteAllText(Path.Combine(logs, i + ".log"), "");
-        File.SetLastWriteTimeUtc(Path.Combine(logs, "1.log"), DateTime.UtcNow.AddDays(-31));
-        LogKuyrugu.Temizle(logs);
-        Assert.False(File.Exists(Path.Combine(logs, "1.log")));
-        Assert.Equal(50, Directory.GetFiles(logs).Length);
+        var simdi = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        var eski = Path.Combine(logs, "eski.log");
+        var yeni1 = Path.Combine(logs, "yeni1.log");
+        var yeni2 = Path.Combine(logs, "yeni2.log");
+        var yeni3 = Path.Combine(logs, "yeni3.log");
+        File.WriteAllText(eski, new string('a', 100));
+        File.WriteAllText(yeni1, new string('b', 600));
+        File.WriteAllText(yeni2, new string('c', 600));
+        File.WriteAllText(yeni3, new string('d', 600));
+        File.SetLastWriteTimeUtc(eski, simdi.AddDays(-91));
+        File.SetLastWriteTimeUtc(yeni1, simdi.AddDays(-89));
+        File.SetLastWriteTimeUtc(yeni2, simdi.AddDays(-2));
+        File.SetLastWriteTimeUtc(yeni3, simdi.AddDays(-1));
+
+        // 90 günden eski dosya silinir; kalanlarda 1300 bayt sınırı en yeni 2 dosyayı (1200 bayt) tutar.
+        LogKuyrugu.Temizle(logs, simdi, azamiBayt: 1300);
+        Assert.False(File.Exists(eski));
+        Assert.False(File.Exists(yeni1));
+        Assert.True(File.Exists(yeni2));
+        Assert.True(File.Exists(yeni3));
+        Assert.Equal(90, LogKuyrugu.SaklamaGunu);
+        Assert.Equal(50L * 1024 * 1024, LogKuyrugu.AzamiToplamBayt);
     }
 }

@@ -58,3 +58,14 @@ class PencereTest(unittest.TestCase):
         self.assertIn("destek?.TunelDenenebilir(simdi)", kod)
         self.assertIn("tekrar.Click += async (s, e) => await DestegiDegistir(true, yalnizTunel: true)", kod)
         self.assertIn("uzakDestek.TuneliYenidenDene();", oku("Program"))
+
+    def test_gunluk_paneli(self):
+        panel = oku("AnaPencere.GunlukPaneli")
+        self.assertIn('Text = "Özet"', panel)
+        self.assertIn('Text = "Teknik detay"', panel)
+        self.assertIn('Text = "Geçmiş"', panel)
+        self.assertIn("TeknikGunluk.Ayristir(", panel)
+        self.assertIn("OturumGecmisi.Listele(", panel)
+        self.assertIn("Tam metni göster", panel)
+        self.assertIn("Teknik detayını aç", panel)
+        self.assertIn("GunlukPaneliniKur(panel)", oku("AnaPencere"))

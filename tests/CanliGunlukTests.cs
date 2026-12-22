@@ -128,7 +128,7 @@ namespace KartOnar
         }
 
         [Fact]
-        public void DestekOlaylariVeHerEgitmenBaglantisiAyriGorunur()
+        public void DestekOlaylariVeTekrarlananEgitmenBaglantisiTekSatirdaToplanir()
         {
             var log = new CanliGunluk();
             log.Ekle("2026-01-01T10:20:00 " + GunlukSatiri.DestekKodu("K7M2QX"));
@@ -142,14 +142,14 @@ namespace KartOnar
             Assert.Equal(new[]
             {
                 "10:20  ✓ Destek kodu alındı: K7M2QX",
-                "10:20  ✓ Eğitmen bağlandı",
-                "10:20  – Eğitmen ayrıldı  ·  6 sn",
-                "10:21  ✓ Eğitmen bağlandı",
-                "10:24  – Eğitmen ayrıldı  ·  3 dk",
+                "10:24  ✓ Eğitmen 2 kez bağlandı",
                 "10:25  ✓ Log gönderildi: 6453JN",
                 "10:26  ⚠ Log gönderilemedi, kuyruğa alındı.",
                 "10:27  ⚠ Destek kodu alınamadı, tünel adresi kullanılabilir (Timeout)."
             }, log.YeniOzet().Split(new[] { Environment.NewLine }, StringSplitOptions.None));
+            // Ham logda her bağlantı ayrı kalır.
+            Assert.Equal(2, log.ToString().Split(new[] { GunlukSatiri.EgitmenBaglandi }, StringSplitOptions.None).Length - 1);
+            Assert.Equal(2, log.ToString().Split(new[] { GunlukSatiri.EgitmenAyrildi }, StringSplitOptions.None).Length - 1);
         }
 
         [Fact]
