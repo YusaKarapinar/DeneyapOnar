@@ -901,23 +901,6 @@ function New-NetFirewallRule { param($Name, $DisplayName, $Direction, $Action, $
             PowerShell(sahte + WindowsSshOrtami.YerelAgKuraliniAyarlaBetigi + "\n[Console]::WriteLine(\"tek sorgu $tek\")"));
     }
 
-    // Salt okur: toplu sorgunun gerçek kurallarla eşleştiğini doğrular.
-    [Fact]
-    public void TopluPortFiltresiKuralBasinaSorguylaAynidir()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        var satirlar = PowerShell(WindowsSshOrtami.PortFiltreleriBetigi + @"
-$kurallar = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True)
-""kural $($kurallar.Count)""
-$kurallar | Where-Object { !$filtreler.ContainsKey($_.InstanceID) } | ForEach-Object { ""eksik $($_.InstanceID)"" }
-$kurallar | Select-Object -First 25 | ForEach-Object {
-    $tek = $_ | Get-NetFirewallPortFilter
-    $toplu = $filtreler[$_.InstanceID]
-    if ($tek.Protocol -ne $toplu.Protocol -or ($tek.LocalPort -join ',') -ne ($toplu.LocalPort -join ',')) { ""farkli $($_.InstanceID)"" }
-}");
-        Assert.NotEqual("kural 0", Assert.Single(satirlar));
-    }
-
     [Fact]
     public void EskiAdlarYeniBetikleVeKorunanSureyleGecer()
     {

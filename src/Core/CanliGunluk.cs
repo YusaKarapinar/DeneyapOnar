@@ -33,13 +33,7 @@ namespace KartOnar
             if (manifest == null) return;
             lock (metin)
                 foreach (var p in manifest.packages)
-                    paketler[Dosya(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
-        }
-
-        private static string Dosya(string yol)
-        {
-            yol = yol.Split('?', '#')[0].Trim('"');
-            return yol.Substring(Math.Max(yol.LastIndexOf('/'), yol.LastIndexOf('\\')) + 1);
+                    paketler[GunlukKaydi.DosyaAdi(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
         }
 
         public string YeniOzet()
@@ -135,132 +129,151 @@ namespace KartOnar
             Adim(saat + "– COM portu atlandı: kart takılı değil", "port-atlandi");
         }
 
-        private void Ozetle(string satir, ref string saat, bool onarimHatasi, ref bool hataYazildi)
+        private void Ozetle(GunlukKaydi k, ref string saat, ref bool hataYazildi)
         {
-            if (satir.Length >= 20 && satir[10] == 'T' && satir[19] == ' ' &&
-                DateTime.TryParseExact(satir.Substring(0, 19), "s", System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None, out zaman))
+            if (k.Damgali)
             {
-                saat = satir.Substring(11, 5) + "  ";
-                satir = satir.Substring(20);
+                zaman = k.Zaman.Value;
+                saat = $"{zaman:HH:mm}  ";
             }
-            if (satir.StartsWith(GunlukSatiri.SureBasi, StringComparison.Ordinal)) return;
-            var sonuc = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
-            if (sonuc.Length == 3 && sonuc[1] == "Tamam")
-                Adim(saat + "✓ " + sonuc[0] + " hazır");
-            else if (sonuc.Length == 3 && (sonuc[1] == "Uyari" || sonuc[1] == "Hata"))
+            var satir = k.Metin;
+            switch (k.Tur)
             {
-                bool hata = sonuc[1] == "Hata";
-                if (hata && hataYazildi) return;
-                hataYazildi |= hata;
-                var oneri = Regex.IsMatch(satir, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
-                    ? "USB kablosunu kontrol edip kartı yeniden bağlayın."
-                    : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
-                Adim(saat + (hata ? "✕ " : "⚠ ") + sonuc[0] + "  " + sonuc[2] + "  " + oneri);
+                case KayitTuru.Sure:
+                case KayitTuru.KonsolTeshisi:
+                    return;
+                case KayitTuru.Teshis:
+                    TeshisOzetle(k, saat, ref hataYazildi);
+                    return;
+                case KayitTuru.EgitmenBaglandi:
+                    egitmenBaslangici = zaman == default ? (DateTime?)null : zaman;
+                    egitmenSayisi++;
+                    Adim(saat + "✓ " + (egitmenSayisi == 1 ? satir : $"Eğitmen {egitmenSayisi} kez bağlandı"), "egitmen");
+                    return;
+                case KayitTuru.EgitmenAyrildi:
+                    var sure = egitmenBaslangici.HasValue ? SureEki(zaman - egitmenBaslangici.Value) : "";
+                    if (egitmenSayisi <= 1)
+                        Adim(saat + "– " + satir + sure, "egitmen");
+                    else
+                        Adim(saat + $"✓ Eğitmen {egitmenSayisi} kez bağlandı", "egitmen");
+                    egitmenBaslangici = null;
+                    return;
+                case KayitTuru.DestekKodu:
+                case KayitTuru.LogGonderildi:
+                    Adim(saat + "✓ " + satir);
+                    return;
+                case KayitTuru.DestekKoduYok:
+                case KayitTuru.LogKuyrukta:
+                    Adim(saat + "⚠ " + satir);
+                    return;
+                case KayitTuru.TunelAcilamadi:
+                    // Aynı kaydın devamındaki PowerShell hata ayrıntısı yeniden özetlenmesin.
+                    hataYazildi = true;
+                    IndirmeleriKapat();
+                    Adim(saat + "⚠ Tünel açılamadı. Yerel ağdan bağlanılabilir.");
+                    return;
+                case KayitTuru.KartYok:
+                    PortAtlandi(saat);
+                    return;
+                case KayitTuru.Atlandi:
+                    Adim(saat + "– " + k.Konu);
+                    return;
+                case KayitTuru.SiniftanAlinamadi:
+                    // Anahtar etkin kalır; internetten indirme aynı satırda sürer.
+                    Adim(saat + "– " + PaketAdi(k.Dosya) + " sınıf sunucusundan alınamadı", k.Dosya);
+                    indirilenler[k.Dosya] = new Indirilen { Ad = PaketAdi(k.Dosya), Saat = saat, Bitti = true };
+                    sonIndirilen = null;
+                    return;
+                case KayitTuru.Indiriliyor:
+                case KayitTuru.SiniftanIndiriliyor:
+                    var kaynak = k.Tur == KayitTuru.SiniftanIndiriliyor ? " sınıf sunucusundan" : "";
+                    var ad = PaketAdi(k.Dosya);
+                    Adim(saat + "⟳ " + ad + kaynak + " indiriliyor…", k.Dosya);
+                    indirilenler[k.Dosya] = new Indirilen { Ad = ad, Saat = saat, Kaynak = kaynak };
+                    sonIndirilen = k.Dosya;
+                    return;
+                case KayitTuru.Dogrulandi:
+                    Adim(saat + "✓ " + PaketAdi(k.Dosya) + (indirilenler.TryGetValue(k.Dosya, out var onceki) ? onceki.Kaynak : "") +
+                        (etkin.ContainsKey(k.Dosya) ? " indirildi ve doğrulandı" : " doğrulandı"), k.Dosya, true);
+                    indirilenler.Remove(k.Dosya);
+                    if (string.Equals(sonIndirilen, k.Dosya, StringComparison.OrdinalIgnoreCase)) sonIndirilen = null;
+                    return;
+                case KayitTuru.SurucuKuruluyor:
+                    surucu = k.Konu;
+                    Adim(saat + "⟳ " + surucu + " hazırlanıyor…", "kurulum");
+                    return;
+                case KayitTuru.SurucuKuruldu:
+                    Adim(saat + "✓ " + k.Konu + " sürücüsü kuruldu", "kurulum", true);
+                    return;
+                case KayitTuru.DestekAcildi:
+                case KayitTuru.DestekKapatildi:
+                    IndirmeleriKapat();
+                    Adim(saat + "✓ " + satir, "destek", true);
+                    return;
+                case KayitTuru.DestekSuruyor:
+                    Adim(saat + "⟳ " + satir, "destek");
+                    return;
+                case KayitTuru.PortYok:
+                    Adim(saat + "⚠ Kart takılı değil. USB kablosunu kontrol edip kartı yeniden bağlayın.");
+                    return;
+                case KayitTuru.Uyari:
+                    Adim(saat + "⚠ " + satir + " Logu kopyalayıp destek ekibiyle paylaşın.");
+                    return;
+                case KayitTuru.OnarimKesildi:
+                    Adim(saat + "✕ " + satir, IslemAnahtari, true);
+                    return;
             }
-            else if (satir == GunlukSatiri.EgitmenBaglandi)
-            {
-                egitmenBaslangici = zaman == default ? (DateTime?)null : zaman;
-                egitmenSayisi++;
-                Adim(saat + "✓ " + (egitmenSayisi == 1 ? satir : $"Eğitmen {egitmenSayisi} kez bağlandı"), "egitmen");
-            }
-            else if (satir == GunlukSatiri.EgitmenAyrildi)
-            {
-                var sure = egitmenBaslangici.HasValue ? SureEki(zaman - egitmenBaslangici.Value) : "";
-                if (egitmenSayisi <= 1)
-                    Adim(saat + "– " + satir + sure, "egitmen");
-                else
-                    Adim(saat + $"✓ Eğitmen {egitmenSayisi} kez bağlandı", "egitmen");
-                egitmenBaslangici = null;
-            }
-            else if (satir.StartsWith(GunlukSatiri.DestekKodu("")) || satir.StartsWith(GunlukSatiri.LogGonderildi("")))
-                Adim(saat + "✓ " + satir);
-            else if (satir.StartsWith(GunlukSatiri.DestekKoduYokBasi) || satir == GunlukSatiri.LogKuyrukta)
-                Adim(saat + "⚠ " + satir);
-            else if (satir.StartsWith(GunlukSatiri.TunelAcilamadi))
-            {
-                // Aynı kaydın devamındaki PowerShell hata ayrıntısı yeniden özetlenmesin.
-                hataYazildi = true;
-                IndirmeleriKapat();
-                Adim(saat + "⚠ Tünel açılamadı. Yerel ağdan bağlanılabilir.");
-            }
-            else if (satir == GunlukSatiri.Bilgi(PortKontrol.KartYok))
-                PortAtlandi(saat);
-            else if (satir.StartsWith("Bilgi: ") && satir.IndexOf("atlandı", StringComparison.OrdinalIgnoreCase) >= 0)
-                Adim(saat + "– " + satir.Substring("Bilgi: ".Length));
-            else if (satir.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi))
-            {
-                string dosya = satir.Substring(GunlukSatiri.SiniftanAlinamadiBasi.Length)
-                    .Split(new[] { GunlukSatiri.NedenAyraci }, 2, StringSplitOptions.None)[0];
-                // Anahtar etkin kalır; internetten indirme aynı satırda sürer.
-                Adim(saat + "– " + PaketAdi(dosya) + " sınıf sunucusundan alınamadı", dosya);
-                indirilenler[dosya] = new Indirilen { Ad = PaketAdi(dosya), Saat = saat, Bitti = true };
-                sonIndirilen = null;
-            }
-            else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı ") ||
-                satir.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi))
-            {
-                bool siniftan = satir.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi);
-                bool indir = siniftan || satir.StartsWith("İndiriliyor ");
-                string dosya = Dosya(satir.Substring((siniftan ? GunlukSatiri.SiniftanIndiriliyorBasi
-                    : indir ? "İndiriliyor " : "SHA256 doğrulandı ").Length));
-                string ad = PaketAdi(dosya);
-                string kaynak = siniftan ? " sınıf sunucusundan"
-                    : !indir && indirilenler.TryGetValue(dosya, out var onceki) ? onceki.Kaynak : "";
-                string durum = kaynak + (indir ? " indiriliyor…" : etkin.ContainsKey(dosya) ? " indirildi ve doğrulandı" : " doğrulandı");
-                Adim(saat + (indir ? "⟳ " : "✓ ") + ad + durum, dosya, !indir);
-                if (indir)
-                {
-                    indirilenler[dosya] = new Indirilen { Ad = ad, Saat = saat, Kaynak = kaynak };
-                    sonIndirilen = dosya;
-                }
-                else
-                {
-                    indirilenler.Remove(dosya);
-                    if (string.Equals(sonIndirilen, dosya, StringComparison.OrdinalIgnoreCase)) sonIndirilen = null;
-                }
-            }
-            else if (satir.EndsWith(" sürücüsü kuruluyor") || Regex.IsMatch(satir, @"(^|[\\/])expand(\.exe)? ", RegexOptions.IgnoreCase))
-            {
-                if (satir.EndsWith(" sürücüsü kuruluyor")) surucu = satir.Substring(0, satir.LastIndexOf(' '));
+
+            if (k.Surucu == SurucuKomutu.Ac)
                 Adim(saat + "⟳ " + surucu + " hazırlanıyor…", "kurulum");
-            }
-            else if (Regex.IsMatch(satir, @"(^|[\\/])pnputil(\.exe)? /add-driver", RegexOptions.IgnoreCase))
+            else if (k.Surucu == SurucuKomutu.Ekle)
                 Adim(saat + "⟳ " + surucu + " Windows’a kuruluyor…", "kurulum");
-            else if (satir.Contains(" sürücüsü ") && satir.EndsWith(" kuruldu."))
-                Adim(saat + "✓ " + satir.Split(' ')[0] + " sürücüsü kuruldu", "kurulum", true);
-            else if (satir.StartsWith("Uzak destek açıldı") || satir.StartsWith("Uzak destek kapatıldı"))
-            {
-                IndirmeleriKapat();
-                Adim(saat + "✓ " + satir, "destek", true);
-            }
-            else if (satir.StartsWith("Uzak destek açılıyor") || satir.StartsWith("Uzak destek kapatılıyor"))
-                Adim(saat + "⟳ " + satir, "destek");
-            else if (satir == "Ports=[]")
-                Adim(saat + "⚠ Kart takılı değil. USB kablosunu kontrol edip kartı yeniden bağlayın.");
-            else if (satir.StartsWith("Uyarı") || satir.StartsWith("Log yazılamadı") || satir == "Onarım durduruldu.")
-                Adim(saat + "⚠ " + satir + " Logu kopyalayıp destek ekibiyle paylaşın.");
-            else if (satir == Oturum.ProfilDegisti || satir == Oturum.ManifestOkunamadi)
-                Adim(saat + "✕ " + satir, etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
-            else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
-                satir.Contains("Exception:") || satir == UzakDestek.BekleyenKurulum || onarimHatasi)
+            else if (k.Onem == KayitOnemi.Hata)
             {
                 IndirmeleriKapat();
                 if (hataYazildi) return;
                 hataYazildi = true;
-                var oneri = YenidenBaslatma(satir) ? "Bilgisayarı yeniden başlatın."
+                var oneri = k.YenidenBaslatma ? "Bilgisayarı yeniden başlatın."
                     : satir.Contains("Arduino IDE.exe") ? "Arduino IDE’yi yükleyip yeniden deneyin."
                     : "Teknik detayı kontrol edin ve logu kopyalayıp destek ekibiyle paylaşın.";
-                string konu = satir.Contains(" • ") ? satir.Split('•')[0].Trim() : "İşlem";
-                Adim(saat + "✕ " + konu + " tamamlanamadı. " + oneri,
-                    etkin.ContainsKey("kurulum") ? "kurulum" : "destek", true);
+                Adim(saat + "✕ " + (k.Konu ?? "İşlem") + " tamamlanamadı. " + oneri, IslemAnahtari, true);
             }
-            else if (YenidenBaslatma(satir))
+            else if (k.YenidenBaslatma)
                 Adim(saat + "⚠ Bilgisayarı yeniden başlatın.");
         }
 
-        private static bool YenidenBaslatma(string satir) =>
-            Regex.IsMatch(satir, @"(Windows|bilgisayar).*yeniden başlat|yeniden başlatın", RegexOptions.IgnoreCase);
+        private string IslemAnahtari => etkin.ContainsKey("kurulum") ? "kurulum" : "destek";
+
+        private void TeshisOzetle(GunlukKaydi k, string saat, ref bool hataYazildi)
+        {
+            if (k.TeshisDurumu == Durum.Tamam)
+            {
+                Adim(saat + "✓ " + k.Konu + " hazır");
+                return;
+            }
+            if (k.Onem == KayitOnemi.Normal) return;
+            bool hata = k.Onem == KayitOnemi.Hata;
+            if (hata && hataYazildi) return;
+            hataYazildi |= hata;
+            var oneri = Regex.IsMatch(k.Metin, "kart takılı değil|USB|bağlı değil", RegexOptions.IgnoreCase)
+                ? "USB kablosunu kontrol edip kartı yeniden bağlayın."
+                : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
+            Adim(saat + (hata ? "✕ " : "⚠ ") + k.Konu + "  " + k.TeshisMesaji + "  " + oneri);
+        }
+
+        /// <summary>Geçmiş günlüğün özeti. Her satır ayrı özetlenir; onarım hatasının devamı yinelenmez.</summary>
+        internal void OzeteEkle(IEnumerable<GunlukKaydi> kayitlar)
+        {
+            lock (metin)
+                foreach (var k in kayitlar)
+                {
+                    if (k.Devam && k.Tur == KayitTuru.OnarimHatasi) continue;
+                    zaman = default;
+                    string saat = "";
+                    bool hataYazildi = false;
+                    Ozetle(k, ref saat, ref hataYazildi);
+                }
+        }
 
         public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true) =>
             Ekle(new OturumLogu(satir, onarimHatasi, ozetle));
@@ -282,8 +295,8 @@ namespace KartOnar
                 bool hataYazildi = false;
                 void MetniOzetle(string metin)
                 {
-                    foreach (var parca in (metin ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                        Ozetle(parca, ref saat, kayit.OnarimHatasi, ref hataYazildi);
+                    foreach (var k in GunlukKaydi.Oku(metin, kayit.OnarimHatasi))
+                        Ozetle(k, ref saat, ref hataYazildi);
                 }
 
                 MetniOzetle(kayit.Giris ?? satir);

@@ -107,6 +107,9 @@ Karar tarihi 2026-12-20’dir (issue #37). Ad kullanım izni olmadığından uyg
 
 - Her teşhis ve onarım `C:\ProgramData\KartOnar\logs\` altına yazılır.
 - `C:\ProgramData\KartOnar` her açılışta sertleştirilir: miras kapalı, yalnız Administrators ve SYSTEM yazar (Users kökü ve `cache`'i okur). Sahibi güvenilmeyen kök veya alt dizin (`surucu`, `cache`, `logs`, `yedek`) özyinelemesiz `takeown` ile alınır, kilitlenir ve `.bak` adıyla ayrılır. `surucu` ve `cache` ağacının tamamı, `logs` ve `yedek` yalnız dizin düzeyinde denetlenir.
+- Satırın yazılışını ve okunuşunu yalnız `GunlukKaydi` bilir. Canlı özet, teknik detay, geçmiş ve otomatik gönderim onun kayıtlarını kullanır.
+- Tarama tek kayıttır: yalnız ilk satırı damgalıdır. CLI'nin kimliklerle yinelediği damgalı teşhis satırları yeni tarama sayılmaz.
+- Onarım hatası `Onarım hatası • ` ön ekiyle yazılır. Ön eki olmayan eski satırlar için tahmin yürütülmez.
 - Ekranda "Logu kopyala" butonu vardır.
 - SSH ile bağlanan eğitmen ilk olarak bu loga bakar.
 
