@@ -6,6 +6,19 @@ using Xunit;
 
 public class KomutPolitikasiTests
 {
+    [Fact]
+    public void PowerShellClixmlHatasindanAsilNedenKalir()
+    {
+        const string clixml = "#< CLIXML\r\n<Objs><Obj S=\"progress\"><AV>Preparing modules</AV></Obj>" +
+            "<S S=\"Error\">60 saniyede tunel adresi alinamadi. A &amp; B_x000D__x000A_</S>" +
+            "<S S=\"Error\">At line:1 char:5_x000D__x000A_</S><S S=\"Error\">+ throw 'x'_x000D__x000A_</S>" +
+            "<S S=\"Error\">    + CategoryInfo : y_x000D__x000A_</S><S S=\"Error\"> _x000D__x000A_</S></Objs>";
+        Assert.Equal("60 saniyede tunel adresi alinamadi. A & B" + Environment.NewLine + "At line:1 char:5",
+            KomutPolitikasi.PowerShellHatasi(clixml));
+        foreach (var metin in new[] { null, "", "düz hata", "#< CLIXML\n<Objs></Objs>" })
+            Assert.Equal(metin, KomutPolitikasi.PowerShellHatasi(metin));
+    }
+
     [Theory]
     [InlineData(KomutAraci.MsiKur, 0, false, false)]
     [InlineData(KomutAraci.MsiKur, 3010, true, false)]
