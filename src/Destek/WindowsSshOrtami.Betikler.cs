@@ -34,9 +34,20 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
             "New-NetFirewallRule -Name " + engel + " -DisplayName " + engel +
             " -Action Block -Direction Inbound -Protocol TCP -LocalPort 22 -Profile Any | Out-Null";
 
-        internal const string YerelAgKuraliniAyarlaBetigi = @"
+        // Kural başına filtre sorgusu yavaştır. Filtreler tek sorguda alınır ve kurallarla
+        // InstanceID üzerinden eşleşir. İki sorgu da varsayılan ilke deposunu okur.
+        internal const string PortFiltreleriBetigi = @"
+$filtreler = @{}
+Get-NetFirewallPortFilter | ForEach-Object {
+    # Yinelenen kimlikte hangi filtrenin kurala ait oldugu bilinmez; bos deger tekil sorguya dusurur.
+    if ($filtreler.ContainsKey($_.InstanceID)) { $filtreler[$_.InstanceID] = $null }
+    else { $filtreler[$_.InstanceID] = $_ }
+}";
+
+        internal const string YerelAgKuraliniAyarlaBetigi = PortFiltreleriBetigi + @"
 Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object {
-    $f = $_ | Get-NetFirewallPortFilter
+    $f = $filtreler[$_.InstanceID]
+    if (!$f) { $f = $_ | Get-NetFirewallPortFilter }
     $f.Protocol -in 'TCP','6','Any' -and $f.LocalPort -contains '22'
 } | Disable-NetFirewallRule | Out-Null
 Get-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule

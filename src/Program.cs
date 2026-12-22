@@ -45,9 +45,10 @@ namespace KartOnar
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
-            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla, DestekIndirmesi), Kaydet,
+            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
-                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
+                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"),
+                DestekAdimi, DestekIndirmesi);
             uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
@@ -131,12 +132,14 @@ namespace KartOnar
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
             DurumuUygula();
             log.Adlandir(oturum.SonTeshis?.Manifest);
-            destekMesaji = baslat ? "Tünel hazırlanıyor…" : "Kapatılıyor…";
+            destekMesaji = baslat ? "Çalışma dizini hazırlanıyor…" : "Kapatılıyor…";
             if (baslat) BaglantiyiGoster();
             DestekGoster();
             geriBildirim.Text = "";
             bilgi.Text = GunlukSatiri.DestekBasladi(baslat);
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
+            // İleti kutusu, gerçek destek durumu ekrana yazıldıktan sonra açılır.
+            Action ileti = null;
             try
             {
                 var yenidenBaslat = await Task.Run(() =>
@@ -147,18 +150,22 @@ namespace KartOnar
                 });
                 if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
-                if (yenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
+                if (yenidenBaslat) ileti = () => MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
                 if (IsDisposed) return;
                 bilgi.Text = "Uzak destek işlemi başarısız.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
-                MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ileti = () => MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                if (!IsDisposed) await uzakDestek.Yenile(DateTime.Now);
+                if (!IsDisposed)
+                {
+                    DestekMesaji("Destek durumu okunuyor…");
+                    await uzakDestek.Yenile(DateTime.Now);
+                }
                 ekran.Bitir();
                 if (!IsDisposed)
                 {
@@ -168,6 +175,7 @@ namespace KartOnar
                     DurumuUygula();
                 }
             }
+            if (!IsDisposed) ileti?.Invoke();
         }
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>

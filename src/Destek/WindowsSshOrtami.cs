@@ -8,6 +8,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace KartOnar
 {
@@ -24,17 +25,16 @@ namespace KartOnar
         private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
         private readonly Action<string> log;
         private readonly IKomut komut;
-        private readonly Action<IndirmeDurumu> indirme;
 
-        /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
-        public WindowsSshOrtami(Action<string> log = null, Action<IndirmeDurumu> indirme = null)
+        public WindowsSshOrtami(Action<string> log = null)
         {
-            this.indirme = indirme;
             this.log = log ?? (_ => { });
             komut = new Komut(this.log);
         }
 
-        private string Ps(string kod)
+        private string Ps(string kod) => Ps(komut, kod);
+
+        private static string Ps(IKomut komut, string kod)
         {
             var metin = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
                 "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; throw }; " + kod;
@@ -218,35 +218,42 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
 
         private static readonly string tunel = Path.Combine(kok, "tunel.txt");
 
-        public string TunelBaslat(string protokol)
+        // SSH adımlarıyla aynı anda çalışır. Satırları karışmasın diye sınıfın log ve komut alanlarını kullanmaz.
+        public string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal)
         {
+            var komut = new Komut(log, iptal);
             var paket = Manifest.Oku().Bul("cloudflared");
             var windows = new WindowsOnarimOrtami();
             var depo = new PaketDeposu(windows.PayloadDizini, Path.Combine(kok, "cache"),
                 (url, hedef) =>
                 {
                     if (indirme != null) log(GunlukSatiri.Indiriliyor(url));
-                    windows.Indir(url, hedef, default, d =>
+                    windows.Indir(url, hedef, iptal, d =>
                     {
                         if (indirme == null || d.Son) log(d.Metin);
                         indirme?.Invoke(d);
                     }, paket.size);
-                });
+                }, iptal: iptal);
             var exe = depo.Al(paket, hedef =>
             {
                 try
                 {
                     var kod = Encoding.ASCII.GetString(Kaynak("yerel.ps1"));
-                    return Ps("& {\n" + kod + "\n} -Paket tunel -Hedef '" + hedef.Replace("'", "''") +
+                    return Ps(komut, "& {\n" + kod + "\n} -Paket tunel -Hedef '" + hedef.Replace("'", "''") +
                         "' -Sha '" + paket.sha256 + "'").Trim() == "True";
                 }
-                catch (Exception hata)
+                catch (Exception hata) when (!iptal.IsCancellationRequested)
                 {
                     log("Yerel indirme başarısız. " + hata.Message);
                     return false;
                 }
             });
             if (indirme != null) log(GunlukSatiri.Dogrulandi(exe));
+            return exe;
+        }
+
+        public string TunelBaslat(string exe, string protokol)
+        {
             KorumaliDizin.Dogrula(exe);
             Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
             return Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +

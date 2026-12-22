@@ -6,6 +6,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace KartOnar
 {
@@ -33,7 +35,9 @@ namespace KartOnar
         void YerelAgiDogrulaVeEngeliKaldir();
         void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis);
         void EskiAdlariGecir(string betik);
-        string TunelBaslat(string protokol);
+        /// <summary>cloudflared dosyasını hazırlayıp doğrular. SSH adımlarıyla aynı anda, ayrı iş parçacığında çalışır.</summary>
+        string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal);
+        string TunelBaslat(string exe, string protokol);
         void TunelDurdur();
         void TunelAdresiYaz(string adres);
         void OpenSshMsiKullan(Action<Func<string, int>> kur);
@@ -189,10 +193,17 @@ namespace KartOnar
         private readonly ISshOrtami ortam;
         private readonly Action<string> log;
         private readonly Func<DateTimeOffset> saat;
+        private readonly Action<string> etkinAdim;
+        private readonly Action<IndirmeDurumu> indirme;
         public bool YenidenBaslat { get; private set; }
 
-        public UzakDestek(ISshOrtami ortam, Action<string> log, Func<DateTimeOffset> saat = null)
+        /// <param name="etkinAdim">Yapılan adımın ekranda gösterilecek adını alır. Günlüğe yazılmaz.</param>
+        /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
+        public UzakDestek(ISshOrtami ortam, Action<string> log, Func<DateTimeOffset> saat = null,
+            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null)
         {
+            this.etkinAdim = etkinAdim ?? (_ => { });
+            this.indirme = indirme;
             this.ortam = ortam;
             this.log = log;
             this.saat = saat ?? (() => DateTimeOffset.Now);
@@ -227,6 +238,12 @@ namespace KartOnar
             log($"{ad} • çıkış 0 • {sureOlcer.ElapsedMilliseconds} ms");
         }
 
+        private void Adim(string ad, string gosterilen, Action yap)
+        {
+            etkinAdim(gosterilen);
+            Adim(ad, yap);
+        }
+
         private bool HizmetVar()
         {
             var kod = ortam.HizmetSorguKoduOku();
@@ -238,6 +255,8 @@ namespace KartOnar
 
         private void OnKontrol()
         {
+            // Yavaş olsa da atlanmaz. sshd hizmeti varken de bileşen InstallPending veya
+            // UninstallPending olabilir; hizmet kaydı ve DeleteFlag bunu göstermez.
             var durum = ortam.OpenSshDurumuOku();
             log("OpenSSH.Server • " + durum);
             if (Bekliyor(durum, 0) || ortam.SilinmeBayragiVar())
@@ -250,6 +269,7 @@ namespace KartOnar
         {
             if (HizmetVar()) return;
             // Doğrulanmış MSI aynı dosya kilidi altında tüm denemelerde kullanılır.
+            etkinAdim("OpenSSH kuruluyor…");
             ortam.OpenSshMsiKullan(msi =>
             {
                 YenidenBaslat |= SshdKur(HizmetVar, kip =>
@@ -315,6 +335,11 @@ namespace KartOnar
 
         public const string TunelGorevi = "KartOnar-SSH-Tunel";
 
+        public const string YerelAgHazir = "Yerel ağdan bağlanılabilir";
+        private const string duvarAdimi = "Güvenlik duvarı ayarlanıyor…";
+        private const string izinAdimi = "SSH izinleri denetleniyor…";
+        private const string ayarAdimi = "SSH yapılandırılıyor…";
+
         public void Ac() => Ac("auto");
 
         public void Ac(string protokol)
@@ -323,49 +348,81 @@ namespace KartOnar
             var mevcut = DurumOku();
             if (mevcut.TunelAdresi != null && mevcut.Bitis > saat().LocalDateTime)
             {
-                Adim("SSH süresini yenile", () => Gorevler(ortam.KapatBetigiHazirla()));
+                Adim("SSH süresini yenile", "Destek süresi yenileniyor…", () => Gorevler(ortam.KapatBetigiHazirla()));
                 return;
             }
-            Adim("OpenSSH kurulum durumunu denetle", OnKontrol);
+            Adim("OpenSSH kurulum durumunu denetle", "OpenSSH durumu denetleniyor…", OnKontrol);
             string betik = null;
-            Adim("Kapatma betiğini hazırla", () => betik = ortam.KapatBetigiHazirla());
+            Adim("Kapatma betiğini hazırla", "Kapatma betiği hazırlanıyor…", () => betik = ortam.KapatBetigiHazirla());
+            using (var iptal = new CancellationTokenSource())
+                Ac(protokol, betik, iptal);
+        }
+
+        private static void IndirmeyiDurdur(Task program, CancellationTokenSource iptal)
+        {
+            try
+            {
+                iptal.Cancel();
+                program?.Wait();
+            }
+            catch (AggregateException) { /* Asıl hatayı çağıran bildirir. */ }
+        }
+
+        private void Ac(string protokol, string betik, CancellationTokenSource iptal)
+        {
+            var gunluk = new BekletilenGunluk(log, indirme);
+            Task<string> program = null;
             try
             {
                 // Yerel TCP engeli, eski bir tünelin loopback erişimini kesmez.
+                etkinAdim("Eski tünel kapatılıyor…");
                 ortam.TunelDurdur();
-                Adim("İlk başlatma sırasında TCP 22 erişimini engelle", ortam.HazirlikEngeliKoy);
-                Adim("SSH dizinini güvenli hale getir", () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
-                Adim("OpenSSH kurulumunu kontrol et", Kur);
-                Adim("Hizmet öncesi SSH izinlerini doğrula", () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
-                Adim("İlk yapılandırmayı oluştur", () =>
+                // Yalnız dosya hazırlanır. Tünel, SSH doğrulandıktan sonra başlar.
+                program = Task.Run(() => ortam.TunelProgramiHazirla(gunluk.Yaz,
+                    indirme == null ? (Action<IndirmeDurumu>)null : gunluk.Ilerlet, iptal.Token));
+                Adim("İlk başlatma sırasında TCP 22 erişimini engelle", duvarAdimi, ortam.HazirlikEngeliKoy);
+                Adim("SSH dizinini güvenli hale getir", izinAdimi, () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
+                Adim("OpenSSH kurulumunu kontrol et", "OpenSSH kurulumu denetleniyor…", Kur);
+                Adim("Hizmet öncesi SSH izinlerini doğrula", izinAdimi, () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
+                Adim("İlk yapılandırmayı oluştur", ayarAdimi, () =>
                 {
                     if (!ortam.AyarVar) ortam.HizmetiDurdur();
                     ortam.HizmetiBaslat();
                     if (!ortam.AyarVar) throw new FileNotFoundException("sshd başlatıldı ancak sshd_config oluşmadı.");
                 });
-                Adim("Anahtar, ACL ve sshd_config denetimi", () => ortam.AyarVeAnahtarYaz(Ayarla, Anahtar, HizmetYolu));
-                Adim("TCP 22 erişimini yerel ağla sınırla", ortam.YerelAgKuraliniAyarla);
-                Adim("Açılış ve süre görevlerini kaydet", () => Gorevler(betik));
-                Adim("SSH hizmetini yeniden başlat", ortam.HizmetiYenidenBaslat);
-                Adim("Yerel ağ erişimini aç", ortam.YerelAgiDogrulaVeEngeliKaldir);
+                Adim("Anahtar, ACL ve sshd_config denetimi", ayarAdimi, () => ortam.AyarVeAnahtarYaz(Ayarla, Anahtar, HizmetYolu));
+                Adim("TCP 22 erişimini yerel ağla sınırla", duvarAdimi, ortam.YerelAgKuraliniAyarla);
+                Adim("Açılış ve süre görevlerini kaydet", "Kapanış görevleri kaydediliyor…", () => Gorevler(betik));
+                Adim("SSH hizmetini yeniden başlat", "SSH hizmeti yeniden başlatılıyor…", ortam.HizmetiYenidenBaslat);
+                Adim("Yerel ağ erişimini aç", "Yerel ağ erişimi açılıyor…", ortam.YerelAgiDogrulaVeEngeliKaldir);
             }
             catch
             {
+                // Ekran bildirimi acil kapatmayı engelleyemez.
+                try { etkinAdim("SSH kapatılıyor…"); }
+                catch (Exception) { }
                 try { Kapat(); }
                 catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
+                // Erişim kapandıktan sonra indirmeyi durdur ve yarım dosyanın silinmesini bekle.
+                IndirmeyiDurdur(program, iptal);
                 throw;
             }
 
             try
             {
                 log("Cloudflare tüneli açılıyor.");
-                var adres = Tunel.TunelUrlAyristir(ortam.TunelBaslat(protokol));
+                etkinAdim(YerelAgHazir + " · " + (program.IsCompleted ? "Tünel açılıyor…" : "Tünel programı hazırlanıyor…"));
+                gunluk.Birak();
+                var exe = program.GetAwaiter().GetResult();
+                etkinAdim(YerelAgHazir + " · Tünel açılıyor…");
+                var adres = Tunel.TunelUrlAyristir(ortam.TunelBaslat(exe, protokol));
                 if (adres == null) throw new InvalidDataException("Tünel adresi bulunamadı.");
                 ortam.TunelAdresiYaz(adres);
                 log("Tünel açıldı.");
             }
             catch (Exception hata)
             {
+                IndirmeyiDurdur(program, iptal);
                 log(GunlukSatiri.TunelAcilamadi + " " + hata.Message);
                 try
                 {
