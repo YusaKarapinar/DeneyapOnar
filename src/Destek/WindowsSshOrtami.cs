@@ -111,6 +111,8 @@ namespace KartOnar
             return exe;
         }
 
+        public bool EskiAdVar() => EskiAdBul();
+
         public void EskiAdlariGecir(string betik) => Ps(GecisBetigi(betik));
 
         private static FileSecurity Izin()

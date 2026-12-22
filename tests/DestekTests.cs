@@ -586,6 +586,8 @@ public class DestekTests
         public bool KokGuvenilmez;
         public bool GorevHatasi;
         public bool GecisHatasi;
+        public Func<bool> EskiAd = () => true;
+        public bool EskiAdVar() => EskiAd();
         public int MsiKodu;
         public bool AyarVar { get; private set; }
         public bool SilinmeBayragiVar() => Siliniyor;
@@ -948,6 +950,22 @@ $kurallar | Select-Object -First 25 | ForEach-Object {
         Assert.Contains("if (-not (Get-ScheduledTask -TaskPath '\\' -TaskName $k[1]", gorevler);
         Assert.DoesNotContain("-Force", gorevler);
         Assert.DoesNotContain(log, s => s.Contains("başarısız"));
+    }
+
+    [Fact]
+    public void EskiAdYoksaBetikCalismaz()
+    {
+        var ortam = new SahteSsh { EskiAd = () => false };
+        Assert.True(new UzakDestek(ortam, _ => { }).EskiAdlariGecir());
+        Assert.Empty(ortam.Sira);
+    }
+
+    [Fact]
+    public void OnDenetimOkunamazsaGecisBetigiCalisir()
+    {
+        var ortam = new SahteSsh { EskiAd = () => throw new IOException("okunamadı") };
+        Assert.True(new UzakDestek(ortam, _ => { }).EskiAdlariGecir());
+        Assert.Equal("betik geçiş", string.Join(" ", ortam.Sira));
     }
 
     [Theory]
