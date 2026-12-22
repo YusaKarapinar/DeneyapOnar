@@ -380,6 +380,52 @@ Remove-NetFirewallRule -Name KartOnar-SSH"));
         Assert.Null((DateTime?)WindowsSshOrtami.GorevBitisi(zamanlayici));
     }
 
+    [Fact]
+    public void EskiAdGecisiYokkenSifirSureDolmuskenSifirDisiCikar()
+    {
+        if (!AtilabilirWindows) return;
+        const string temizle = @"
+Get-NetFirewallRule | Where-Object Name -match '^(KartOnar|DeneyapOnar)-SSH' | Remove-NetFirewallRule
+Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -match '^(KartOnar|DeneyapOnar)-SSH' | Unregister-ScheduledTask -Confirm:$false
+exit 0";
+        const string gorev = @"
+$eylem = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
+$kim = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+";
+        var betik = WindowsSshOrtami.GecisBetigi(@"C:\yok\kapat.ps1");
+        var komut = new GercekKomut();
+        DestekTests.PowerShell(temizle);
+        try
+        {
+            Assert.False(WindowsSshOrtami.EskiAdBul());
+            WindowsSshOrtami.Ps(komut, betik);
+            Assert.Equal(0, komut.Son.Kod);
+            // Açık çıkış kodu olmadan son sorgunun "bulunamadı" sonucu 1 döndürür (#110).
+            Assert.Throws<InvalidOperationException>(() => WindowsSshOrtami.Ps(komut, betik.Substring(0, betik.LastIndexOf("exit 0", StringComparison.Ordinal))));
+            Assert.Equal(1, komut.Son.Kod);
+
+            // Yalnız kural, sonra yalnız görev: ikisi de ön denetimde bulunur ve yeni ada geçer.
+            DestekTests.PowerShell("New-NetFirewallRule -Name DeneyapOnar-SSH -DisplayName eski -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow | Out-Null");
+            Assert.True(WindowsSshOrtami.EskiAdBul());
+            WindowsSshOrtami.Ps(komut, betik);
+            Assert.False(WindowsSshOrtami.EskiAdBul());
+            DestekTests.PowerShell(gorev + "Register-ScheduledTask -TaskName DeneyapOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Action $eylem -Principal $kim | Out-Null");
+            Assert.True(WindowsSshOrtami.EskiAdBul());
+            WindowsSshOrtami.Ps(komut, betik);
+            Assert.False(WindowsSshOrtami.EskiAdBul());
+            Assert.Equal(new[] { "KartOnar-SSH", "KartOnar-SSH-Acilis" }, DestekTests.PowerShell(@"
+(Get-NetFirewallRule | Where-Object Name -match '^(KartOnar|DeneyapOnar)-SSH').Name
+(Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -match '^(KartOnar|DeneyapOnar)-SSH').TaskName"));
+
+            DestekTests.PowerShell(gorev + "Register-ScheduledTask -TaskName DeneyapOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date).AddHours(-1)) -Action $eylem -Principal $kim | Out-Null");
+            Assert.True(WindowsSshOrtami.EskiAdBul());
+            var hata = Assert.Throws<InvalidOperationException>(() => WindowsSshOrtami.Ps(komut, betik));
+            Assert.NotEqual(0, komut.Son.Kod);
+            Assert.Contains("Eski destek suresi dolmus", hata.Message);
+        }
+        finally { DestekTests.PowerShell(temizle); }
+    }
+
     // Gerçek kurallar, görevler ve hizmetle, betiği pilottaki gibi SYSTEM görevinden çalıştırır.
     [Fact]
     public void KapatmaBetigiSystemGoreviyleErisimiKapatirVeYinelenebilir()

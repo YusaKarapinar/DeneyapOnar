@@ -35,6 +35,8 @@ namespace KartOnar
         void YerelAgiDogrulaVeEngeliKaldir();
         /// <summary>Süreyi izleyen hizmeti başlatır veya yeniler, ardından yedek kapanış görevlerini kaydeder.</summary>
         void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis);
+        /// <summary>Eski adlı (DeneyapOnar) güvenlik duvarı kuralı veya görev var mı? Okunamazsa hata verir.</summary>
+        bool EskiAdVar();
         void EskiAdlariGecir(string betik);
         /// <summary>cloudflared dosyasını hazırlayıp doğrular. SSH adımlarıyla aynı anda, ayrı iş parçacığında çalışır.</summary>
         string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal);
@@ -309,10 +311,20 @@ namespace KartOnar
         /// <summary>
         /// Eski adlı (DeneyapOnar) kuralları yeni ada taşır ve görevleri yeni kapatma betiğiyle yeniden kaydeder.
         /// Süre görevinin tetikleyicisi korunur; açık destek oturumu kesilmez. Betik tekrar çalıştırılabilir.
+        /// Eski ad yoksa PowerShell başlatılmaz. Ön denetim okunamazsa betik çalışır.
         /// Hata olursa destek kapatılır. Geçiş veya kapatma tamamlandıysa true döner.
         /// </summary>
         public bool EskiAdlariGecir()
         {
+            try
+            {
+                if (!ortam.EskiAdVar())
+                {
+                    log("Eski adlı SSH görevi veya kuralı yok.");
+                    return true;
+                }
+            }
+            catch (Exception hata) { log("Eski SSH adları önceden denetlenemedi. " + hata.Message); }
             try
             {
                 Adim("Eski adlı SSH görevlerini ve kurallarını taşı", () =>

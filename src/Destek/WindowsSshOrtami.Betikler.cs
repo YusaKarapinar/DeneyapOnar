@@ -3,6 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32;
+
+#pragma warning disable CA1416 // Yalnız Windows'ta çalışan kod; net10 test projesi de derlediği için uyarı çıkar.
 
 namespace KartOnar
 {
@@ -59,6 +62,33 @@ $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
             return @"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime.AddMinutes(2)
 " + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
 Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force -Description '" + bitisBasi + zaman + "' | Out-Null";
+        }
+
+        /// <summary>
+        /// Eski adları PowerShell başlatmadan arar. Yalnız kesin "yok" yanıtı false döndürür; diğer hatalar yukarı gider.
+        /// Yerel güvenlik duvarı kuralı kayıt defterinde kendi adıyla durur.
+        /// </summary>
+        internal static bool EskiAdBul()
+        {
+            using (var kurallar = Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"))
+            {
+                if (kurallar == null) throw new IOException("Güvenlik duvarı kuralları okunamadı.");
+                foreach (var ad in new[] { "DeneyapOnar-SSH", "DeneyapOnar-SSH-Hazirlik" })
+                    if (kurallar.GetValue(ad) != null) return true;
+            }
+            dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
+            zamanlayici.Connect();
+            var kok = zamanlayici.GetFolder(@"\");
+            foreach (var ad in new[] { "DeneyapOnar-SSH-Acilis", "DeneyapOnar-SSH-Sure" })
+                try
+                {
+                    kok.GetTask(ad);
+                    return true;
+                }
+                catch (FileNotFoundException) { }
+                catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { }
+            return false;
         }
 
         internal static string GecisBetigi(string betik)

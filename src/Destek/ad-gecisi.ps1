@@ -30,3 +30,5 @@ foreach ($k in @(@('DeneyapOnar-SSH-Acilis', 'KartOnar-SSH-Acilis', $false), @('
     }
     Unregister-ScheduledTask -TaskPath '\' -TaskName $k[0] -Confirm:$false
 }
+# Son sorgu gorevi bulamazsa PowerShell 1 ile cikar. Gercek hatalar buraya ulasmaz.
+exit 0
