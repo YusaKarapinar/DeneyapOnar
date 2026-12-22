@@ -19,7 +19,6 @@ namespace KartOnar
         private AnaIslem anaIslem;
         private readonly Font satirFontu = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         private readonly SplitContainer bolme = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 8 };
-        private readonly RichTextBox gunluk = GunlukKutusu("Teknik detay");
         private readonly RichTextBox ozet = GunlukKutusu("İşlem özeti");
         private static RichTextBox GunlukKutusu(string ad) => new RichTextBox
         {
@@ -95,10 +94,8 @@ namespace KartOnar
             if (yeni != null) OzetiYaz(yeni);
             var parca = log.Sonraki(8192);
             if (parca.Length == 0) return;
-            gunluk.AppendText(parca);
-            gunluk.Select(gunluk.TextLength, 0);
-            gunluk.ScrollToCaret();
             kopyala.Enabled = true;
+            TeknikGorunumuYenile();
         }
 
         private const int WM_SETREDRAW = 0x000B, EM_GETSCROLLPOS = 0x04DD, EM_SETSCROLLPOS = 0x04DE;
@@ -327,46 +324,7 @@ namespace KartOnar
 
             var panel = bolme.Panel2;
             panel.Padding = new Padding(10, 0, 10, 0);
-            var eylemler = Serit(gonder, kopyala, iptal);
-            Bicim(paylasim);
-            paylasim.Dock = DockStyle.Bottom;
-            paylasim.Click += (s, e) => KodGoster();
-            gonder.Anchor = AnchorStyles.Left;
-            eylemler.Dock = DockStyle.Bottom;
-            geriBildirim.Dock = DockStyle.Bottom;
-            geriBildirim.TextChanged += (s, e) => geriBildirim.Visible = geriBildirim.Text.Length != 0;
-            geriBildirim.Visible = false;
-            etkinAdim.Dock = DockStyle.Top;
-            etkinAdim.Visible = false;
-            iptal.Visible = false;
-            iptal.EnabledChanged += (s, e) => iptal.Visible = iptal.Enabled;
-            bilgi.UseMnemonic = false;
-            bilgi.Font = Yazi(Font.Size);
-            bilgi.ForeColor = Mavi;
-            bilgi.BackColor = Color.FromArgb(237, 245, 255);
-            bilgi.Dock = DockStyle.Top;
-            panel.ClientSizeChanged += (s, e) =>
-                bilgi.MaximumSize = new Size(Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal), 0);
-            ilerleme.Dock = DockStyle.Top;
-            ilerleme.Height = 7;
-            var detay = new Button { Text = "Teknik detay", AutoSize = true };
-            Bicim(detay);
-            gunluk.Visible = false;
-            detay.Click += (s, e) =>
-            {
-                gunluk.Visible = !gunluk.Visible;
-                ozet.Visible = !gunluk.Visible;
-                detay.Text = gunluk.Visible ? "Özet" : "Teknik detay";
-            };
-            panel.Controls.Add(ozet);
-            panel.Controls.Add(gunluk);
-            panel.Controls.Add(ilerleme);
-            panel.Controls.Add(bilgi);
-            panel.Controls.Add(etkinAdim);
-            panel.Controls.Add(geriBildirim);
-            panel.Controls.Add(Serit(Baslik(Etiket("▤  İşlem günlüğü"), null), detay));
-            panel.Controls.Add(eylemler);
-            panel.Controls.Add(paylasim);
+            GunlukPaneliniKur(panel);
             akit.Tick += (s, e) => GunluguAkit();
             bolme.SizeChanged += (s, e) => Yerlesim();
             DpiChanged += (s, e) => Arayuzde(() => { MarkaOlcekle(); Yerlesim(); });

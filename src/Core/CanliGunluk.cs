@@ -84,6 +84,7 @@ namespace KartOnar
         private readonly Dictionary<string, Indirilen> indirilenler = new Dictionary<string, Indirilen>(StringComparer.OrdinalIgnoreCase);
         private string sonIndirilen;
         private DateTime? egitmenBaslangici;
+        private int egitmenSayisi;
 
         private static string SureEki(TimeSpan sure) =>
             sure.TotalSeconds < 1 ? "" :
@@ -159,11 +160,16 @@ namespace KartOnar
             else if (satir == GunlukSatiri.EgitmenBaglandi)
             {
                 egitmenBaslangici = zaman == default ? (DateTime?)null : zaman;
-                Adim(saat + "✓ " + satir);
+                egitmenSayisi++;
+                Adim(saat + "✓ " + (egitmenSayisi == 1 ? satir : $"Eğitmen {egitmenSayisi} kez bağlandı"), "egitmen");
             }
             else if (satir == GunlukSatiri.EgitmenAyrildi)
             {
-                Adim(saat + "– " + satir + (egitmenBaslangici.HasValue ? SureEki(zaman - egitmenBaslangici.Value) : ""));
+                var sure = egitmenBaslangici.HasValue ? SureEki(zaman - egitmenBaslangici.Value) : "";
+                if (egitmenSayisi <= 1)
+                    Adim(saat + "– " + satir + sure, "egitmen");
+                else
+                    Adim(saat + $"✓ Eğitmen {egitmenSayisi} kez bağlandı", "egitmen");
                 egitmenBaslangici = null;
             }
             else if (satir.StartsWith(GunlukSatiri.DestekKodu("")) || satir.StartsWith(GunlukSatiri.LogGonderildi("")))

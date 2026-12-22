@@ -220,7 +220,7 @@ namespace KartOnar
             {
                 log = new CanliGunluk(oturum.SonTeshis?.Manifest, ogrenci: true);
                 oturum.LogSifirla(GunlugeYaz);
-                gunluk.Clear();
+                TeknikGorunumuTemizle();
                 ozet.Clear();
             }
             if (hedef == null) TaramaSatirlariniGoster();
