@@ -39,6 +39,10 @@ public class WindowsDestekTests
         if (!OperatingSystem.IsWindows()) return;
         var komut = new GercekKomut();
         Assert.Equal("tamam", WindowsSshOrtami.Ps(komut, "'tamam'"));
+        var sureler = new System.Collections.Generic.List<string>();
+        Assert.Equal("True", WindowsSshOrtami.Ps(komut, "[bool](Get-Module NetSecurity) -and [bool](Get-Module ScheduledTasks)",
+            sureler.Add, "NetSecurity, ScheduledTasks"));
+        Assert.Matches(@"^Süre • PowerShell • başlatma \d+ ms, modül \d+ ms, iş \d+ ms$", Assert.Single(sureler));
 
         var hata = Assert.Throws<InvalidOperationException>(() => WindowsSshOrtami.Ps(komut, "throw 'x'"));
         Assert.NotEqual(0, komut.Son.Kod);

@@ -10,6 +10,14 @@ namespace KartOnar
         public const string YenidenBaslat = "Bilgisayarı yeniden başlatın.";
         public const string WindowsBaslat = "Windows yeniden başlatılmalı.";
 
+        /// <summary>Yalnız ölçüm satırları. Özet ve hata ayıklaması bunları yok sayar.</summary>
+        public const string SureBasi = "Süre • ";
+        public static string Sure(string konu, params string[] parcalar) => SureBasi + konu + " • " + string.Join(", ", parcalar);
+        public static string Saniye(TimeSpan sure) =>
+            sure.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + " sn";
+        public static string IndirmeSaatleri(string kaynak, DateTime basla, DateTime bit) =>
+            Sure("Tünel programı", kaynak, basla.ToString("HH:mm:ss") + " – " + bit.ToString("HH:mm:ss"), Saniye(bit - basla));
+
         public static string Teshis(string ad, Sonuc sonuc) => $"{ad} | {sonuc.Durum} | {sonuc.Mesaj}";
         public static string Indiriliyor(Uri url) => "İndiriliyor " + url;
         public const string SiniftanIndiriliyorBasi = "Sınıf sunucusundan indiriliyor ";

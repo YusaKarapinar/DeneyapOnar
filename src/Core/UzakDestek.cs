@@ -206,6 +206,8 @@ namespace KartOnar
         private readonly Action<IndirmeDurumu> indirme;
         private readonly Func<DateTimeOffset, string> duyuru;
         public bool YenidenBaslat { get; private set; }
+        /// <summary>Süre ölçümü için biten aşamanın adını alır.</summary>
+        internal Action<string> Asama { get; set; }
 
         /// <param name="etkinAdim">Yapılan adımın ekranda gösterilecek adını alır. Günlüğe yazılmaz.</param>
         /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
@@ -434,6 +436,7 @@ namespace KartOnar
                 Adim("Açılış ve süre görevlerini kaydet", "Kapanış görevleri kaydediliyor…", () => Gorevler(betik));
                 Adim("SSH hizmetini yeniden başlat", "SSH hizmeti yeniden başlatılıyor…", ortam.HizmetiYenidenBaslat);
                 Adim("Yerel ağ erişimini aç", "Yerel ağ erişimi açılıyor…", ortam.YerelAgiDogrulaVeEngeliKaldir);
+                Asama?.Invoke("yerel ağ");
             }
             catch
             {
@@ -476,6 +479,7 @@ namespace KartOnar
                 if (adres == null) throw new InvalidDataException("Tünel adresi bulunamadı.");
                 ortam.TunelAdresiYaz(adres);
                 log("Tünel açıldı.");
+                Asama?.Invoke("tünel");
             }
             catch (Exception hata)
             {

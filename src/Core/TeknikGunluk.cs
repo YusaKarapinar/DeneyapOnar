@@ -415,12 +415,15 @@ namespace KartOnar
             icerik.StartsWith("Tünel ", StringComparison.Ordinal) ||
             icerik.StartsWith("Tunel ", StringComparison.Ordinal);
 
-        private static bool HataSatiriMi(string icerik) =>
+        private static bool SureSatiriMi(string icerik) =>
+            icerik.StartsWith(GunlukSatiri.SureBasi, StringComparison.Ordinal);
+
+        private static bool HataSatiriMi(string icerik) => !SureSatiriMi(icerik) && (
             icerik.StartsWith("Hata", StringComparison.OrdinalIgnoreCase) ||
             icerik.IndexOf("başarısız", StringComparison.OrdinalIgnoreCase) >= 0 ||
             icerik.IndexOf("tamamlanamadı", StringComparison.OrdinalIgnoreCase) >= 0 ||
             icerik.IndexOf("Exception:", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            icerik.StartsWith("Acil kapatma başarısız", StringComparison.Ordinal);
+            icerik.StartsWith("Acil kapatma başarısız", StringComparison.Ordinal));
 
         private static bool UyariSatiriMi(string icerik) =>
             icerik.StartsWith("Uyarı", StringComparison.OrdinalIgnoreCase) ||
@@ -457,7 +460,7 @@ namespace KartOnar
         private static string KisaltCikti(string metin, bool hata)
         {
             var temiz = (metin ?? "").Trim();
-            if (hata || temiz.Length <= 240) return temiz;
+            if (hata || SureSatiriMi(temiz) || temiz.Length <= 240) return temiz;
             return temiz.Substring(0, 237) + "…";
         }
     }

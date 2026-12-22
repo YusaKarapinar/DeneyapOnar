@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -17,21 +16,26 @@ namespace KartOnar
             new LogAktarimi(oturum, new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl),
                 KorumaliDizin.Kok, WindowsSistem.WindowsOku, WindowsAtolye.Dosya.Oku());
 
-        public List<string> CalismaDiziniHazirla(Action<string> adim)
+        public ZamanliGunluk CalismaDiziniHazirla(Action<string> adim)
         {
+            var saat = Stopwatch.StartNew();
             var hazirlik = KorumaliDizin.Hazirla();
+            var klasor = saat.ElapsedMilliseconds;
             AdGecisi.Ssh(new KorumaliDizin.GecisIsareti(Path.Combine(KorumaliDizin.Kok, AdGecisi.SshIsareti), hazirlik),
                 () =>
                 {
                     adim?.Invoke(Oturum.SshTasiniyor);
                     return new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir();
                 }, hazirlik.Add);
+            var gecis = saat.ElapsedMilliseconds - klasor;
             try { WindowsAtolye.Dosya.KimlikHazirla(); }
             catch (Exception hata) { hazirlik.Add("Kurulum kimliği hazırlanamadı: " + hata.Message); }
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
             try { LogKuyrugu.Temizle(LogDizini); }
             catch (Exception hata) { hazirlik.Add("Eski loglar temizlenemedi: " + hata.Message); }
+            hazirlik.Add(GunlukSatiri.Sure("Çalışma klasörü", $"klasör denetimi {klasor} ms", $"ad geçişi {gecis} ms",
+                $"toplam {saat.ElapsedMilliseconds} ms"));
             return hazirlik;
         }
 

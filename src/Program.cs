@@ -102,6 +102,7 @@ namespace KartOnar
                 await yoklama;
             };
             FormClosed += (s, e) => windowsKapaniyor = e.CloseReason == CloseReason.WindowsShutDown;
+            FormClosed += (s, e) => TakilmalariYaz();
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
             kopyala.Click += (s, e) =>
             {
@@ -121,6 +122,7 @@ namespace KartOnar
             };
             Shown += async (s, e) =>
             {
+                acilis?.Isaretle("pencere");
                 akit.Start();
                 saat.Start();
                 await Task.WhenAll(uzakDestek.Yenile(DateTime.Now), Calistir(null, Array.Empty<string>()), SurumDenetle());
@@ -132,6 +134,7 @@ namespace KartOnar
 
         private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
+            var sure = new SureKaydi(yalnizTunel ? "Tünel denemesi" : baslat ? "Uzak destek açılışı" : "Uzak destek kapanışı");
             if (!ekran.Baslat(EkranIslemi.Destek, () => yalnizTunel
                 ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. " +
                     "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
@@ -142,6 +145,7 @@ namespace KartOnar
                 "Destek açıkken aynı yerel ağdaki cihazlar da tünel adresi dışındaki bu bilgileri görebilir. " +
                 "Kodu yalnızca eğitmeninle paylaş." :
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
+            sure.Isaretle("onay");
             DurumuUygula();
             log.Adlandir(oturum.SonTeshis?.Manifest);
             destekMesaji = baslat ? "Çalışma dizini hazırlanıyor…" : "Kapatılıyor…";
@@ -160,14 +164,15 @@ namespace KartOnar
                     {
                         // Kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
                         oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
-                        return uzakDestek.Degistir(baslat);
+                        sure.Isaretle("klasör");
+                        return uzakDestek.Degistir(baslat, sure.Isaretle);
                     }
                     // Tam hazırlık eski SSH görevlerini taşıyabilir. Mevcut dizinleri yalnız doğrula.
                     KorumaliDizin.Dogrula(KorumaliDizin.Kok);
                     KorumaliDizin.Dogrula(KorumaliDizin.LogDizini);
                     KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "cache"));
                     KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "kapat.ps1"));
-                    uzakDestek.TuneliYenidenDene();
+                    uzakDestek.TuneliYenidenDene(sure.Isaretle);
                     return false;
                 });
                 if (IsDisposed) return;
@@ -187,6 +192,8 @@ namespace KartOnar
                 {
                     DestekMesaji("Destek durumu okunuyor…");
                     await uzakDestek.Yenile(DateTime.Now);
+                    _ = DestekSuresiniYaz(sure, kodBekle: baslat);
+                    TakilmalariYaz();
                 }
                 ekran.Bitir();
                 if (!IsDisposed)
@@ -243,6 +250,7 @@ namespace KartOnar
                 {
                     oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur || oturum.LogYolu == null,
                         uyari: u => { lock (bildirim) bildirim.Add(u); }, adim: AdimiGoster);
+                    acilis?.Isaretle("klasör");
                     OtomatikGonderimeEkle();
                     if (ekran.GunluguSurdur) oturum.Kaydet("Aygıt değişikliği algılandı, yeniden taranıyor.");
                     if (hedef == null)
@@ -266,6 +274,8 @@ namespace KartOnar
                         lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
                         if (sonuc.Durduruldu) ekran.IptalEt();
                     }
+                    // İleti kutusunda geçen süre taramaya sayılmaz.
+                    acilis?.Isaretle("tarama");
                 });
                 if (IsDisposed) return;
 
@@ -306,6 +316,8 @@ namespace KartOnar
                     ilerleme.Style = ProgressBarStyle.Marquee;
                     DurumuUygula();
                     etkinAdim.Visible = false;
+                    AcilisSuresiniYaz();
+                    TakilmalariYaz();
                     GunluguAkit();
                     KuyrukGoster();
                     AtolyeyiGoster(WindowsAtolye.Dosya.Oku());
