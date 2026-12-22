@@ -138,7 +138,7 @@ Atölye numarası ve bağlanma (issue #93) aşağıdaki kurallara uyar.
 - Numara ve rastgele kurulum kimliği korumalı kökteki `atolye.txt` dosyasındadır. Güvenilmeyen veya bozuk içerik yok sayılır, geçici okuma hatası dosyayı ezmez.
 - Öğrenci bilgisayarında yeni dinleyici açılmaz. Destek açılırken `sshd_config` başına `VersionAddendum KartOnar/1 …` satırı yazılır. sshd bu metni bağlantının ilk satırında gönderir. Görünürlük mevcut SSH kuralıyla aynıdır: yalnız destek açıkken ve yalnız LocalSubnet.
 - Süre yenileme sshd’yi yeniden başlatmaz, bu nedenle duyurudaki kapanış zamanı alt sınırdır.
-- Ağdan gelen numara, ad, hesap ve kimlik güvenilmezdir. `scripts/baglan.py` bunları biçimle denetler ve SSH’ı argüman listesiyle çalıştırır. Duyuru taklit edilebilir. Kimliğe bağlı `HostKeyAlias`, ilk onaydan sonra farklı anahtarlı bir sunucuyu reddeder.
+- Ağdan gelen numara, ad, hesap ve kimlik güvenilmezdir. `scripts/baglan.py` bunları biçimle denetler ve SSH’ı argüman listesiyle çalıştırır. Duyuru ve tünel kaydı taklit edilebilir. Yalnız künyesi tümüyle aynı kayıtlar birleşir, çelişenler uyarıyla ayrı görünür. Yalnız tünel kaydında bulunan bilgisayara bağlanmadan önce onay istenir. Kimliğe bağlı `HostKeyAlias`, ilk onaydan sonra farklı anahtarlı bir sunucuyu reddeder.
 - Numara ve kimlik ham günlüğe yazılmaz, yalnız gönderilen paketin alanlarıdır. Bu nedenle GitHub bildirimine girmez.
 
 ### 6.1 Ön koşul

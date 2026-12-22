@@ -127,12 +127,12 @@ namespace KartOnar
         private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
             if (!ekran.Baslat(EkranIslemi.Destek, () => yalnizTunel
-                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası ve kurulum kimliği paylaşım sunucusuna gönderilir. " +
+                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. " +
                     "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
                 : Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
                 "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
-                "Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası ve kurulum kimliği paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
+                "Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
                 "Destek açıkken aynı yerel ağdaki cihazlar da tünel adresi dışındaki bu bilgileri görebilir. " +
                 "Kodu yalnızca eğitmeninle paylaş." :
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;

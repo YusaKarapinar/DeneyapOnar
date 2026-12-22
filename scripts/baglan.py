@@ -23,6 +23,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -59,8 +60,8 @@ class Bilgisayar:
     tunel: str | None = None
 
 
-# Duyuru taklit edilebilir; sahte sunucu parola isteyemez ve eğitmenin SSH ajanını kullanamaz.
-GUVENLI = ("-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no")
+# Duyuru taklit edilebilir; sahte sunucu parola isteyemez, SSH ajanını kullanamaz ve başka anahtarları göremez.
+GUVENLI = ("-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no")
 
 
 def ssh_komutu(b):
@@ -214,7 +215,7 @@ def kod_kaydi(kod):
     url = f"https://kartonar-log.nisa5403.workers.dev/log/{kod}?format=json"
     istek = urllib.request.Request(url, headers=ISTEMCI)
     with urllib.request.urlopen(istek, timeout=15) as yanit:
-        return tunel_coz(json.load(yanit))
+        return tunel_coz(json.loads(yanit.read(YANIT_SINIRI)))
 
 
 def komut(kod):
@@ -241,7 +242,7 @@ def tunel_acik(host):
         return True
 
 
-def tunelleri_bul(anahtar):
+def tunelleri_bul(anahtar, uyar):
     if not re.fullmatch(r"[\x21-\x7e]+", anahtar):
         raise ValueError("Eğitmen anahtarı boş veya geçersiz karakter içeriyor.")
     # Anahtar başka bir adrese yönlendirilmez.
@@ -262,24 +263,32 @@ def tunelleri_bul(anahtar):
     liste = oku("/liste?tumu=1")
     if not (isinstance(liste, list) and all(isinstance(k, dict) for k in liste)):
         raise ValueError("Liste yanıtı geçersiz.")
-    # Liste yeniden eskiye sıralıdır; aynı kurulumun yalnız son kaydı kullanılır.
+    # Liste yeniden eskiye sıralıdır.
     kodlar = [k["kod"] for k in liste if k.get("surum") == "tunel-kod"
-              and isinstance(k.get("kod"), str) and re.fullmatch(KOD, k["kod"])][:KAYIT_SINIRI]
+              and isinstance(k.get("kod"), str) and re.fullmatch(KOD, k["kod"])]
+    if len(kodlar) > KAYIT_SINIRI:
+        uyar(f"{len(kodlar)} tünel kaydının yalnız son {KAYIT_SINIRI} tanesi okundu. Aradığınız bilgisayar yoksa"
+             " destek kodunu kullanın.")
     sonuc = {}
     with ThreadPoolExecutor(8) as havuz:
-        for b in havuz.map(kayit, kodlar):
+        for b in havuz.map(kayit, kodlar[:KAYIT_SINIRI]):
             if b:
-                sonuc.setdefault(b.kimlik or b.tunel, b)
+                # Yalnız tümüyle aynı kayıt atılır; taklit kayıt gerçeğini gizleyemez.
+                sonuc.setdefault(replace(b, bitis=None), b)
     return list(sonuc.values())
 
 
 # --- Komutlar ---
 
+def kunye(b):
+    return b.kimlik, b.numara, b.ad, b.hesap
+
+
 def birlestir(yerel, tuneller):
-    """Aynı kurulumun yerel ve tünel kaydını tek satırda toplar. Bağlantı yerel ağı yeğler."""
+    """Künyesi aynı yerel ve tünel kaydını tek satırda toplar. Bağlantı yerel ağı yeğler."""
     sonuc = list(yerel)
     for t in tuneller:
-        ayni = [i for i, b in enumerate(yerel) if t.kimlik and b.kimlik == t.kimlik]
+        ayni = [i for i, b in enumerate(yerel) if t.kimlik and kunye(b) == kunye(t)]
         if len(ayni) == 1:
             sonuc[ayni[0]] = replace(sonuc[ayni[0]], tunel=t.tunel)
         else:
@@ -310,14 +319,25 @@ def bul(args, uyar):
     if args.tunel and not anahtar:
         anahtar = getpass.getpass("Eğitmen anahtarı: ")
     with ThreadPoolExecutor(1) as havuz:
-        tuneller = havuz.submit(tunelleri_bul, anahtar) if anahtar else None
+        tuneller = havuz.submit(tunelleri_bul, anahtar, uyar) if anahtar else None
         yerel = yerelde_bul(args.ag or aglar(uyar), uyar)
         try:
             uzak = tuneller.result() if tuneller else []
         except (OSError, ValueError, http.client.HTTPException) as hata:
             uyar(f"Tünel kayıtları okunamadı, yalnız yerel ağ gösteriliyor. {hata}")
             uzak = []
-    return birlestir(yerel, uzak)
+    liste = birlestir(yerel, uzak)
+    kimlikler = Counter(b.kimlik for b in liste if b.kimlik)
+    yinelenen = sorted(k[:8] for k, adet in kimlikler.items() if adet > 1)
+    if yinelenen:
+        uyar("Aynı kimlik birden çok kayıtta var, biri taklit olabilir: " + ", ".join(yinelenen)
+             + ". Emin değilseniz destek kodunu kullanın.")
+    return liste
+
+
+def sor(metin):
+    print(metin, end="", file=sys.stderr, flush=True)
+    return sys.stdin.readline().strip()
 
 
 def sec(liste, numara):
@@ -325,11 +345,16 @@ def sec(liste, numara):
     if not adaylar:
         raise ValueError(f"{numara} numaralı, uzak desteği açık bilgisayar bulunamadı.")
     if len(adaylar) == 1:
-        return adaylar[0]
+        b, = adaylar
+        # Log kutusuna herkes kayıt ekleyebilir; yalnız tünelden bulunan bilgisayar onaysız açılmaz.
+        if not b.ip:
+            print(*tablo(adaylar, time.time()), sep="\n", file=sys.stderr)
+            if sor("Bilgisayar yalnız tünel kaydında bulundu. Bağlanılsın mı? (e/H): ").lower() != "e":
+                raise ValueError("Bağlantı onaylanmadı.")
+        return b
     print(f"{numara} numarası birden çok bilgisayarda var.", file=sys.stderr)
     print(*tablo(adaylar, time.time(), sirali=True), sep="\n", file=sys.stderr)
-    print(f"Hangisi? (1-{len(adaylar)}): ", end="", file=sys.stderr, flush=True)
-    yanit = sys.stdin.readline().strip()
+    yanit = sor(f"Hangisi? (1-{len(adaylar)}): ")
     if not re.fullmatch("[0-9]{1,4}", yanit) or not 1 <= int(yanit) <= len(adaylar):
         raise ValueError("Seçim yapılmadı.")
     return adaylar[int(yanit) - 1]

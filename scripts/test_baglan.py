@@ -50,7 +50,7 @@ class BaglanTest(unittest.TestCase):
         self.assertEqual(self.get.call_args.kwargs, {"timeout": 15})
         self.run_ssh.assert_called_once_with([
             "ssh", "-i", str(Path.home() / ".ssh/deneyap_ed25519"),
-            "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no", "-o",
+            "-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no", "-o",
             "ProxyCommand=cloudflared access ssh --hostname abc-1.trycloudflare.com",
             "ali@abc-1.trycloudflare.com"], check=False)
 
@@ -111,7 +111,7 @@ class YerelTest(unittest.TestCase):
     def test_ssh_yerel_agda_arguman_listesidir(self):
         self.assertEqual(baglan.ssh_komutu(pc(tunel="a.trycloudflare.com")), [
             "ssh", "-i", str(Path.home() / ".ssh/deneyap_ed25519"),
-            "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no",
+            "-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no",
             "-o", f"HostKeyAlias=kartonar-{KIMLIK}", "ali@192.168.1.7"])
 
     def test_surum_satiri_gercek_soketten_okunur(self):
@@ -175,18 +175,42 @@ class TunelListesiTest(unittest.TestCase):
                     "/log/ABC239?format=json": None}
         ham = {"/log/ABC239?format=json": "[" * 200000}
         with (patch("urllib.request.build_opener") as kur,
-              patch.object(baglan, "tunel_acik", return_value=True)):
+              patch.object(baglan, "tunel_acik", lambda host: not host.startswith("eski"))):
             kur.return_value.open.side_effect = lambda istek, timeout: io.BytesIO(
                 (ham.get(istek.selector) or json.dumps(yanitlar[istek.selector])).encode())
-            liste = baglan.tunelleri_bul("gizli")
+            liste = baglan.tunelleri_bul("gizli", self.fail)
         self.assertIsInstance(kur.call_args.args[0], baglan.YonlendirmeYok)
         self.assertEqual([(b.numara, b.tunel) for b in liste],
                          [(12, "yeni.trycloudflare.com"), (None, "numarasiz.trycloudflare.com")])
 
+    def test_taklit_kayit_gercegini_gizlemez(self):
+        def kayit(kod):
+            sira = "23456789".index(kod[-1])
+            host, ad = ("sahte", "X") if sira == 0 else ("gercek", "PC")
+            return {"surum": "tunel-kod", "bilgisayar": ad, "numara": 12, "kimlik": KIMLIK, "bitis": BITIS + sira,
+                    "log": f"TUNEL https://{host}.trycloudflare.com\nKULLANICI PC\\ali"}
+        kodlar = ["ABCDE" + s for s in "234"]
+        uyarilar = []
+
+        def yanitla(istek, timeout):
+            yol = istek.selector
+            veri = ([{"kod": k, "surum": "tunel-kod"} for k in kodlar] if yol.startswith("/liste")
+                    else kayit(yol[5:11]))
+            return io.BytesIO(json.dumps(veri).encode())
+        with (patch("urllib.request.build_opener") as kur, patch.object(baglan, "tunel_acik", return_value=True),
+              patch.object(baglan, "KAYIT_SINIRI", 3)):
+            kur.return_value.open.side_effect = yanitla
+            liste = baglan.tunelleri_bul("gizli", uyarilar.append)
+            self.assertEqual([(b.ad, b.bitis - BITIS) for b in liste], [("X", 0), ("PC", 1)])
+            self.assertEqual(uyarilar, [])
+            kodlar.append("ABCDE5")
+            baglan.tunelleri_bul("gizli", uyarilar.append)
+        self.assertEqual(len(uyarilar), 1)
+
     def test_bozuk_anahtar_hataya_yazilmaz(self):
         for anahtar in ("gizli\nX: 1", "gizliş", ""):
             with self.subTest(anahtar=anahtar), self.assertRaises(ValueError) as hata:
-                baglan.tunelleri_bul(anahtar)
+                baglan.tunelleri_bul(anahtar, self.fail)
             self.assertNotIn("gizli", str(hata.exception))
 
     def test_kapali_tunel(self):
@@ -243,6 +267,23 @@ class KomutTest(unittest.TestCase):
         self.assertEqual([(b.ip, b.tunel) for b in liste],
                          [(None, "b.trycloudflare.com"), ("192.168.1.7", "a.trycloudflare.com")])
 
+    def test_kimligi_kopyalayan_yerel_cihaz_tuneli_gizlemez(self):
+        baglan.os.environ["EGITMEN_ANAHTARI"] = "gizli"
+        self.yerel.return_value = [pc(99, "SAHTE")]
+        self.tunel.return_value = [pc(ip=None, tunel="a.trycloudflare.com")]
+        kod, _, hata = self.calistir("12", giris="e\n")
+        self.assertEqual(kod, 0)
+        self.assertIn("taklit olabilir: 01234567", hata)
+        self.assertEqual(self.run_ssh.call_args.args[0][-1], "ali@a.trycloudflare.com")
+
+    def test_yalniz_tuneldeki_bilgisayar_onay_ister(self):
+        baglan.os.environ["EGITMEN_ANAHTARI"] = "gizli"
+        self.tunel.return_value = [pc(ip=None, tunel="a.trycloudflare.com")]
+        for giris in ("", "\n", "h\n"):
+            with self.subTest(giris=giris):
+                self.assertEqual(self.calistir("12", giris=giris)[0], 1)
+        self.run_ssh.assert_not_called()
+
     def test_ayni_numarada_secim(self):
         self.yerel.return_value = [pc(ip="192.168.1.7"), pc(kimlik="b" * 32, ip="192.168.1.8")]
         _, _, hata = self.calistir("12", giris="2\n")
@@ -264,7 +305,8 @@ class KomutTest(unittest.TestCase):
     def test_anahtar_gizli_sorulur(self):
         with patch("getpass.getpass", return_value="gizli"):
             self.calistir("--tunel")
-        self.tunel.assert_called_once_with("gizli")
+        self.tunel.assert_called_once()
+        self.assertEqual(self.tunel.call_args.args[0], "gizli")
 
     def test_ag_secenegi_taramaya_gecer(self):
         self.calistir("--ag", "10.0.0.0/24")

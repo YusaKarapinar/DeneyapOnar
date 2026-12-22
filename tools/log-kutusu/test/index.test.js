@@ -132,10 +132,11 @@ it("çakışma, IP ve günlük tavan", async () => {
   for (let i = 1; i < 509; i++)
     expect(await ayir(i)).toBe(i % 61 === 60 || i === 508 ? 429 : 201);
 }, 30000);
-it("liste yalnız iki saatten eski tünel kodlarını gizler", async () => {
+it("liste iki, tam liste altı saatten eski tünel kodlarını gizler", async () => {
   const kv = await mf.getKVNamespace("LOGS");
   for (const [kod, surum, dakika] of [
-    ["ESKI", "tunel-kod", 121],
+    ["ESKI", "tunel-kod", 361],
+    ["YENILENMIS", "tunel-kod", 121],
     ["YENI", "tunel-kod", 119],
     ["LOG", "1", 121],
   ]) {
@@ -147,6 +148,7 @@ it("liste yalnız iki saatten eski tünel kodlarını gizler", async () => {
     const kodlar = (await yanit.json()).map((k) => k.kod);
     expect(kodlar).not.toContain("ESKI");
     expect(kodlar).toEqual(expect.arrayContaining(["YENI", "LOG"]));
+    expect(kodlar.includes("YENILENMIS")).toBe(yol === "/liste?tumu");
   }
 });
 it("okuma sınırı IP'ye özeldir ve yüklemeyi etkilemez", async () => {
