@@ -29,6 +29,15 @@ namespace KartOnar
         public static string DestekBitti(bool ac) => ac ? "Uzak destek açıldı." : "Uzak destek kapatıldı.";
         public static string DestekHatasi(string ad, long ms, string hata) => $"{ad} başarısız • {ms} ms • {hata}";
         public static string KapatmaHatasi(string hata) => "Acil kapatma başarısız: " + hata;
+        public const string TunelSureleriBasi = "Tunel sureleri: ";
+        /// <param name="gunluk">cloudflared günlüğünün ilk görüldüğü an; dosya oluşmadıysa null.</param>
+        /// <param name="adres">Tünel adresinin alındığı an; alınamadıysa null.</param>
+        public static string TunelSureleri(TimeSpan kayit, TimeSpan baslatma, TimeSpan? gunluk, TimeSpan? adres)
+        {
+            string Sure(TimeSpan? sure) => sure == null ? "yok" : sure.Value.TotalSeconds.ToString("0.0") + " sn";
+            return TunelSureleriBasi + "kayit " + Sure(kayit) + ", baslatma " + Sure(baslatma) +
+                ", gunluk " + Sure(gunluk) + ", adres " + Sure(adres);
+        }
         public const string TunelAcilamadi = "Yerel ağ SSH açık · Tünel açılamadı.";
         public const string EgitmenBaglandi = "Eğitmen bağlandı";
         public const string EgitmenAyrildi = "Eğitmen ayrıldı";

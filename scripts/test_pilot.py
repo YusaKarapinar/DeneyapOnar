@@ -60,11 +60,12 @@ class PilotTest(unittest.TestCase):
     def test_kapatma_adlari(self):
         kurallar_ve_gorevler = {"KartOnar-SSH" + ek for ek in ("", "-Sure", "-Acilis", "-Hazirlik")}
         tunel = {"KartOnar-SSH-Tunel"}
+        sure = {"KartOnar-SSH-Destek"}
         for yol, beklenen in (
             ("scripts/pilot-ssh-ac.ps1", kurallar_ve_gorevler | tunel),
-            ("src/Core/UzakDestek.cs", tunel),
+            ("src/Core/UzakDestek.cs", tunel | sure),
             ("src/Destek/WindowsSshOrtami.Betikler.cs", kurallar_ve_gorevler),
-            ("src/Destek/kapat.ps1", kurallar_ve_gorevler | tunel),
+            ("src/Destek/kapat.ps1", kurallar_ve_gorevler | tunel | sure),
         ):
             self.assertEqual(set(re.findall(r"\bKartOnar-SSH[\w-]*", oku(yol))), beklenen, yol)
 

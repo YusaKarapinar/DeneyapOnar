@@ -59,7 +59,14 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
     function Get-Process { $sahte }
     function Stop-Process { param($InputObject) $kayit.Add('surec'); throw 'Surec durdurulamadi' }
     function Test-Path { $false }
-    function Get-Service { $true }
+    function Get-Service {
+        [pscustomobject]@{ Status = 'Running' } | Add-Member ScriptMethod WaitForStatus { } -PassThru
+    }
+    function sc.exe {
+        $kayit.Add("sc $args")
+        $global:LASTEXITCODE = $scKodu
+    }
+    $scKodu = 0
     function Set-Service {
         param($Name, $StartupType)
         $kayit.Add("$Name $StartupType")
@@ -119,10 +126,11 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
 
     & $betik
     foreach ($beklenenKayit in 'dur KartOnar-SSH-Tunel', 'surec', 'kural KartOnar-SSH-Hazirlik',
-        'sil KartOnar-SSH-Acilis', 'sil KartOnar-SSH-Sure') {
+        'sil KartOnar-SSH-Acilis', 'sil KartOnar-SSH-Sure', 'sc delete KartOnar-SSH-Tunel') {
         if (!$kayit.Contains($beklenenKayit)) { throw "Kapanis eksik: $beklenenKayit" }
     }
-    $sira = @('dur KartOnar-SSH-Tunel', 'kapali KartOnar-SSH', 'dur sshd', "kural $Engel", 'sil KartOnar-SSH-Sure' |
+    $sira = @('dur KartOnar-SSH-Tunel', 'kapali KartOnar-SSH', 'dur sshd', "kural $Engel", 'sil KartOnar-SSH-Sure',
+        'dur KartOnar-SSH-Destek', 'sc delete KartOnar-SSH-Destek' |
         ForEach-Object { $kayit.IndexOf($_) })
     if ($sira -contains -1 -or ($sira -join ',') -ne (($sira | Sort-Object) -join ',')) { throw "Kapanis sirasi bozuk: $kayit" }
 
@@ -134,12 +142,23 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
         try { & $betik } catch { $mesaj = $_.Exception.Message }
         Set-Variable $durum[0] $false
         if ($mesaj -ne $durum[1] -or !$kayit.Contains('kapali KartOnar-SSH') -or !$kayit.Contains('dur sshd') -or
-            $kayit.Contains("kural $Engel") -or $kayit.Contains('sil KartOnar-SSH-Sure')) {
+            $kayit.Contains("kural $Engel") -or $kayit.Contains('sil KartOnar-SSH-Sure') -or
+            $kayit.Contains('dur KartOnar-SSH-Destek')) {
             throw "Kapatma hatasi yanlis islendi ($($durum[0])): $mesaj / $kayit"
         }
     }
+    # Tunel hizmeti silinemezse engel, gorevler ve sure hizmeti kalir. Zaten silinen hizmet hata degildir.
+    foreach ($scKodu in 5, 1060, 1072) {
+        $kayit.Clear()
+        $mesaj = ''
+        try { & $betik } catch { $mesaj = $_.Exception.Message }
+        if (($mesaj -like '*Kod 5') -ne ($scKodu -eq 5) -or
+            $kayit.Contains('dur KartOnar-SSH-Destek') -eq ($scKodu -eq 5)) { throw "Hizmet silme hatasi yanlis islendi: $scKodu / $mesaj" }
+    }
+    $scKodu = 0
     $kayit.Clear()
     & $betik -YalnizTunel
+    if ($kayit.Contains('dur KartOnar-SSH-Destek')) { throw 'YalnizTunel sure hizmetini durdurdu.' }
     $sahte.HasExited = $false
     try { & $betik -YalnizTunel; throw 'Calisan surecin hatasi gizlendi.' }
     catch { if ($_.Exception.Message -ne 'Surec durdurulamadi') { throw } }

@@ -33,6 +33,7 @@ namespace KartOnar
         void HazirlikEngeliKoy();
         void YerelAgKuraliniAyarla();
         void YerelAgiDogrulaVeEngeliKaldir();
+        /// <summary>Süreyi izleyen hizmeti başlatır veya yeniler, ardından yedek kapanış görevlerini kaydeder.</summary>
         void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis);
         void EskiAdlariGecir(string betik);
         /// <summary>cloudflared dosyasını hazırlayıp doğrular. SSH adımlarıyla aynı anda, ayrı iş parçacığında çalışır.</summary>
@@ -342,7 +343,9 @@ namespace KartOnar
             Adim("SSH desteğini kapat", ortam.KapatBetigiCalistir);
         }
 
-        public const string TunelGorevi = "KartOnar-SSH-Tunel";
+        /// <summary>Tünel hizmetinin adı. v0.11.0 ve öncesinde aynı adlı zamanlanmış görevdi.</summary>
+        public const string TunelAdi = "KartOnar-SSH-Tunel";
+        public const string SureHizmetiAdi = "KartOnar-SSH-Destek";
 
         public const string YerelAgHazir = "Yerel ağdan bağlanılabilir";
         private const string duvarAdimi = "Güvenlik duvarı ayarlanıyor…";
@@ -357,7 +360,13 @@ namespace KartOnar
             var mevcut = DurumOku();
             if (mevcut.TunelAdresi != null && mevcut.Bitis > saat().LocalDateTime)
             {
-                Adim("SSH süresini yenile", "Destek süresi yenileniyor…", () => Gorevler(ortam.KapatBetigiHazirla()));
+                try { Adim("SSH süresini yenile", "Destek süresi yenileniyor…", () => Gorevler(ortam.KapatBetigiHazirla())); }
+                catch
+                {
+                    // Yarım kalan yenileme süreyi izleyen hizmeti kaldırmış olabilir. Destek zamanlayıcısız açık kalmaz.
+                    AcilKapat();
+                    throw;
+                }
                 return;
             }
             Adim("OpenSSH kurulum durumunu denetle", "OpenSSH durumu denetleniyor…", OnKontrol);
@@ -365,6 +374,15 @@ namespace KartOnar
             Adim("Kapatma betiğini hazırla", "Kapatma betiği hazırlanıyor…", () => betik = ortam.KapatBetigiHazirla());
             using (var iptal = new CancellationTokenSource())
                 Ac(protokol, betik, iptal);
+        }
+
+        private void AcilKapat()
+        {
+            // Ekran bildirimi acil kapatmayı engelleyemez.
+            try { etkinAdim("SSH kapatılıyor…"); }
+            catch (Exception) { }
+            try { Kapat(); }
+            catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
         }
 
         private static void IndirmeyiDurdur(Task program, CancellationTokenSource iptal)
@@ -407,11 +425,7 @@ namespace KartOnar
             }
             catch
             {
-                // Ekran bildirimi acil kapatmayı engelleyemez.
-                try { etkinAdim("SSH kapatılıyor…"); }
-                catch (Exception) { }
-                try { Kapat(); }
-                catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
+                AcilKapat();
                 // Erişim kapandıktan sonra indirmeyi durdur ve yarım dosyanın silinmesini bekle.
                 IndirmeyiDurdur(program, iptal);
                 throw;
