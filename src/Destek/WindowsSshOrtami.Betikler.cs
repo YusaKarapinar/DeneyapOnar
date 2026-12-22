@@ -1,11 +1,29 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Text;
 
 namespace KartOnar
 {
     internal sealed partial class WindowsSshOrtami
     {
+        private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
+
+        internal static string Ps(IKomut komut, string kod)
+        {
+            var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+                // trap içinde yalın throw asıl hatayı "ScriptHalted" yapar; break onu korur.
+                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; break }; " + kod;
+            return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
+            {
+                LogMetni = kod,
+                SureSiniri = SureSiniri,
+                CiktiyiLogla = false
+            }).Cikti;
+        }
+
         private static string GorevOrtak(string betik) =>
             @"$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
                 betik.Replace("'", "''") + @"""'
