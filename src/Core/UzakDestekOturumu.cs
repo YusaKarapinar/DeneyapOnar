@@ -50,6 +50,9 @@ namespace KartOnar
 
         public void Dispose() => kapandi = true;
 
+        public void TuneliYenidenDene() =>
+            new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme).TuneliYenidenDene();
+
         public bool Degistir(bool baslat)
         {
             var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme);

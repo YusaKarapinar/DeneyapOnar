@@ -9,7 +9,7 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
-        private static readonly Color Mavi = Color.FromArgb(20, 40, 68);
+        internal static readonly Color Mavi = Color.FromArgb(20, 40, 68);
         private static readonly Color Soluk = Color.FromArgb(82, 101, 123);
         private readonly Label sayac = Etiket("");
         private readonly Label geriBildirim = Etiket("");
@@ -152,7 +152,7 @@ namespace KartOnar
             }
         }
 
-        private static Label Etiket(string metin) => new Label
+        internal static Label Etiket(string metin) => new Label
         {
             Text = metin,
             AutoSize = true,
@@ -162,7 +162,7 @@ namespace KartOnar
             Margin = new Padding(4)
         };
 
-        private static void Bicim(Button dugme, bool ana = false)
+        internal static void Bicim(Button dugme, bool ana = false)
         {
             dugme.FlatStyle = FlatStyle.Flat;
             dugme.BackColor = ana ? Mavi : Color.White;
@@ -444,7 +444,7 @@ namespace KartOnar
             gonder.Enabled = ekran.GonderEtkin;
             ilerleme.Visible = ekran.IlerlemeGorunur;
             iptal.Enabled = ekran.IptalEtkin;
-            if (baglanti != null) yenile.Enabled = sonlandir.Enabled = ekran.Bosta;
+            if (baglanti != null) tekrar.Enabled = yenile.Enabled = sonlandir.Enabled = ekran.Bosta;
             foreach (var dugme in liste.Controls.OfType<Button>()) dugme.Enabled = etkin;
         }
 

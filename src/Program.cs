@@ -107,7 +107,7 @@ namespace KartOnar
                 if (!ekran.Bosta) return;
                 try
                 {
-                    using (var pencere = new BildirPenceresi(BildirimHazirla()))
+                    using (var pencere = new BildirPenceresi(BildirimHazirla(), Font))
                         pencere.ShowDialog(this);
                 }
                 catch (Exception hata) { MessageBox.Show(this, "Bildirim hazırlanamadı: " + hata.Message, Text); }
@@ -122,9 +122,12 @@ namespace KartOnar
 
         private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
 
-        private async Task DestegiDegistir(bool baslat)
+        private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
-            if (!ekran.Baslat(EkranIslemi.Destek, () => Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
+            if (!ekran.Baslat(EkranIslemi.Destek, () => yalnizTunel
+                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı ve tünel adresi paylaşım sunucusuna gönderilir. " +
+                    "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
+                : Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
                 "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
                 "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
                 "Bilgisayar adı, Windows hesap adı ve tünel adresi paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
@@ -136,7 +139,7 @@ namespace KartOnar
             if (baslat) BaglantiyiGoster();
             DestekGoster();
             geriBildirim.Text = "";
-            bilgi.Text = GunlukSatiri.DestekBasladi(baslat);
+            bilgi.Text = yalnizTunel ? "Tünel yeniden deneniyor…" : GunlukSatiri.DestekBasladi(baslat);
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
             // İleti kutusu, gerçek destek durumu ekrana yazıldıktan sonra açılır.
             Action ileti = null;
@@ -144,12 +147,22 @@ namespace KartOnar
             {
                 var yenidenBaslat = await Task.Run(() =>
                 {
-                    // Açma fail-closed; kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
-                    oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
-                    return uzakDestek.Degistir(baslat);
+                    if (!yalnizTunel)
+                    {
+                        // Kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
+                        oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
+                        return uzakDestek.Degistir(baslat);
+                    }
+                    // Tam hazırlık eski SSH görevlerini taşıyabilir. Mevcut dizinleri yalnız doğrula.
+                    KorumaliDizin.Dogrula(KorumaliDizin.Kok);
+                    KorumaliDizin.Dogrula(KorumaliDizin.LogDizini);
+                    KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "cache"));
+                    KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "kapat.ps1"));
+                    uzakDestek.TuneliYenidenDene();
+                    return false;
                 });
                 if (IsDisposed) return;
-                bilgi.Text = GunlukSatiri.DestekBitti(baslat);
+                bilgi.Text = yalnizTunel ? "Tünel denemesi tamamlandı." : GunlukSatiri.DestekBitti(baslat);
                 if (yenidenBaslat) ileti = () => MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
@@ -179,8 +192,7 @@ namespace KartOnar
         }
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>
-            MessageBox.Show(this, mesaj, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2) == DialogResult.Yes));
+            Onay(mesaj, "Devam et")));
 
         private async Task Calistir(OnarimHedefi hedef, string[] onayAdlari, bool aygitTaramasi = false)
         {

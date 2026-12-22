@@ -59,6 +59,16 @@ namespace KartOnar
             internal int EkSayisi { get; }
             internal Func<LogSonucu> Gonder { get; }
 
+            internal string Ozet(string sunucu) =>
+                "Maskelenmeden gönderilecek bilgiler\n" +
+                "• Bilgisayar adı, Windows ve KartOnar sürümleri\n" +
+                "• Teşhis sonuçları ve bu oturumun teknik günlüğü\n" +
+                "• Günlükte yer alabilecek kullanıcı adı ve dosya yolları\n" +
+                (EkSayisi > 0 ? $"• Kuyruktan {EkSayisi} ek kayıt\n" : "") +
+                (Kirpildi ? "Günlüğün başı 1 MB sınırı için kırpıldı.\n" : "") +
+                "\nHedef sunucu " + sunucu.TrimEnd('/') + "/log\n" +
+                "Kodu veya bağlantıyı bilen herkes günlüğü 7 gün okuyabilir. Yalnızca eğitmeninle paylaş.";
+
             internal Onizleme(string icerik, bool kirpildi, int ekSayisi, Func<LogSonucu> gonder)
             {
                 Icerik = icerik;
