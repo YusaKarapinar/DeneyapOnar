@@ -190,4 +190,77 @@ public sealed class YedekIslemiTests : IDisposable
         Tam(hedef);
         Directory.Move(hedefAta, hedefAta + "-yeni");
     }
+
+    [Fact]
+    public void SabitlenenDizinBaglantiyaCevrilemezVeIcineTasinir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var dis = Directory.CreateDirectory(Path.Combine(kok, "dış")).FullName;
+        var hedefAta = Directory.CreateDirectory(Path.Combine(kok, "depo")).FullName;
+        // Sabitlenmeyen boş dizin çevrilebilir; deneme gerçekten sınanan yolu kullanıyor.
+        Assert.True(SinifSunucusuTests.Cevir(hedefAta, dis));
+        Assert.True(SinifSunucusuTests.Cevir(hedefAta, null));
+        using (HedefKilidi.Sabitle(hedefAta))
+        {
+            Assert.False(SinifSunucusuTests.Cevir(hedefAta, dis));
+            Assert.NotNull(Record.Exception(() => Directory.Move(hedefAta, hedefAta + "-yeni")));
+            Directory.Move(Kaynak, Path.Combine(hedefAta, "yedek"));
+        }
+        Tam(Path.Combine(hedefAta, "yedek"));
+        Assert.Single(Directory.GetFileSystemEntries(hedefAta));
+        Assert.Empty(Directory.GetFileSystemEntries(dis));
+    }
+
+    [Fact]
+    public void KopyalananBosDizinBaglantiyaCevrilemez()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var dis = Directory.CreateDirectory(Path.Combine(kok, "dış")).FullName;
+        int deneme = 0;
+        new YedekIslemi(Profil, s => Assert.DoesNotContain("temizlenemedi", s), true, (ad, yeni) =>
+        {
+            Assert.False(SinifSunucusuTests.Cevir(Path.GetDirectoryName(yeni), dis));
+            deneme++;
+            File.Copy(ad, yeni);
+        }).Al(Kaynak, Hedef);
+        Assert.Equal(2, deneme);
+        Tam(Hedef);
+        Assert.Empty(Directory.GetFileSystemEntries(dis));
+    }
+
+    [Fact]
+    public void BaskaYerdekiOgeSilinmez()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var dis = Directory.CreateDirectory(Path.Combine(kok, "dış")).FullName;
+        var belge = Path.Combine(dis, "belge");
+        File.WriteAllText(belge, "koru");
+        var bag = Directory.CreateDirectory(Path.Combine(kok, "bağ")).FullName;
+        string gercek;
+        using (var kilit = HedefKilidi.Sabitle(bag)) gercek = kilit.GercekDizin;
+        Assert.True(SinifSunucusuTests.Cevir(bag, dis));
+        try
+        {
+            var yol = Path.Combine(bag, "belge");
+            Assert.Throws<InvalidDataException>(() => HedefKilidi.OgeSil(yol, gercek, null));
+            Assert.Throws<InvalidDataException>(() => HedefKilidi.DosyaSil(yol));
+            Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinYaz(Path.Combine(bag, "yeni"), "x"));
+            Assert.Equal("koru", File.ReadAllText(belge));
+            Assert.Single(Directory.GetFileSystemEntries(dis));
+        }
+        finally { Assert.True(SinifSunucusuTests.Cevir(bag, null)); }
+    }
+
+    [Fact]
+    public void MetinBomsuzYazilirVarOlanEzilmezVeSilinir()
+    {
+        var yol = Path.Combine(kok, "ayar.yaml");
+        HedefKilidi.MetinYaz(yol, "ö");
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes("ö"), File.ReadAllBytes(yol));
+        Assert.Throws<IOException>(() => HedefKilidi.MetinYaz(yol, "x"));
+        Assert.Equal("ö", File.ReadAllText(yol));
+        HedefKilidi.DosyaSil(yol);
+        HedefKilidi.DosyaSil(yol);
+        Assert.False(File.Exists(yol));
+    }
 }
