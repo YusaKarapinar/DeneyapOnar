@@ -714,7 +714,7 @@ public class DestekTests
         Assert.Contains(GunlukSatiri.TunelAcilamadi + " SHA256 uyuşmuyor", log);
     }
 
-    private static string[] PowerShell(string betik)
+    internal static string[] PowerShell(string betik)
     {
         var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + betik;
         using var surec = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",

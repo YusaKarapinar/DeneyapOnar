@@ -8,8 +8,10 @@
     <Compile Include="../src/WindowsOturumOrtami.Gunluk.cs" />
     <Compile Include="../src/Core/*.cs" />
     <Compile Include="../src/Destek/WindowsSshOrtami.Betikler.cs" />
+    <Compile Include="../src/Destek/WindowsHizmeti.cs" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
     <EmbeddedResource Include="../src/Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
+    <EmbeddedResource Include="../src/Destek/kapat.ps1" LogicalName="kapat.ps1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />

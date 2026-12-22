@@ -1,5 +1,5 @@
 using System;
-using System.Globalization;
+using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.ServiceProcess;
 using System.IO;
@@ -21,10 +21,9 @@ namespace KartOnar
         private static readonly string kok = KorumaliDizin.Kok;
         private static readonly string ssh = Path.Combine(veri, "ssh");
         private static readonly string betik = Path.Combine(kok, "kapat.ps1");
-        private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-        private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
         private readonly Action<string> log;
         private readonly IKomut komut;
+        private readonly WindowsHizmeti sshd = new WindowsHizmeti("sshd", SureSiniri);
 
         public WindowsSshOrtami(Action<string> log = null)
         {
@@ -34,28 +33,21 @@ namespace KartOnar
 
         private string Ps(string kod) => Ps(komut, kod);
 
-        private static string Ps(IKomut komut, string kod)
+        // Adımların içindeki hizmet süreleri günlükte ayrı görünür.
+        private void Hizmet(string islem, Action yap)
         {
-            var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
-                // trap içinde yalın throw asıl hatayı "ScriptHalted" yapar; break onu korur.
-                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; break }; " + kod;
-            return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
-                "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
-            {
-                LogMetni = kod,
-                SureSiniri = SureSiniri,
-                CiktiyiLogla = false
-            }).Cikti;
+            var saat = Stopwatch.StartNew();
+            try { yap(); }
+            finally { log("sshd hizmeti • " + islem + " • " + saat.ElapsedMilliseconds + " ms"); }
         }
 
-        public void HizmetiDurdur() => Ps("if ((Get-Service sshd -ErrorAction SilentlyContinue).Status -eq 'Running') { Stop-Service sshd -Force }");
+        public void HizmetiDurdur() => Hizmet("durdurma", sshd.Durdur);
 
-        public int HizmetSorguKoduOku() => int.Parse(Ps(@"& ""$env:SystemRoot\System32\sc.exe"" qc sshd | Out-Null
-$LASTEXITCODE"), CultureInfo.InvariantCulture);
+        public int HizmetSorguKoduOku() => sshd.SorguKodu();
 
         public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State");
 
-        public string HizmetYoluOku() => Ps("(Get-CimInstance Win32_Service -Filter 'Name=''sshd''').PathName");
+        public string HizmetYoluOku() => sshd.Yol();
 
         public void HazirlikEngeliKoy() => Ps(HazirlikEngeliKoyBetigi);
 
@@ -63,9 +55,9 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
 
         public void YerelAgiDogrulaVeEngeliKaldir() => Ps(YerelAgiDogrulaVeEngeliKaldirBetigi);
 
-        public void HizmetiYenidenBaslat() => Ps("Set-Service sshd -StartupType Manual; Restart-Service sshd");
+        public void HizmetiYenidenBaslat() => Hizmet("yeniden başlatma", sshd.ElleBaslatYapVeYenidenBaslat);
 
-        public void HizmetiBaslat() => Ps("if ((Get-Service sshd).Status -ne 'Running') { Start-Service sshd }");
+        public void HizmetiBaslat() => Hizmet("başlatma", sshd.Baslat);
 
         public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis) =>
             Ps(KapanisGorevleriBetigi(betik, bitis));
@@ -208,14 +200,26 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
         public void KapatBetigiCalistir() => KapatBetigiCalistir(false);
         public void TunelDurdur() => KapatBetigiCalistir(true);
 
-        private void KapatBetigiCalistir(bool yalnizTunel) =>
-            komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+        private void KapatBetigiCalistir(bool yalnizTunel)
+        {
+            var istek = new KomutIstegi(KomutAraci.PowerShell, ps,
                 "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"" +
                 (yalnizTunel ? " -YalnizTunel" : ""))
             {
                 SureSiniri = SureSiniri,
                 CiktiyiLogla = false
-            });
+            };
+            var sonuc = komut.HamCalistir(istek);
+            // Kapatma başarısız olsa da adım süreleri günlüğe yazılır.
+            SureleriYaz(sonuc.Cikti, "Kapatma sureleri: ");
+            KomutPolitikasi.Uygula(istek, sonuc, log);
+        }
+
+        private void SureleriYaz(string cikti, string bas)
+        {
+            foreach (var satir in cikti.Split('\r', '\n').Where(s => s.StartsWith(bas, StringComparison.Ordinal)))
+                log(satir);
+        }
 
         private static readonly string tunel = Path.Combine(kok, "tunel.txt");
 
@@ -259,8 +263,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
             Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
             var cikti = Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +
                 "\n} -Exe '" + exe.Replace("'", "''") + "' -Protokol '" + protokol.Replace("'", "''") + "'").Trim();
-            foreach (var satir in cikti.Split('\r', '\n').Where(s => s.StartsWith("Tunel sureleri: ", StringComparison.Ordinal)))
-                log(satir);
+            SureleriYaz(cikti, "Tunel sureleri: ");
             return cikti;
         }
 

@@ -44,24 +44,50 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
     $kayit = [Collections.Generic.List[string]]::new()
     $kokYolu = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'KartOnar'
     $sahte = [pscustomobject]@{ Path = (Join-Path $kokYolu 'cache') + '\abc\cloudflared-windows-amd64.exe'; HasExited = $true }
-    function Get-ScheduledTask { param($TaskName) $TaskName }
-    function Stop-ScheduledTask { param($TaskName) $kayit.Add("dur $TaskName") }
-    function Unregister-ScheduledTask { param($TaskName) $kayit.Add("sil $TaskName") }
+    function Get-ScheduledTask {
+        [CmdletBinding()] param($TaskPath, $TaskName)
+        foreach ($ad in $TaskName) { [pscustomobject]@{ TaskName = $ad } }
+    }
+    function Stop-ScheduledTask {
+        [CmdletBinding()] param([Parameter(ValueFromPipeline)]$InputObject)
+        process { $kayit.Add("dur $($InputObject.TaskName)") }
+    }
+    function Unregister-ScheduledTask {
+        [CmdletBinding()] param([Parameter(ValueFromPipeline)]$InputObject, $Confirm)
+        process { $kayit.Add("sil $($InputObject.TaskName)") }
+    }
     function Get-Process { $sahte }
     function Stop-Process { param($InputObject) $kayit.Add('surec'); throw 'Surec durdurulamadi' }
     function Test-Path { $false }
     function Get-Service { $true }
-    function Set-Service { param($Name, $StartupType) $kayit.Add("$Name $StartupType") }
+    function Set-Service {
+        param($Name, $StartupType)
+        $kayit.Add("$Name $StartupType")
+        if ($turHatasi) { throw 'Tur hatasi' }
+    }
     function Stop-Service {
         param($Name)
         $kayit.Add("dur $Name")
         if ($durmaHatasi) { throw 'Durdurma hatasi' }
     }
-    function Get-NetFirewallRule { param($Name) $Name }
-    function Disable-NetFirewallRule { }
+    function Get-NetFirewallRule {
+        [CmdletBinding()] param($Name)
+        foreach ($ad in $Name) {
+            if ($ad -like 'DeneyapOnar*') { Write-Error "$ad yok" -Category ObjectNotFound }
+            else { [pscustomobject]@{ Name = $ad } }
+        }
+        if ($sorguHatasi) { Write-Error 'Sorgu hatasi' -Category ConnectionError }
+    }
+    function Disable-NetFirewallRule {
+        [CmdletBinding()] param([Parameter(ValueFromPipeline)]$InputObject)
+        process {
+            $kayit.Add("kapali $($InputObject.Name)")
+            if ($kuralHatasi) { throw 'Kural hatasi' }
+        }
+    }
     function Remove-NetFirewallRule {
-        param($Name)
-        process { if ($Name) { $kayit.Add("kural $Name") } else { $kayit.Add("kural $_") } }
+        [CmdletBinding()] param([Parameter(ValueFromPipeline)]$InputObject)
+        process { $kayit.Add("kural $($InputObject.Name)") }
     }
 
     $Engel = 'KartOnar-SSH-Hazirlik'
@@ -96,6 +122,23 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
         'sil KartOnar-SSH-Acilis', 'sil KartOnar-SSH-Sure') {
         if (!$kayit.Contains($beklenenKayit)) { throw "Kapanis eksik: $beklenenKayit" }
     }
+    $sira = @('dur KartOnar-SSH-Tunel', 'kapali KartOnar-SSH', 'dur sshd', "kural $Engel", 'sil KartOnar-SSH-Sure' |
+        ForEach-Object { $kayit.IndexOf($_) })
+    if ($sira -contains -1 -or ($sira -join ',') -ne (($sira | Sort-Object) -join ',')) { throw "Kapanis sirasi bozuk: $kayit" }
+
+    # Hangi bolum hata verirse versin sshd durdurulur; engel ve yeniden deneyecek gorevler kalir.
+    foreach ($durum in @('sorguHatasi', 'Sorgu hatasi'), @('kuralHatasi', 'Kural hatasi'), @('turHatasi', 'Tur hatasi')) {
+        $kayit.Clear()
+        Set-Variable $durum[0] $true
+        $mesaj = ''
+        try { & $betik } catch { $mesaj = $_.Exception.Message }
+        Set-Variable $durum[0] $false
+        if ($mesaj -ne $durum[1] -or !$kayit.Contains('kapali KartOnar-SSH') -or !$kayit.Contains('dur sshd') -or
+            $kayit.Contains("kural $Engel") -or $kayit.Contains('sil KartOnar-SSH-Sure')) {
+            throw "Kapatma hatasi yanlis islendi ($($durum[0])): $mesaj / $kayit"
+        }
+    }
+    $kayit.Clear()
     & $betik -YalnizTunel
     $sahte.HasExited = $false
     try { & $betik -YalnizTunel; throw 'Calisan surecin hatasi gizlendi.' }
@@ -121,8 +164,23 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
         if ($durum.Okuma -eq 2) { return 'INF https://api.trycloudflare.com ' }
         return 'INF | https://ornek.trycloudflare.com |'
     }
-    $adres = & $betik -Exe 'sahte.exe'
+    $ekran = & $betik -Exe 'sahte.exe' 6>&1
+    $adres = @($ekran | Where-Object { $_ -is [string] })[0]
     if ($adres -ne 'https://ornek.trycloudflare.com' -or $durum.Okuma -ne 3) { throw "Hatali tunel adresi: $adres" }
+    $sureSatiri = '^Tunel sureleri: kayit \d+[.,]\d sn, baslatma \d+[.,]\d sn, gunluk \d+[.,]\d sn, adres \d+[.,]\d sn$'
+    if (!($ekran | Where-Object { "$_" -match $sureSatiri })) { throw "Tunel sureleri eksik: $ekran" }
+
+    # Gorev silinmisse de asil hata zaman asimidir. Yalniz bekleme siniri kisaltilir.
+    $metin = $betik.ToString()
+    if (!$metin.Contains('TotalSeconds -lt 60')) { throw 'Tunel bekleme siniri bulunamadi.' }
+    $kisa = [scriptblock]::Create($metin.Replace('TotalSeconds -lt 60', 'TotalSeconds -lt 1'))
+    function Get-ScheduledTask { }
+    function Test-Path { $false }
+    $mesaj = ''
+    try { $null = & $kisa -Exe 'sahte.exe' } catch { $mesaj = $_.Exception.Message }
+    if ($mesaj -notmatch '^60 saniyede tunel adresi alinamadi\. Gorev: bulunamadi, sonuc: yok, kayit .* gunluk: olusmadi$') {
+        throw "Zaman asimi hatasi gizlendi: $mesaj"
+    }
 }
 
 # Pages kisayolunu ag ve SSH olmadan calistir.

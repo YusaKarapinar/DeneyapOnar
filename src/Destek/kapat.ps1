@@ -2,11 +2,29 @@
 param([switch]$YalnizTunel)
 $ErrorActionPreference = 'Stop'
 $hatalar = @()
+$sureler = [Collections.Generic.List[string]]::new()
+$saat = [Diagnostics.Stopwatch]::StartNew()
 $kok = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'KartOnar'
+# Ad bulunamamasi hata degildir. Baska bir sorgu hatasi acik kalan erisimi gizleyebilir.
+function Denetle($Sorgu) {
+    foreach ($h in $Sorgu) { if ($h.CategoryInfo.Category -ne 'ObjectNotFound') { throw $h } }
+}
+function Olc($Ad) {
+    $sureler.Add(('{0} {1:0.0} sn' -f $Ad, $saat.Elapsed.TotalSeconds))
+    $saat.Restart()
+}
+# Sure satiri yalniz bilgidir; yazilamamasi kapatmayi bozmaz.
+function Bitir($Hatalar) {
+    try { Write-Host ('Kapatma sureleri: ' + ($sureler -join ', ')) } catch { }
+    if ($Hatalar.Count) { throw ($Hatalar -join ' / ') }
+}
 try {
-    if (Get-ScheduledTask -TaskPath '\' -TaskName KartOnar-SSH-Tunel -ErrorAction SilentlyContinue) {
-        Stop-ScheduledTask -TaskPath '\' -TaskName KartOnar-SSH-Tunel
-        Unregister-ScheduledTask -TaskPath '\' -TaskName KartOnar-SSH-Tunel -Confirm:$false
+    $sorgu = $null
+    $gorev = Get-ScheduledTask -TaskPath '\' -TaskName KartOnar-SSH-Tunel -ErrorAction SilentlyContinue -ErrorVariable sorgu
+    Denetle $sorgu
+    if ($gorev) {
+        $gorev | Stop-ScheduledTask -ErrorAction Stop
+        $gorev | Unregister-ScheduledTask -Confirm:$false -ErrorAction Stop
     }
 } catch { $hatalar += $_.Exception.Message }
 try {
@@ -26,29 +44,56 @@ try {
         [IO.File]::Delete($adres)
     }
 } catch { $hatalar += $_.Exception.Message }
+Olc 'tunel'
 if ($YalnizTunel) {
-    if ($hatalar.Count) { throw ($hatalar -join ' / ') }
+    Bitir $hatalar
     return
 }
+# Her ad sorgusu butun kurallari tarar. Dort ad tek sorguda alinir, islemler bulunan nesneyle yapilir.
+$kurallar = @()
 try {
-    if (Get-NetFirewallRule -Name KartOnar-SSH -ErrorAction SilentlyContinue) {
-        Disable-NetFirewallRule -Name KartOnar-SSH | Out-Null
-    }
-    # Eski adli (DeneyapOnar) kural artik kullanilmaz; kapatmada kaldirilir.
-    Get-NetFirewallRule -Name DeneyapOnar-SSH -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    $sorgu = $null
+    $kurallar = @(Get-NetFirewallRule -Name KartOnar-SSH, DeneyapOnar-SSH, KartOnar-SSH-Hazirlik, DeneyapOnar-SSH-Hazirlik `
+        -ErrorAction SilentlyContinue -ErrorVariable sorgu)
+    Denetle $sorgu
 } catch { $hatalar += $_.Exception.Message }
+foreach ($k in $kurallar) {
+    try {
+        if ($k.Name -eq 'KartOnar-SSH') { $k | Disable-NetFirewallRule -ErrorAction Stop | Out-Null }
+        # Eski adli (DeneyapOnar) kural artik kullanilmaz; kapatmada kaldirilir.
+        if ($k.Name -eq 'DeneyapOnar-SSH') { $k | Remove-NetFirewallRule -ErrorAction Stop }
+    } catch { $hatalar += $_.Exception.Message }
+}
+Olc 'kural'
 try {
-    if (Get-Service -Name sshd -ErrorAction SilentlyContinue) {
-        Set-Service -Name sshd -StartupType Manual
+    $sorgu = $null
+    $hizmet = Get-Service -Name sshd -ErrorAction SilentlyContinue -ErrorVariable sorgu
+    Denetle $sorgu
+    if ($hizmet) {
+        # Baslangic turu degismese de hizmet durdurulur.
+        try { Set-Service -Name sshd -StartupType Manual } catch { $hatalar += $_.Exception.Message }
         Stop-Service -Name sshd -Force
     }
 } catch { $hatalar += $_.Exception.Message }
-if ($hatalar.Count) { throw ($hatalar -join ' / ') }
-foreach ($ad in 'KartOnar-SSH-Hazirlik','DeneyapOnar-SSH-Hazirlik') {
-    Get-NetFirewallRule -Name $ad -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Olc 'sshd'
+# Kapanis tamamlanmadiysa TCP 22 engeli ve yeniden deneyecek gorevler yerinde kalir.
+if ($hatalar.Count) { Bitir $hatalar }
+foreach ($k in $kurallar) {
+    try {
+        if ($k.Name -in 'KartOnar-SSH-Hazirlik', 'DeneyapOnar-SSH-Hazirlik') { $k | Remove-NetFirewallRule -ErrorAction Stop }
+    } catch { $hatalar += $_.Exception.Message }
 }
-foreach ($ad in 'KartOnar-SSH-Acilis','KartOnar-SSH-Sure','DeneyapOnar-SSH-Acilis','DeneyapOnar-SSH-Sure') {
-    if (Get-ScheduledTask -TaskName $ad -TaskPath '\' -ErrorAction SilentlyContinue) {
-        Unregister-ScheduledTask -TaskPath '\' -TaskName $ad -Confirm:$false
-    }
+Olc 'engel'
+if ($hatalar.Count) { Bitir $hatalar }
+$gorevler = @()
+try {
+    $sorgu = $null
+    $gorevler = @(Get-ScheduledTask -TaskPath '\' -TaskName KartOnar-SSH-Acilis, KartOnar-SSH-Sure, DeneyapOnar-SSH-Acilis, DeneyapOnar-SSH-Sure `
+        -ErrorAction SilentlyContinue -ErrorVariable sorgu)
+    Denetle $sorgu
+} catch { $hatalar += $_.Exception.Message }
+foreach ($g in $gorevler) {
+    try { $g | Unregister-ScheduledTask -Confirm:$false -ErrorAction Stop } catch { $hatalar += $_.Exception.Message }
 }
+Olc 'gorevler'
+Bitir $hatalar
