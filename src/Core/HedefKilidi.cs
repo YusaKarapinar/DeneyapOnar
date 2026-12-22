@@ -84,6 +84,21 @@ namespace KartOnar
                 kilit.Kopyala(veri, null, null);
         }
 
+        /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan okur. Dosya bağlantıysa izlenmez, hata verir.</summary>
+        internal static string MetinOku(string dosya)
+        {
+            // Okurken dizinde başka dosyaların yazılmasına ve taşınmasına engel olunmaz.
+            using (var kilit = new HedefKilidi(dosya, FileShare.ReadWrite))
+            {
+                if (!File.Exists(kilit.yol)) throw new FileNotFoundException("Dosya bulunamadı: " + dosya, dosya);
+                using (var akim = kilit.Ac(FileMode.Open, Oku, FileAccess.Read, FileShare.Read))
+                {
+                    kilit.YeriDogrula(akim);
+                    using (var oku = new StreamReader(akim, Encoding.UTF8)) return oku.ReadToEnd();
+                }
+            }
+        }
+
         /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan siler. Dosya yoksa bir şey yapmaz.</summary>
         internal static void DosyaSil(string dosya)
         {

@@ -155,7 +155,7 @@ namespace KartOnar
                     if (!cli) return new KomutSonucu(kod, "", "");
                     log($"Görev sonucu {kod}");
                     Yollar.Yazilabilir(profil, cikti + ".kod");
-                    var stdout = istek.CiktiyiLogla ? "" : File.ReadAllText(Yollar.Yazilabilir(profil, cikti + ".out"));
+                    var stdout = istek.CiktiyiLogla ? "" : HedefKilidi.MetinOku(Yollar.Yazilabilir(profil, cikti + ".out"));
                     return new KomutSonucu(OturumKomutu.KodOku(cikti + ".kod"), stdout, "");
                 }
                 try { gorev.Stop(0); }
@@ -171,8 +171,8 @@ namespace KartOnar
                         {
                             Yollar.Yazilabilir(profil, yol);
                             if (!File.Exists(yol)) continue;
-                            if (yol != cikti + ".kod" && (istek.CiktiyiLogla || yol != cikti + ".out")) log(File.ReadAllText(yol));
-                            File.Delete(yol);
+                            if (yol != cikti + ".kod" && (istek.CiktiyiLogla || yol != cikti + ".out")) log(HedefKilidi.MetinOku(yol));
+                            HedefKilidi.DosyaSil(yol);
                         }
                         catch (Exception hata) { log("Çıktı okunamadı: " + hata.Message); }
             }
