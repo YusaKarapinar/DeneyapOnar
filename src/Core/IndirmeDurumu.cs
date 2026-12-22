@@ -52,7 +52,7 @@ namespace KartOnar
         }
 
         internal static void Kopyala(Stream kaynak, Stream hedef, long toplam, CancellationToken iptal,
-            Action<IndirmeDurumu> bildir)
+            Action<IndirmeDurumu> bildir, Action<long, bool> denetle = null)
         {
             var hesap = new IlerlemeHesabi();
             var saat = Stopwatch.StartNew();
@@ -62,13 +62,15 @@ namespace KartOnar
             while ((n = kaynak.Read(tampon, 0, tampon.Length)) > 0)
             {
                 iptal.ThrowIfCancellationRequested();
-                hedef.Write(tampon, 0, n);
                 alinan += n;
+                denetle?.Invoke(alinan, false);
+                hedef.Write(tampon, 0, n);
                 if (saat.ElapsedMilliseconds - sonBildirim < 500 || alinan == toplam) continue;
                 sonBildirim = saat.ElapsedMilliseconds;
                 bildir?.Invoke(hesap.Olc(saat.Elapsed, alinan, toplam));
             }
             iptal.ThrowIfCancellationRequested();
+            denetle?.Invoke(alinan, true);
             bildir?.Invoke(hesap.Olc(saat.Elapsed, alinan, toplam, true));
         }
     }

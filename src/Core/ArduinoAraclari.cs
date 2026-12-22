@@ -36,7 +36,25 @@ namespace KartOnar
                 log(GunlukSatiri.Indiriliyor(url));
                 var boyut = manifest.packages.FirstOrDefault(p => p.url == url.OriginalString)?.size;
                 ortam.Indir(url, hedef, iptal, indirme, boyut);
-            }, indirme, iptal);
+            }, indirme, iptal, (paket, gecici) =>
+                SiniftanAl(Path.GetFileName(new Uri(paket.url).AbsolutePath), paket.sha256, paket.size, gecici, iptal));
+
+        /// <summary>Sunucu yoksa veya aktarım bozulursa false döner; çağıran asıl kaynağı kullanır.</summary>
+        internal bool SiniftanAl(string ad, string sha, long? boyut, string gecici, CancellationToken iptal)
+        {
+            if (!ortam.Sinif.Var(iptal)) return false;
+            log(GunlukSatiri.SiniftanIndiriliyor(ad));
+            try
+            {
+                ortam.Sinif.Al(sha, gecici, boyut, iptal, indirme);
+                return true;
+            }
+            catch (Exception hata) when (!iptal.IsCancellationRequested)
+            {
+                log(GunlukSatiri.SiniftanAlinamadi(ad, hata.Message));
+                return false;
+            }
+        }
 
         internal IEnumerable<string> IdeDizinleri() => IdeDizinleri(sistem.IdeKurulumlari());
 

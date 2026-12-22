@@ -14,6 +14,7 @@ namespace KartOnar
         public string PayloadDizini => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload");
         public string KorumaliKok => KorumaliDizin.Kok;
         public string GenelIdeDizini => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Arduino IDE");
+        public SinifSunucusu Sinif { get; } = new SinifSunucusu();
         public string SistemAraci(string ad) => Komut.SistemAraci(ad);
         public void KorumaliYolDogrula(string yol) => KorumaliDizin.Dogrula(yol);
         public void OgrenciYazmaIzniDogrula(string yol, string sid) => YazmaIzni.Dogrula(yol, sid);

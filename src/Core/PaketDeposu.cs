@@ -11,16 +11,19 @@ namespace KartOnar
         private readonly Action<Uri, Stream> indir;
         private readonly Action<IndirmeDurumu> bildir;
         private readonly CancellationToken iptal;
+        private readonly Func<Paket, string, bool> sinif;
         public bool Cevrimdisi => Directory.Exists(payload);
 
         public PaketDeposu(string payload, string cache, Action<Uri, Stream> indir,
-            Action<IndirmeDurumu> bildir = null, CancellationToken iptal = default)
+            Action<IndirmeDurumu> bildir = null, CancellationToken iptal = default,
+            Func<Paket, string, bool> sinif = null)
         {
             this.payload = payload;
             this.cache = cache;
             this.indir = indir;
             this.bildir = bildir;
             this.iptal = iptal;
+            this.sinif = sinif;
         }
 
         public static void Dogrula(string dosya, string sha)
@@ -47,7 +50,7 @@ namespace KartOnar
             return false;
         }
 
-        public string Al(Paket p) => Al(p, null);
+        public string Al(Paket p) => Al(p, sinif == null ? (Func<string, bool>)null : gecici => sinif(p, gecici));
 
         public string Al(Paket p, Func<string, bool> yerel)
         {

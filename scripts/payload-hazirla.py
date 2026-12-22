@@ -77,7 +77,7 @@ def ana_plan(manifest):
         if p.get("sha256") is None:
             atlanan.append((p["id"], p.get("dogrulanmadi") or "SHA256 pinlenmedi"))
         else:
-            plan.append(Girdi(p["id"], p["url"], Path(dosya_adi(p["url"])), p["sha256"]))
+            plan.append(Girdi(p["id"], p["url"], Path(dosya_adi(p["url"])), p["sha256"], p.get("size")))
         if p.get("index"):
             plan.append(Girdi(p["id"] + " dizini", p["index"], Path("Arduino15") / dosya_adi(p["index"]), p["indexSha256"]))
     denetle(plan)
@@ -145,7 +145,7 @@ def builtin_girdisi(pin, boyut=None):
                  Path("Arduino15", "staging", "packages", ad), pin["sha256"], boyut)
 
 
-def arac_plani(manifest, dizinler):
+def platform_plani(manifest, dizinler):
     """Pinli platformların araç, keşif ve monitör bağımlılıkları (Windows)."""
     araclar = {}
     for d in dizinler:
@@ -181,7 +181,11 @@ def arac_plani(manifest, dizinler):
             ad = ciplak_ad(sistem.get("archiveFileName"), dep["name"])
             plan.append(Girdi(f"{dep['packager']}:{dep['name']}@{adaylar[0]['version']}", sistem["url"],
                               Path("Arduino15", "staging", "packages", ad), checksum[8:], int(sistem.get("size") or 0)))
-    plan += builtin_plani(manifest, dizinler)
+    return plan
+
+
+def arac_plani(manifest, dizinler):
+    plan = platform_plani(manifest, dizinler) + builtin_plani(manifest, dizinler)
     tekil = {}
     for g in plan:
         tekil.setdefault(g.goreli.as_posix().lower(), g)

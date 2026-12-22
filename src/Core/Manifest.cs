@@ -24,6 +24,7 @@ namespace KartOnar
         public string logUrl;
         public string[] kutuphaneler;
         public Paket[] packages;
+        public KartDizini.Arac[] builtinTools;
         public Kart[] boards, otherCandidates;
         private Kart[] Adaylar => boards.Concat(otherCandidates ?? Array.Empty<Kart>()).ToArray();
 

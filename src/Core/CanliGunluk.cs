@@ -75,7 +75,7 @@ namespace KartOnar
 
         private sealed class Indirilen
         {
-            public string Ad, Saat;
+            public string Ad, Saat, Kaynak = "";
             public bool Bitti;
         }
 
@@ -100,8 +100,8 @@ namespace KartOnar
                     indirilenler[anahtar] = x = new Indirilen { Ad = "Paket dosyaları", Saat = $"{simdi:HH:mm}  " };
                 x.Bitti = durum.Son;
                 // Anahtar etkin kalır; SHA256 satırı aynı satırı "indirildi ve doğrulandı" yapar.
-                Adim(x.Saat + (durum.Son ? "✓ " + x.Ad + " indirildi" + SureEki(durum.Gecen)
-                    : "⟳ " + x.Ad + " indiriliyor · " + durum.Ayrinti), anahtar);
+                Adim(x.Saat + (durum.Son ? "✓ " + x.Ad + x.Kaynak + " indirildi" + SureEki(durum.Gecen)
+                    : "⟳ " + x.Ad + x.Kaynak + " indiriliyor · " + durum.Ayrinti), anahtar);
                 if (durum.Son) sonIndirilen = null;
             }
         }
@@ -117,6 +117,15 @@ namespace KartOnar
             }
             indirilenler.Clear();
             sonIndirilen = null;
+        }
+
+        private string PaketAdi(string dosya)
+        {
+            if (!paketler.TryGetValue(dosya, out string ad))
+                ad = dosya.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)
+                    ? dosya.Substring(0, dosya.Length - 4) + " sürücüsü" : dosya;
+            if (ad.EndsWith(" sürücüsü")) surucu = ad;
+            return ad;
         }
 
         private void PortAtlandi(string saat)
@@ -172,19 +181,30 @@ namespace KartOnar
                 PortAtlandi(saat);
             else if (satir.StartsWith("Bilgi: ") && satir.IndexOf("atlandı", StringComparison.OrdinalIgnoreCase) >= 0)
                 Adim(saat + "– " + satir.Substring("Bilgi: ".Length));
-            else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı "))
+            else if (satir.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi))
             {
-                bool indir = satir.StartsWith("İndiriliyor ");
-                string dosya = Dosya(satir.Substring(indir ? "İndiriliyor ".Length : "SHA256 doğrulandı ".Length));
-                if (!paketler.TryGetValue(dosya, out string ad))
-                    ad = dosya.EndsWith(".cab", StringComparison.OrdinalIgnoreCase)
-                        ? dosya.Substring(0, dosya.Length - 4) + " sürücüsü" : dosya;
-                if (ad.EndsWith(" sürücüsü")) surucu = ad;
-                string durum = indir ? " indiriliyor…" : etkin.ContainsKey(dosya) ? " indirildi ve doğrulandı" : " doğrulandı";
+                string dosya = satir.Substring(GunlukSatiri.SiniftanAlinamadiBasi.Length)
+                    .Split(new[] { GunlukSatiri.NedenAyraci }, 2, StringSplitOptions.None)[0];
+                // Anahtar etkin kalır; internetten indirme aynı satırda sürer.
+                Adim(saat + "– " + PaketAdi(dosya) + " sınıf sunucusundan alınamadı", dosya);
+                indirilenler[dosya] = new Indirilen { Ad = PaketAdi(dosya), Saat = saat, Bitti = true };
+                sonIndirilen = null;
+            }
+            else if (satir.StartsWith("İndiriliyor ") || satir.StartsWith("SHA256 doğrulandı ") ||
+                satir.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi))
+            {
+                bool siniftan = satir.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi);
+                bool indir = siniftan || satir.StartsWith("İndiriliyor ");
+                string dosya = Dosya(satir.Substring((siniftan ? GunlukSatiri.SiniftanIndiriliyorBasi
+                    : indir ? "İndiriliyor " : "SHA256 doğrulandı ").Length));
+                string ad = PaketAdi(dosya);
+                string kaynak = siniftan ? " sınıf sunucusundan"
+                    : !indir && indirilenler.TryGetValue(dosya, out var onceki) ? onceki.Kaynak : "";
+                string durum = kaynak + (indir ? " indiriliyor…" : etkin.ContainsKey(dosya) ? " indirildi ve doğrulandı" : " doğrulandı");
                 Adim(saat + (indir ? "⟳ " : "✓ ") + ad + durum, dosya, !indir);
                 if (indir)
                 {
-                    indirilenler[dosya] = new Indirilen { Ad = ad, Saat = saat };
+                    indirilenler[dosya] = new Indirilen { Ad = ad, Saat = saat, Kaynak = kaynak };
                     sonIndirilen = dosya;
                 }
                 else

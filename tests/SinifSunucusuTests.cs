@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using KartOnar;
+using Xunit;
+
+public sealed class SinifSunucusuTests : IDisposable
+{
+    private enum Tur { Tam, Yarim, Durgun, Yonlendir, Buyuk }
+
+    private readonly TcpListener dinleyici = new(IPAddress.Loopback, 0);
+    private readonly ConcurrentDictionary<string, (byte[] Veri, Tur Tur)> dosyalar = new();
+    private readonly ConcurrentQueue<string> istekler = new();
+    private readonly ManualResetEventSlim bitti = new();
+    private readonly string kok = Directory.CreateTempSubdirectory().FullName;
+    private int arama;
+
+    public SinifSunucusuTests()
+    {
+        dinleyici.Start();
+        new Thread(Dinle) { IsBackground = true }.Start();
+    }
+
+    public void Dispose()
+    {
+        bitti.Set();
+        dinleyici.Stop();
+        Directory.Delete(kok, true);
+    }
+
+    private void Dinle()
+    {
+        while (true)
+        {
+            TcpClient istemci;
+            try { istemci = dinleyici.AcceptTcpClient(); }
+            catch (Exception) { return; }
+            new Thread(() =>
+            {
+                using (istemci)
+                    try { Yanitla(istemci.GetStream()); }
+                    catch (IOException) { }
+            })
+            { IsBackground = true }.Start();
+        }
+    }
+
+    private void Yanitla(NetworkStream akim)
+    {
+        using var okuyucu = new StreamReader(akim, Encoding.ASCII, false, 1024, true);
+        var yol = okuyucu.ReadLine().Split(' ')[1];
+        while (!string.IsNullOrEmpty(okuyucu.ReadLine())) { }
+        istekler.Enqueue(yol);
+        void Baslik(string durum, long boyut, string ek = "") =>
+            akim.Write(Encoding.ASCII.GetBytes($"HTTP/1.0 {durum}\r\nContent-Length: {boyut}\r\n{ek}\r\n"));
+        if (!dosyalar.TryGetValue(yol, out var dosya))
+        {
+            Baslik("404 Not Found", 0);
+            return;
+        }
+        if (dosya.Tur == Tur.Yonlendir)
+        {
+            Baslik("302 Found", 1, "Location: /baska\r\n");
+            akim.WriteByte(1);
+            return;
+        }
+        Baslik("200 OK", dosya.Tur == Tur.Buyuk ? 1L << 40 : dosya.Veri.Length);
+        akim.Write(dosya.Veri, 0, dosya.Tur == Tur.Tam ? dosya.Veri.Length : dosya.Veri.Length / 2);
+        if (dosya.Tur == Tur.Durgun) bitti.Wait();
+    }
+
+    private static string Ozet(byte[] veri) => Convert.ToHexString(SHA256.HashData(veri));
+
+    private void Sun(string sha, byte[] veri, Tur tur = Tur.Tam) => dosyalar["/sha/" + sha.ToLowerInvariant()] = (veri, tur);
+
+    private SinifSunucusu Sunucu(int durgunluk = 5000) => new(_ =>
+    {
+        arama++;
+        return (IPEndPoint)dinleyici.LocalEndpoint;
+    }, durgunluk);
+
+    private void KartKur(OnarimOrtami o, byte[] dizin = null, CancellationToken iptal = default)
+    {
+        var paket = o.Liste.Bul("deneyap:esp32");
+        o.Motor().KartKur(paket, iptal, o.Gunluk.Add, dizin == null ? null : _ => new MemoryStream(dizin));
+    }
+
+    private static byte[] Dizin(Paket p, params (string Uretici, string Ad, string Dosya, byte[] Veri)[] araclar)
+    {
+        object Arac((string Uretici, string Ad, string Dosya, byte[] Veri) a) => new
+        {
+            name = a.Ad,
+            version = "1",
+            systems = new[] { new { host = "x86_64-mingw32", archiveFileName = a.Dosya, checksum = "SHA-256:" + Ozet(a.Veri), size = a.Veri.Length.ToString() } }
+        };
+        var platform = new
+        {
+            architecture = "esp32",
+            p.version,
+            archiveFileName = Path.GetFileName(new Uri(p.url).AbsolutePath),
+            checksum = "SHA-256:" + p.sha256,
+            toolsDependencies = araclar.Where(a => a.Uretici != "builtin").Select(a => new { packager = a.Uretici, name = a.Ad, version = "1" })
+        };
+        return JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            packages = araclar.Select(a => a.Uretici).Append("deneyap").Distinct().Select(u => new
+            {
+                name = u,
+                platforms = u == "deneyap" ? new object[] { platform } : [],
+                tools = araclar.Where(a => a.Uretici == u).Select(Arac)
+            })
+        });
+    }
+
+    private static string Staging(OnarimOrtami o, string ad) => Path.Combine(o.Hedef.Arduino15, "staging", "packages", ad);
+
+    [Fact]
+    public void PaketlerTekAramaylaSiniftanAlinirVeKaynakGunlukteGorunur()
+    {
+        using var o = new OnarimOrtami();
+        foreach (var p in o.Liste.packages) Sun(p.sha256, o.Dosyalar[new Uri(p.url)]);
+        o.Dosyalar.Clear();
+        o.Sinif = Sunucu();
+        KartKur(o);
+        Assert.Equal(1, arama);
+        Assert.Equal(new[] { "arduino-cli", "deneyap:esp32" }.Select(id => "/sha/" + o.Liste.Bul(id).sha256.ToLowerInvariant()), istekler);
+        Assert.Contains(GunlukSatiri.SiniftanIndiriliyor("deneyapkart-2.1.1.zip"), o.Gunluk);
+        Assert.DoesNotContain(o.Gunluk, s => s.StartsWith("İndiriliyor "));
+    }
+
+    [Fact]
+    public void SunucuYoksaBirKezAranirVeGunlukDegismez()
+    {
+        using var o = new OnarimOrtami();
+        o.Sinif = new SinifSunucusu(_ => { arama++; return null; });
+        KartKur(o);
+        Assert.Equal(1, arama);
+        Assert.Equal(2, o.Gunluk.Count(s => s.StartsWith("İndiriliyor ")));
+        Assert.DoesNotContain(o.Gunluk, s => s.Contains("ınıf sunucusu"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Tur.Tam)]
+    [InlineData(Tur.Yarim)]
+    [InlineData(Tur.Durgun)]
+    [InlineData(Tur.Yonlendir)]
+    [InlineData(Tur.Buyuk)]
+    public void BozukAktarimdaInterneteDonulur(object tur)
+    {
+        using var o = new OnarimOrtami();
+        var cli = o.Liste.Bul("arduino-cli");
+        // Tam aktarımda içerik yanlış, diğerlerinde aktarımın kendisi bozuk.
+        if (tur != null) Sun(cli.sha256, (Tur)tur == Tur.Tam ? [9, 9] : o.Dosyalar[new Uri(cli.url)], (Tur)tur);
+        dosyalar["/baska"] = (o.Dosyalar[new Uri(cli.url)], Tur.Tam);
+        o.Sinif = Sunucu(500);
+        var araclar = new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log);
+        var yol = araclar.Depo(default).Al(cli);
+        Assert.Equal(o.Dosyalar[new Uri(cli.url)], File.ReadAllBytes(yol));
+        Assert.Equal(yol, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(yol))));
+        Assert.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi, o.Gunluk[1]);
+        Assert.Equal(GunlukSatiri.Indiriliyor(new Uri(cli.url)), o.Gunluk[2]);
+        Assert.DoesNotContain("/baska", istekler);
+    }
+
+    [Fact]
+    public void ArtArdaIkiHatadanSonraSunucuBirakilirEksikDosyaSayilmaz()
+    {
+        var sunucu = Sunucu();
+        byte[] veri = [1, 2, 3];
+        string Hedef() => Path.Combine(kok, Guid.NewGuid().ToString("N"));
+        Assert.True(sunucu.Var(default));
+        for (int i = 0; i < 3; i++)
+            Assert.Throws<FileNotFoundException>(() => sunucu.Al(Ozet(veri), Hedef(), null, default, null));
+        Assert.True(sunucu.Var(default));
+        Sun(Ozet(veri), [0]);
+        Assert.Throws<InvalidDataException>(() => sunucu.Al(Ozet(veri), Hedef(), null, default, null));
+        Assert.True(sunucu.Var(default));
+        Assert.Throws<InvalidDataException>(() => sunucu.Al(Ozet(veri), Hedef(), null, default, null));
+        Assert.False(sunucu.Var(default));
+        Assert.Equal(1, arama);
+    }
+
+    [Fact]
+    public void BilinenBoyutuAsanYanitReddedilir()
+    {
+        var sunucu = Sunucu();
+        byte[] veri = [1, 2, 3];
+        Sun(Ozet(veri), veri);
+        Assert.True(sunucu.Var(default));
+        Assert.Throws<InvalidDataException>(() => sunucu.Al(Ozet(veri), Path.Combine(kok, "a"), 2, default, null));
+        IndirmeDurumu son = default;
+        sunucu.Al(Ozet(veri), Path.Combine(kok, "b"), 3, default, d => son = d);
+        Assert.True(son.Son);
+        Assert.Equal(100, son.Yuzde);
+    }
+
+    [Fact]
+    public void IptalDurgunAktarimiKeserVeInterneteDonmez()
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        var cli = o.Liste.Bul("arduino-cli");
+        Sun(cli.sha256, o.Dosyalar[new Uri(cli.url)], Tur.Durgun);
+        o.Sinif = Sunucu(60000);
+        o.Indirmede = _ => Assert.Fail("İptalden sonra internet denendi.");
+        o.Log = _ => iptal.CancelAfter(200);
+        var saat = Stopwatch.StartNew();
+        Assert.Throws<OperationCanceledException>(() =>
+            new ArduinoAraclari(o.Hedef, o.Liste, o, o, s => o.Log(s)).Depo(iptal.Token).Al(cli));
+        Assert.True(saat.Elapsed < TimeSpan.FromSeconds(30));
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void AraclarStagingeKonurKuruluVeHazirOlanIstenmez()
+    {
+        using var o = new OnarimOrtami();
+        byte[] gcc = [1], hazir = [2], kurulu = [3], sd = [4], eksik = [5], kotu = [6];
+        o.Liste.builtinTools = [new KartDizini.Arac { name = "serial-discovery", version = "1" }];
+        var dizin = Dizin(o.Liste.Bul("deneyap:esp32"), ("deneyap", "gcc", "gcc.zip", gcc), ("deneyap", "hazir", "hazir.zip", hazir),
+            ("arduino", "kurulu", "kurulu.zip", kurulu), ("deneyap", "eksik", "eksik.zip", eksik),
+            ("deneyap", "kotu", "../kotu.zip", kotu), ("builtin", "serial-discovery", "sd.zip", sd));
+        foreach (var veri in new[] { gcc, hazir, kurulu, sd, kotu }) Sun(Ozet(veri), veri);
+        Directory.CreateDirectory(Path.Combine(o.Hedef.Arduino15, "packages", "arduino", "tools", "kurulu", "1"));
+        Directory.CreateDirectory(Path.GetDirectoryName(Staging(o, "x")));
+        File.WriteAllBytes(Staging(o, "hazir.zip"), hazir);
+        File.WriteAllBytes(Staging(o, "gcc.zip"), [0]);
+        o.Sinif = Sunucu();
+        o.Komutta = k =>
+        {
+            if (!k.Arguman.Contains("core install")) return;
+            Assert.Equal(gcc, File.ReadAllBytes(Staging(o, "gcc.zip")));
+            Assert.Equal(sd, File.ReadAllBytes(Staging(o, "sd.zip")));
+            Assert.False(File.Exists(Staging(o, "eksik.zip")));
+        };
+        KartKur(o, dizin);
+        Assert.Equal(1, arama);
+        Assert.Equal(new[] { gcc, eksik, sd }.Select(v => "/sha/" + Ozet(v).ToLowerInvariant()), istekler.Skip(2));
+        Assert.False(File.Exists(Path.Combine(o.Hedef.Arduino15, "staging", "kotu.zip")));
+        Assert.Contains(GunlukSatiri.Dogrulandi(Staging(o, "gcc.zip")), o.Gunluk);
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*.part"));
+    }
+
+    [Fact]
+    public void AracAktariminiIptalDonanimaDokunmaz()
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        byte[] gcc = [1, 2, 3, 4];
+        Sun(Ozet(gcc), gcc, Tur.Durgun);
+        var platform = Path.Combine(o.Hedef.Arduino15, "packages", "deneyap", "hardware", "esp32", "1.0", "platform.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(platform));
+        File.WriteAllText(platform, "eski");
+        o.Sinif = Sunucu(60000);
+        o.Log = s => { if (s == GunlukSatiri.SiniftanIndiriliyor("gcc.zip")) iptal.CancelAfter(200); };
+        Assert.Throws<OperationCanceledException>(() =>
+            KartKur(o, Dizin(o.Liste.Bul("deneyap:esp32"), ("deneyap", "gcc", "gcc.zip", gcc)), iptal.Token));
+        Assert.Single(o.Komutlar);
+        Assert.Equal("eski", File.ReadAllText(platform));
+        Assert.False(File.Exists(Staging(o, "gcc.zip")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*.part"));
+    }
+
+    [Fact]
+    public void CevrimdisiPaketteSunucuAranmaz()
+    {
+        using var o = new OnarimOrtami();
+        var cli = o.Liste.Bul("arduino-cli");
+        Directory.CreateDirectory(o.PayloadDizini);
+        File.WriteAllBytes(Path.Combine(o.PayloadDizini, Path.GetFileName(new Uri(cli.url).AbsolutePath)), o.Dosyalar[new Uri(cli.url)]);
+        o.Sinif = Sunucu();
+        new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log).Depo(default).Al(cli);
+        Assert.Equal(0, arama);
+    }
+
+    [Theory]
+    [InlineData("10.1.2.3", SinifSunucusu.Port, SinifSunucusu.Yanit, true)]
+    [InlineData("172.16.0.1", SinifSunucusu.Port, SinifSunucusu.Yanit, true)]
+    [InlineData("172.31.0.1", SinifSunucusu.Port, SinifSunucusu.Yanit, true)]
+    [InlineData("192.168.1.2", SinifSunucusu.Port, SinifSunucusu.Yanit, true)]
+    [InlineData("192.168.1.2", 80, SinifSunucusu.Yanit, false)]
+    [InlineData("192.168.1.2", SinifSunucusu.Port, SinifSunucusu.Yanit + "x", false)]
+    [InlineData("127.0.0.1", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    [InlineData("169.254.169.254", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    [InlineData("172.15.0.1", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    [InlineData("172.32.0.1", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    [InlineData("8.8.8.8", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    [InlineData("::1", SinifSunucusu.Port, SinifSunucusu.Yanit, false)]
+    public void YalnizOzelAdresVeBeklenenPortKabulEdilir(string ip, int port, string yanit, bool gecerli) =>
+        Assert.Equal(gecerli, SinifSunucusu.GecerliYanit(new IPEndPoint(IPAddress.Parse(ip), port), Encoding.ASCII.GetBytes(yanit)));
+
+    [Fact]
+    public void KesifGecersizYanitiAtlarVeIptalEdilir()
+    {
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var hedef = (IPEndPoint)udp.Client.LocalEndPoint;
+        new Thread(() =>
+        {
+            var uc = new IPEndPoint(IPAddress.Any, 0);
+            if (Encoding.ASCII.GetString(udp.Receive(ref uc)) != SinifSunucusu.Soru) return;
+            foreach (var yanit in new[] { "sahte", SinifSunucusu.Yanit })
+            {
+                var veri = Encoding.ASCII.GetBytes(yanit);
+                udp.Send(veri, veri.Length, uc);
+            }
+        })
+        { IsBackground = true }.Start();
+        var gorulen = new List<string>();
+        Assert.Equal(hedef, SinifSunucusu.Ara(hedef, (_, veri) =>
+        {
+            gorulen.Add(Encoding.ASCII.GetString(veri));
+            return gorulen.Last() == SinifSunucusu.Yanit;
+        }, default));
+        Assert.Equal(new[] { "sahte", SinifSunucusu.Yanit }, gorulen);
+        Assert.Throws<OperationCanceledException>(() => SinifSunucusu.Ara(hedef, (_, _) => true, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void OzetKaynagiGosterirVeInternetAyniSatirdaSurer()
+    {
+        var paket = Manifest.Oku().Bul("arduino-ide");
+        var ad = Path.GetFileName(new Uri(paket.url).AbsolutePath);
+        var gunluk = new CanliGunluk(Manifest.Oku());
+        gunluk.Ekle(GunlukSatiri.SiniftanIndiriliyor(ad));
+        Assert.Equal("⟳ arduino-ide sınıf sunucusundan indiriliyor…", gunluk.YeniOzet());
+        var saat = new DateTime(2026, 1, 1, 10, 20, 0);
+        gunluk.Indirme(new IndirmeDurumu(50, 100, TimeSpan.FromSeconds(1), false), saat);
+        Assert.Contains("⟳ arduino-ide sınıf sunucusundan indiriliyor · 50 bayt / 100 bayt · %50", gunluk.YeniOzet());
+        gunluk.Ekle(GunlukSatiri.SiniftanAlinamadi(ad, "Aktarım başarısız • yarıda kaldı."));
+        Assert.Equal("– arduino-ide sınıf sunucusundan alınamadı", gunluk.YeniOzet());
+        gunluk.Ekle(GunlukSatiri.Indiriliyor(new Uri(paket.url)));
+        Assert.Equal("⟳ arduino-ide indiriliyor…", gunluk.YeniOzet());
+        gunluk.Ekle(GunlukSatiri.Dogrulandi(@"C:\cache\" + ad));
+        Assert.Equal("✓ arduino-ide indirildi ve doğrulandı", gunluk.YeniOzet());
+
+        gunluk.Ekle(GunlukSatiri.SiniftanIndiriliyor("gcc.zip"));
+        gunluk.Ekle(GunlukSatiri.Dogrulandi(@"C:\staging\gcc.zip"));
+        Assert.EndsWith("✓ gcc.zip sınıf sunucusundan indirildi ve doğrulandı", gunluk.YeniOzet());
+    }
+}
