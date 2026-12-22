@@ -14,18 +14,28 @@ namespace KartOnar
     {
         private readonly Manifest manifest;
         public Profil Hedef { get; }
-        public WindowsSistem(Manifest manifest, Profil hedef)
+        private readonly Lazy<Dictionary<string, List<string>>> tarama;
+
+        public WindowsSistem(Manifest manifest, Profil hedef, bool teshis = false)
         {
             this.manifest = manifest;
             Hedef = hedef;
+            // Yalnız tek teşhis boyunca paylaş. Onarım sonrası doğrulama diski yeniden okumalı.
+            if (teshis) tarama = new Lazy<Dictionary<string, List<string>>>(() =>
+                Surucu.Tara(manifest, InfDosyalari().Select(yol => File.ReadLines(yol))));
         }
 
-        public IEnumerable<string> SurucuSurumleri(string ad)
+        private static IEnumerable<string> InfDosyalari() =>
+            Directory.EnumerateFiles(Path.Combine(GetFolderPath(SpecialFolder.Windows), "INF"), "oem*.inf");
+
+        public IEnumerable<string> SurucuSurumleri(string ad) =>
+            tarama == null ? GuncelSurumler(ad) : tarama.Value[ad];
+
+        private IEnumerable<string> GuncelSurumler(string ad)
         {
             var kimlikler = manifest.SurucuKimlikleri(ad);
-            var inf = Path.Combine(GetFolderPath(SpecialFolder.Windows), "INF");
             // pnputil eski oemNN.inf dosyasını silmez; hepsi döndürülür, değerlendirme en yeniye bakar.
-            foreach (var yol in Directory.EnumerateFiles(inf, "oem*.inf"))
+            foreach (var yol in InfDosyalari())
             {
                 var surum = Surucu.Surum(File.ReadLines(yol), kimlikler, out var eslesti);
                 if (eslesti) yield return surum;

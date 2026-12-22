@@ -10,6 +10,30 @@ public class TeshisTests
     private readonly Manifest m = Manifest.Oku();
 
     [Fact]
+    public void IdeEsdegerSurumuBirKezGosterir()
+    {
+        var sonuc = IdeKontrol.Degerlendir(new[] { "2.3.11.0", "2.3.11", "2.3.11.1" }, "2.3.11");
+        Assert.Equal("Kurulu: 2.3.11, 2.3.11.1 • Hedef: 2.3.11", sonuc.Mesaj);
+    }
+
+    [Fact]
+    public void SuruculerAyniInfDosyasiniBirKezOkur()
+    {
+        int okuma = 0;
+        IEnumerable<string> Satirlar()
+        {
+            okuma++;
+            yield return @"USB\VID_10C4&PID_EA60";
+            yield return "DriverVer=01/01/2025,1.2.3.4";
+            yield return @"USB\VID_1A86&PID_7523";
+        }
+        var sonuc = Surucu.Tara(m, new[] { Satirlar(), new[] { @"; USB\VID_10C4&PID_EA60", @"USB\VID_1A86&PID_7523" } });
+        Assert.Equal(1, okuma);
+        Assert.Equal(new[] { "1.2.3.4" }, sonuc["CP210x"]);
+        Assert.Equal(new[] { "1.2.3.4", "Bilinmiyor" }, sonuc["CH340"]);
+    }
+
+    [Fact]
     public void GomuluManifest()
     {
         Assert.Equal(8, m.packages.Length);
@@ -146,6 +170,29 @@ public class TeshisTests
         Assert.Equal(Durum.Uyari, ide.Durum);
         Assert.False(ide.TopluOnarimIcinUygun);
         Assert.Equal(Durum.Tamam, new IdeKontrol(s, "2.1.0").Calistir().Durum);
+    }
+
+    [Theory]
+    [InlineData(null, null, "Kart bağlı değil", false)]
+    [InlineData(0, "COM8", "COM8 · Bağlı", false)]
+    [InlineData(28, null, "Sürücü gerekli", true)]
+    [InlineData(10, null, "Bağlantı hatası", true)]
+    public void KartGostergesiVeListe(int? kod, string ad, string metin, bool sorun)
+    {
+        var sistem = new Sahte();
+        if (kod.HasValue) sistem.Aygitlar = new[] { new Port { Kimlik = @"USB\VID_10C4&PID_EA60", Kod = (uint)kod, Ad = ad } };
+        var kontrol = new PortKontrol(sistem, m);
+        var satir = new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol);
+        Assert.Equal(metin, TeshisGorunumu.Baglanti(satir));
+        Assert.Equal(sorun, TeshisGorunumu.Listede("port", satir));
+        var log = new CanliGunluk(ogrenci: true);
+        log.EkranaEkle(new OturumLogu("", new[] { satir }));
+        if (!kod.HasValue)
+        {
+            Assert.Null(log.YeniOzet());
+            Assert.Contains("COM portu | Bilgi |", log.ToString());
+        }
+        if (sorun) Assert.Contains("✕ COM portu", log.YeniOzet());
     }
 
     [Fact]

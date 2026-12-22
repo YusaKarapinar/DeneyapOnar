@@ -29,15 +29,16 @@ namespace KartOnar
         [Theory]
         [InlineData("COM portu", "Desteklenen kart takılı değil.")]
         [InlineData("Bağlantı", "Aygıt bulunamadı.")]
-        public void OgrenciOzetindeBaglantiBeklenir(string ad, string mesaj)
+        public void KartYokkenYalnizUstCubuktaBilgiVerilir(string ad, string mesaj)
         {
             var log = new CanliGunluk(ogrenci: true);
             var satir = new TeshisSatiri(ad, new Sonuc(Durum.Hata, mesaj, PortKontrol.KartYok), kimlik: "port");
             var liste = new TeshisGorunumu(new[] { satir });
-            Assert.Equal("Kart bekleniyor", liste.Baslik);
-            Assert.Contains("1 bağlantı bekleniyor", liste.Ozet);
-            log.Ekle(new OturumLogu("", liste.Satirlar));
-            Assert.Contains("USB bağlantısı bekleniyor", log.YeniOzet());
+            Assert.Empty(liste.Satirlar);
+            Assert.Equal("Kart bağlı değil", TeshisGorunumu.Baglanti(satir));
+            Assert.Equal("0 kontrol tamamlandı", liste.Ozet);
+            log.EkranaEkle(new OturumLogu("", new[] { satir }));
+            Assert.Null(log.YeniOzet());
             Assert.Contains(GunlukSatiri.Teshis(ad, satir.Sonuc), log.ToString());
         }
 
@@ -46,7 +47,7 @@ namespace KartOnar
         {
             var ide = new TeshisSatiri("IDE", new Sonuc(Durum.Hata, ""), new IdeKontrol(null, ""));
             var g = new TeshisGorunumu(new[] { Hazir, Kart, Elle, Uyari, ide });
-            Assert.Equal(new[] { Elle, ide, Kart, Uyari, Hazir }, g.Satirlar);
+            Assert.Equal(new[] { Elle, ide, Uyari, Hazir }, g.Satirlar);
             Assert.Equal(AnaIslem.Onar, g.Islem);
             Assert.Equal("2 sorun bulundu", g.Baslik);
             Assert.Contains("1 bileşen onarılacak", g.Ozet);
@@ -56,9 +57,10 @@ namespace KartOnar
         public void KartYokkenOnarimYok()
         {
             var g = new TeshisGorunumu(new[] { Hazir, Kart });
-            Assert.Equal(AnaIslem.Tara, g.Islem);
-            Assert.Equal("Kart bekleniyor", g.Baslik);
-            Assert.DoesNotContain("hata", g.Ozet);
+            Assert.Equal(AnaIslem.IdeAc, g.Islem);
+            Assert.Equal("Sistem hazır", g.Baslik);
+            Assert.Equal("1 kontrol tamamlandı", g.Ozet);
+            Assert.Same(Hazir, Assert.Single(g.Satirlar));
         }
 
         [Fact]
@@ -76,7 +78,7 @@ namespace KartOnar
         public void SonKontrolHazirsaIdeAc()
         {
             var g = new TeshisGorunumu(new[] { Hazir });
-            Assert.Equal("Her şey hazır", g.Baslik);
+            Assert.Equal("Sistem hazır", g.Baslik);
             Assert.Equal(AnaIslem.IdeAc, g.Islem);
         }
 

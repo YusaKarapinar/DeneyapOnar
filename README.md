@@ -12,7 +12,14 @@ PowerShell’den de aynı adresi açabilirsiniz.
 start https://yusakarapinar.github.io/KartOnar/i
 ```
 
-Tarayıcı son kararlı sürümü indirir. İndirme başlamazsa [KartOnar.exe’yi indir](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) bağlantısına tıklayın. İndirme tamamlanınca dosyayı açın.
+Windows 11 için iki seçenek vardır. İkisi de çalışırken yönetici izni ister.
+
+- **[KartOnar-Setup.exe](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar-Setup.exe)** önerilen kurulumdur. Açık KartOnar pencerelerini kapatıp kurulumu çalıştırın. Tüm kullanıcılar için `C:\Program Files\KartOnar` altına kurulur, Başlat menüsüne ve masaüstüne kısayol ekler. Kurulum dosyasını silebilirsiniz.
+- **[KartOnar-Portable.exe](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar-Portable.exe)** doğrudan açılır. KartOnar için kısayol veya kaldırma kaydı oluşturmaz. Sonraki kullanımlar için EXE’yi saklayın.
+
+Windows Ayarları → Uygulamalar → Yüklü uygulamalar → KartOnar üzerinden kaldırabilirsiniz. Kaldırma işlemi Arduino IDE’yi, sürücüleri, kart paketlerini, projeleri veya `C:\ProgramData\KartOnar` altındaki günlük, önbellek ve yedekleri silmez. Uzak desteği sonlandırmak için kaldırmadan önce **Desteği kapat** düğmesini kullanın.
+
+Her iki sürümde güncelleyici çalıştırdığınız dosyayı yerinde yeniler. Taşınabilir sürümü kurulumluya dönüştürmez. [KartOnar.exe](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) güncelleme ve eski bağlantılar için aynı taşınabilir dosyadır. İki paket henüz yayımlanmadıysa bu bağlantıyı kullanın.
 
 Uygulamanın eski adı DeneyapOnar idi. Eski `yusakarapinar.github.io/DeneyapOnar/…` adresleri, `ac.txt` dahil, artık çalışmaz; GitHub Pages eski adresi yönlendirmez. Yer imlerini ve `SSH-AC.cmd` kopyalarını yeni adresle değiştirin. v0.3.0 ve öncesinde güncelleyici yoktur; bu sürümlerdeki exe’yi yeni adresten elle indirin.
 
@@ -33,6 +40,8 @@ dotnet test
 ```
 
 Çıktı `src/bin/Release/net48/KartOnar.exe` dosyasıdır. Testler aynı çekirdek kaynaklarını .NET 10 ile derler ve Windows erişimini taklit eder. [Manifest](manifest.json) derlemede exe içine gömülür. [Kaynaklar ve doğrulama sınırları](docs/KAYNAKLAR.md) ayrı belgelenmiştir.
+
+Windows paketlerini oluşturmak için NSIS 3 kurun (`choco install nsis -y`). Release derlemesinden sonra depo kökünde `python scripts/windows-paketle.py` çalıştırın. EXE dosyaları ve SHA256 özetleri `dist/windows/` altında oluşur. Temiz bir Windows test makinesinde yönetici PowerShell ile `./scripts/test-kurulum.ps1` kurulum, tekrar kurulum ve kaldırmayı sınar. Sessiz kurulum için `KartOnar-Setup.exe /S`, sessiz kaldırma için kurulum dizinindeki `Kaldir.exe /S` kullanılır.
 
 ## Onarım
 

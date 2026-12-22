@@ -46,6 +46,7 @@ jobs:
                 tools/log-kutusu/*.py) lint=true ;;
                 tools/log-kutusu/*) worker=true ;;
                 README.md|AGENTS.md|CODING_STANDARDS.md|docs/*.md) ;;
+                scripts/test-kurulum.ps1) ps=true dotnet=true python=true ;;
                 scripts/*.ps1|scripts/*.cmd) ps=true python=true ;;
                 scripts/test_*.py|scripts/payload-hazirla.py) python=true ;;
                 src/*.cs|tests/*.cs|tests/Sozlesme/golden/*.txt) dotnet=true python=true ;;
@@ -99,6 +100,16 @@ jobs:
         if: steps.kapsam.outputs.dotnet == 'true'
       - run: dotnet test -c Release --no-build
         if: steps.kapsam.outputs.dotnet == 'true'
+      - name: NSIS kur
+        if: steps.kapsam.outputs.dotnet == 'true'
+        run: choco install nsis --yes --no-progress
+      - name: Windows paketlerini üret
+        if: steps.kapsam.outputs.dotnet == 'true'
+        run: python scripts/windows-paketle.py
+      - name: Temiz kurulum, yeniden kurulum ve kaldırma
+        if: steps.kapsam.outputs.dotnet == 'true'
+        shell: powershell
+        run: ./scripts/test-kurulum.ps1
       - run: python -m unittest discover -s scripts
         if: steps.kapsam.outputs.python == 'true'
       - run: dotnet format --verify-no-changes --no-restore

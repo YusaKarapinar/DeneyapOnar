@@ -122,7 +122,10 @@ namespace KartOnar
             Teshis = teshis;
             var metin = new StringBuilder(giris);
             foreach (var satir in teshis)
-                metin.AppendLine(GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
+                // Boş port teşhisi geçmişte hata sayılmasın. CLI kendi durum kodunu korur.
+                metin.AppendLine(satir.KartBekliyor && satir.Sonuc.PortAdlari?.Length == 0
+                    ? $"{satir.Ad} | Bilgi | {satir.Sonuc.Mesaj}"
+                    : GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
             Satir = metin.ToString().TrimEnd('\r', '\n');
         }
 
@@ -157,7 +160,7 @@ namespace KartOnar
         Profil ProfilBul(Action<string> log);
         Manifest ManifestOku();
         KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem);
-        ISistem SistemOlustur(Manifest manifest, Profil profil);
+        ISistem SistemOlustur(Manifest manifest, Profil profil, bool teshis);
         (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal);
         void DosyayaEkle(string yol, string satir);
     }
@@ -324,7 +327,7 @@ namespace KartOnar
                     SatirEkle(new TeshisSatiri("Profil", new Sonuc(Durum.Uyari,
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
                 manifest = ortam.ManifestOku();
-                var sistem = ortam.SistemOlustur(manifest, profil);
+                var sistem = ortam.SistemOlustur(manifest, profil, teshis: true);
                 var kontroller = Kontroller.Olustur(sistem, manifest, ortam.Kutuphaneler(profil, manifest, sistem));
                 void Ekle(IKontrol kontrol)
                 {
@@ -407,7 +410,7 @@ namespace KartOnar
             }
             var profil = SonTeshis.Profil;
             var manifest = SonTeshis.Manifest;
-            var sistem = ortam.SistemOlustur(manifest, profil);
+            var sistem = ortam.SistemOlustur(manifest, profil, teshis: false);
             var disk = SonTeshis.DiskDurumu(hedef, sistem.SistemBilgisiOku());
             if (disk.Durum == Durum.Hata)
             {

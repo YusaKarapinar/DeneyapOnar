@@ -51,7 +51,14 @@ jobs:
       - run: dotnet test -c Release --no-build
       - name: Betik testleri
         run: python -m unittest discover -s scripts
-      - name: Exe dosyasını yayımla
+      - name: NSIS kur
+        run: choco install nsis --yes --no-progress
+      - name: Windows paketlerini üret
+        run: python scripts/windows-paketle.py
+      - name: Temiz kurulum, yeniden kurulum ve kaldırma
+        shell: powershell
+        run: ./scripts/test-kurulum.ps1
+      - name: Windows paketlerini ve özetlerini yayımla
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -61,9 +68,10 @@ jobs:
             if [[ "${TAG%%+*}" == *-* ]]; then flags+=(--prerelease); fi
             gh release create "$TAG" --verify-tag --generate-notes "${flags[@]}"
           fi
-          cd src/bin/Release/net48
-          sha256sum KartOnar.exe > KartOnar.exe.sha256
-          gh release upload "$TAG" KartOnar.exe KartOnar.exe.sha256 --clobber
+          cd dist/windows
+          dosyalar=(KartOnar-Setup.exe KartOnar-Portable.exe KartOnar.exe)
+          sha256sum --check "${dosyalar[@]/%/.sha256}"
+          gh release upload "$TAG" "${dosyalar[@]}" "${dosyalar[@]/%/.sha256}" --clobber
       # Büyük paket yalnız elle istenince üretilir; etiket akışı küçük kalır.
       - name: Flaş paketini hazırla
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.tam_paket }}
