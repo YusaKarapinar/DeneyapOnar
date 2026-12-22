@@ -18,7 +18,7 @@ public class OturumTests
         public Profil Profil;
         public Func<Profil> ProfilSec;
         public Action HazirlaEylem;
-        public readonly List<string> HazirlikSatirlari = new List<string>();
+        public readonly ZamanliGunluk HazirlikSatirlari = new ZamanliGunluk();
         public Action<string, string> DosyaYaz;
         public OnarimOrtami Sistem { get; } = new();
         public SahteOrtam()
@@ -30,7 +30,7 @@ public class OturumTests
         public readonly List<(string Yol, string Satir)> Yazilanlar = new List<(string, string)>();
 
         public DateTime Simdi() => Zaman;
-        public List<string> CalismaDiziniHazirla(Action<string> adim) { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
+        public ZamanliGunluk CalismaDiziniHazirla(Action<string> adim) { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
         public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem) =>
             Sistem.KutuphaneJson == null ? new(false, () => [], profil.YoneticiyeDonuldu)
@@ -188,12 +188,14 @@ public class OturumTests
         Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
         var ilkYol = oturum.LogYolu;
         Assert.NotNull(ilkYol);
-        ortam.HazirlikSatirlari.AddRange(new[] { "Dizin hazır", "İzinler hazır" });
+        ortam.HazirlikSatirlari.Add("Dizin hazır");
+        ortam.HazirlikSatirlari.Add("İzinler hazır");
         Assert.True(oturum.CalismaDiziniHazirla(yazan: true));
         Assert.NotNull(oturum.LogYolu);
         Assert.NotEqual(ilkYol, oturum.LogYolu);
         Assert.All(ortam.Yazilanlar, kayit => Assert.Equal(oturum.LogYolu, kayit.Yol));
-        Assert.Equal(ortam.HazirlikSatirlari, ortam.Yazilanlar.Select(k => k.Satir.Substring(20).TrimEnd()));
+        // Satırlar yazıldıkları anın değil, oluştukları anın saatini taşır.
+        Assert.Equal(ortam.HazirlikSatirlari.Select(x => $"{x.Zaman:s} {x.Satir}"), ortam.Yazilanlar.Select(k => k.Satir.TrimEnd()));
         Assert.Equal(oturum.LogMetni, string.Concat(ortam.Yazilanlar.Select(k => k.Satir)));
     }
 

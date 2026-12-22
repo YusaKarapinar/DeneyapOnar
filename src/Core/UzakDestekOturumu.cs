@@ -55,12 +55,12 @@ namespace KartOnar
 
         public void Dispose() => kapandi = true;
 
-        public void TuneliYenidenDene() =>
-            new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme).TuneliYenidenDene();
+        public void TuneliYenidenDene(Action<string> asama = null) =>
+            new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme) { Asama = asama }.TuneliYenidenDene();
 
-        public bool Degistir(bool baslat)
+        public bool Degistir(bool baslat, Action<string> asama = null)
         {
-            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru);
+            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru) { Asama = asama };
             if (baslat) islem.Ac(); else islem.Kapat();
             kaydet(GunlukSatiri.DestekBitti(baslat));
             return islem.YenidenBaslat;

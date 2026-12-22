@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -16,6 +17,8 @@ namespace KartOnar
         private readonly ArduinoAraclari arduino;
         private readonly PaketDeposu depo;
         private readonly Action<TimeSpan> kalpAtisi;
+        private long? hazirlikMs;
+        private long komutMs;
 
         internal AtolyeKutuphaneleri(Profil profil, Manifest manifest, IKomut komut, ArduinoAraclari arduino,
             CancellationToken iptal, Action<TimeSpan> kalpAtisi = null)
@@ -34,7 +37,8 @@ namespace KartOnar
                 new ArduinoAraclari(profil, manifest, sistem, ortam, _ => { }, siniftan: false), CancellationToken.None).Kontrol();
 
         internal KutuphaneKontrol Kontrol() =>
-            new KutuphaneKontrol(depo.Cevrimdisi, Tara, profil.YoneticiyeDonuldu);
+            new KutuphaneKontrol(depo.Cevrimdisi, Tara, profil.YoneticiyeDonuldu,
+                () => hazirlikMs == null ? null : $"hazırlık {hazirlikMs} ms, komut {komutMs} ms");
 
         private string KutuphaneDizini()
         {
@@ -72,10 +76,17 @@ namespace KartOnar
 
         private string[] Komutlarla(Func<LibKomutu, string[]> islem)
         {
+            var saat = Stopwatch.StartNew();
             var cli = arduino.Cli(depo);
             arduino.Dizin(profil.Arduino15);
             var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
-            KomutSonucu Calistir(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
+            KomutSonucu Calistir(string arg)
+            {
+                var sure = Stopwatch.StartNew();
+                try { return Yurut(arg); }
+                finally { komutMs += sure.ElapsedMilliseconds; }
+            }
+            KomutSonucu Yurut(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
                 "--config-file \"" + yaml + "\" lib " + arg)
             {
                 KullaniciOturumu = true,
@@ -84,6 +95,7 @@ namespace KartOnar
             });
             using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
                 dosya.Write(Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
+            hazirlikMs = saat.ElapsedMilliseconds;
             try { return islem(Calistir); }
             finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
         }
@@ -94,12 +106,17 @@ namespace KartOnar
         private readonly Func<string[]> eksikleriBul;
         public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
         private readonly bool cevrimdisi;
+        private readonly Func<string> sureAyrintisi;
+        /// <summary>CLI hazırlığı ve komut süreleri. Komut çalışmadıysa null.</summary>
+        internal string SureAyrintisi => sureAyrintisi?.Invoke();
         public bool Onarilabilir { get; }
         public string Kimlik => "kutuphaneler";
         public string Ad => "Atölye kütüphaneleri";
 
-        public KutuphaneKontrol(bool cevrimdisi, Func<string[]> eksikleriBul, bool yoneticiyeDonuldu = false)
+        public KutuphaneKontrol(bool cevrimdisi, Func<string[]> eksikleriBul, bool yoneticiyeDonuldu = false,
+            Func<string> sureAyrintisi = null)
         {
+            this.sureAyrintisi = sureAyrintisi;
             this.cevrimdisi = cevrimdisi;
             Onarilabilir = !cevrimdisi && !yoneticiyeDonuldu;
             this.eksikleriBul = eksikleriBul;

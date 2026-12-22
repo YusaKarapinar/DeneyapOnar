@@ -71,7 +71,7 @@ class PencereTest(unittest.TestCase):
         self.assertIn("yerel IP adresiyle bağlanabilir", kod)
         self.assertIn("destek?.TunelDenenebilir(simdi)", kod)
         self.assertIn("tekrar.Click += async (s, e) => await DestegiDegistir(true, yalnizTunel: true)", kod)
-        self.assertIn("uzakDestek.TuneliYenidenDene();", oku("Program"))
+        self.assertIn("uzakDestek.TuneliYenidenDene(sure.Isaretle);", oku("Program"))
 
     def test_gunluk_paneli(self):
         panel = oku("AnaPencere.GunlukPaneli")

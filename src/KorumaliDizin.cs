@@ -106,11 +106,11 @@ namespace KartOnar
         private static bool AgacGuvenilir(string yol) => AgacDenetimi.Guvenilir(yol, (oge, dizin) =>
             !Bagli(oge) && Guvenilir(dizin ? (FileSystemSecurity)Directory.GetAccessControl(oge) : File.GetAccessControl(oge), true));
 
-        private static void Sahiplen(string yol, List<string> log) =>
+        private static void Sahiplen(string yol, ZamanliGunluk log) =>
             KomutPolitikasi.Sahiplen(new Komut(log.Add), Komut.SistemAraci, yol, log.Add);
 
         /// <summary>Güvenilmeyen dizini sahiplenir, kilitler ve kullanılmayan bir ada taşır.</summary>
-        private static void Ayir(string yol, List<string> log)
+        private static void Ayir(string yol, ZamanliGunluk log)
         {
             if (Bagli(yol))
             {
@@ -155,9 +155,9 @@ namespace KartOnar
         }
 
         /// <summary>Uygulama başında bir kez çağrılır. Log dizini henüz yokken mesajları döndürür.</summary>
-        public static List<string> Hazirla()
+        public static ZamanliGunluk Hazirla()
         {
-            var log = new List<string>();
+            var log = new ZamanliGunluk();
             Yollar.BaglantiEngelle(Path.GetDirectoryName(Kok));
             if (Directory.Exists(Kok) && (Bagli(Kok) || !SahipGuvenilir(Kok))) Ayir(Kok, log);
             // Güvenilmeyen yeni kök önce ayrılır; öğrenci yeni adı önceden oluşturup geçişi engelleyemez.
@@ -185,8 +185,8 @@ namespace KartOnar
 
         private sealed class GecisDizini : IGecisDizini
         {
-            private readonly List<string> log;
-            public GecisDizini(List<string> log) { this.log = log; }
+            private readonly ZamanliGunluk log;
+            public GecisDizini(ZamanliGunluk log) { this.log = log; }
 
             public bool Var(string yol)
             {
@@ -212,8 +212,8 @@ namespace KartOnar
         internal sealed class GecisIsareti : IGecisIsareti
         {
             private readonly string yol;
-            private readonly List<string> log;
-            public GecisIsareti(string yol, List<string> log) { this.yol = yol; this.log = log; }
+            private readonly ZamanliGunluk log;
+            public GecisIsareti(string yol, ZamanliGunluk log) { this.yol = yol; this.log = log; }
 
             public IsaretDurumu Oku()
             {

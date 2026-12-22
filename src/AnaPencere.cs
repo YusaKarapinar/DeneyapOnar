@@ -337,7 +337,7 @@ namespace KartOnar
             var panel = bolme.Panel2;
             panel.Padding = new Padding(10, 0, 10, 0);
             GunlukPaneliniKur(panel);
-            akit.Tick += (s, e) => GunluguAkit();
+            akit.Tick += (s, e) => AkitVurusu();
             bolme.SizeChanged += (s, e) => Yerlesim();
             DpiChanged += (s, e) => Arayuzde(() => { MarkaOlcekle(); Yerlesim(); });
             Load += (s, e) =>
@@ -444,6 +444,7 @@ namespace KartOnar
         private void KontroluGoster(TaramaAdimi adim) => IlerlemeGoster(() =>
         {
             var satir = canli.Uygula(adim);
+            if (!adim.Basladi) acilis?.Isaretle("ilk satır");
             if (adim.Kimlik == "port" && !adim.Basladi)
             {
                 KartDurumunuGoster(adim.Satir);

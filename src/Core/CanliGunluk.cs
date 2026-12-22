@@ -144,6 +144,7 @@ namespace KartOnar
                 saat = satir.Substring(11, 5) + "  ";
                 satir = satir.Substring(20);
             }
+            if (satir.StartsWith(GunlukSatiri.SureBasi, StringComparison.Ordinal)) return;
             var sonuc = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
             if (sonuc.Length == 3 && sonuc[1] == "Tamam")
                 Adim(saat + "✓ " + sonuc[0] + " hazır");

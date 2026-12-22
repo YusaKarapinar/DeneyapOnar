@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -14,18 +15,44 @@ namespace KartOnar
         private static readonly string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
 
-        internal static string Ps(IKomut komut, string kod)
+        private const string sureBasi = "PowerShell sureleri: ";
+
+        /// <param name="log">Verilirse süreç başlatma, modül yükleme ve iş süresi yazılır.</param>
+        /// <param name="modul">Betiğin kullandığı modüller. Zaten yüklenecektir; yükleme süresi ayrı ölçülür.</param>
+        internal static string Ps(IKomut komut, string kod, Action<string> log = null, string modul = null)
         {
             var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
                 // trap içinde yalın throw asıl hatayı "ScriptHalted" yapar; break onu korur.
-                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; break }; " + kod;
-            return komut.Calistir(new KomutIstegi(KomutAraci.PowerShell, ps,
+                "trap { $e = $_.Exception; while ($e) { if ($e.NativeErrorCode -eq 1072) { exit 1072 }; $e = $e.InnerException }; break }; " +
+                "$kartOnarBas = [long]([DateTime]::Now - [Diagnostics.Process]::GetCurrentProcess().StartTime).TotalMilliseconds; " +
+                "$kartOnarSaat = [Diagnostics.Stopwatch]::StartNew(); " +
+                // Yükleme hatasını burada değil, modülü kullanan komut bildirir.
+                (modul == null ? "" : "Import-Module " + modul + " -ErrorAction SilentlyContinue; ") +
+                "[Console]::WriteLine('" + sureBasi + "' + $kartOnarBas + ' ' + $kartOnarSaat.ElapsedMilliseconds); " + kod;
+            var istek = new KomutIstegi(KomutAraci.PowerShell, ps,
                 "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(metin)))
             {
                 LogMetni = kod,
                 SureSiniri = SureSiniri,
                 CiktiyiLogla = false
-            }).Cikti;
+            };
+            var saat = Stopwatch.StartNew();
+            var ham = komut.HamCalistir(istek);
+            var cikti = SureyiAyir(ham.Cikti, saat.ElapsedMilliseconds, log);
+            KomutPolitikasi.Uygula(istek, ham, log);
+            return cikti;
+        }
+
+        /// <summary>İlk satırdaki süreleri günlüğe yazar ve betiğin kendi çıktısını döndürür.</summary>
+        internal static string SureyiAyir(string cikti, long toplam, Action<string> log)
+        {
+            if (!cikti.StartsWith(sureBasi, StringComparison.Ordinal)) return cikti;
+            var son = cikti.IndexOf('\n');
+            var parcalar = (son < 0 ? cikti : cikti.Substring(0, son)).Substring(sureBasi.Length).Trim().Split(' ');
+            if (parcalar.Length == 2 && long.TryParse(parcalar[0], out var baslatma) && long.TryParse(parcalar[1], out var modul))
+                log?.Invoke(GunlukSatiri.Sure("PowerShell", $"başlatma {baslatma} ms", $"modül {modul} ms",
+                    $"iş {Math.Max(0, toplam - baslatma - modul)} ms"));
+            return son < 0 ? "" : cikti.Substring(son + 1).Trim();
         }
 
         private static string GorevOrtak(string betik) =>

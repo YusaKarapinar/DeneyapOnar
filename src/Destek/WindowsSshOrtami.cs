@@ -34,7 +34,7 @@ namespace KartOnar
             komut = new Komut(this.log);
         }
 
-        private string Ps(string kod) => Ps(komut, kod);
+        private string Ps(string kod, string modul) => Ps(komut, kod, log, modul);
 
         // Adımların içindeki hizmet süreleri günlükte ayrı görünür.
         private void Hizmet(string islem, Action yap)
@@ -48,18 +48,18 @@ namespace KartOnar
 
         public int HizmetSorguKoduOku() => sshd.SorguKodu();
 
-        public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State");
+        public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State", "Dism");
 
         public string HizmetYoluOku() => sshd.Yol();
 
-        public void HazirlikEngeliKoy() => Ps(HazirlikEngeliKoyBetigi);
+        public void HazirlikEngeliKoy() => Ps(HazirlikEngeliKoyBetigi, "NetSecurity");
 
-        public void YerelAgKuraliniAyarla() => Ps(YerelAgKuraliniAyarlaBetigi);
+        public void YerelAgKuraliniAyarla() => Ps(YerelAgKuraliniAyarlaBetigi, "NetSecurity");
 
         public void YerelAgiDogrulaVeEngeliKaldir()
         {
             SureIzleniyorDogrula();
-            Ps(YerelAgiDogrulaVeEngeliKaldirBetigi);
+            Ps(YerelAgiDogrulaVeEngeliKaldirBetigi, "NetSecurity");
             // Bu arada başlayan kapatma sshd yeniden açılmadan önce geçmiş olabilir. Hata, desteği kapattırır.
             SureIzleniyorDogrula();
         }
@@ -82,7 +82,7 @@ namespace KartOnar
         public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis)
         {
             sureHizmeti.Baslat(SureHizmetiExesi(), betik, bitis);
-            Ps(KapanisGorevleriBetigi(betik, bitis));
+            Ps(KapanisGorevleriBetigi(betik, bitis), "ScheduledTasks");
         }
 
         // Program exe'nin gömülü kaynağından yazılır. Çalışan exe'nin diskteki kopyası, öğrencinin
@@ -113,7 +113,7 @@ namespace KartOnar
 
         public bool EskiAdVar() => EskiAdBul();
 
-        public void EskiAdlariGecir(string betik) => Ps(GecisBetigi(betik));
+        public void EskiAdlariGecir(string betik) => Ps(GecisBetigi(betik), "NetSecurity, ScheduledTasks");
 
         private static FileSecurity Izin()
         {
@@ -284,25 +284,33 @@ namespace KartOnar
                 (url, hedef) =>
                 {
                     if (indirme != null) log(GunlukSatiri.Indiriliyor(url));
-                    windows.Indir(url, hedef, iptal, d =>
+                    var basla = DateTime.Now;
+                    try
                     {
-                        if (indirme == null || d.Son) log(d.Metin);
-                        indirme?.Invoke(d);
-                    }, paket.size);
+                        windows.Indir(url, hedef, iptal, d =>
+                        {
+                            if (indirme == null || d.Son) log(d.Metin);
+                            indirme?.Invoke(d);
+                        }, paket.size);
+                    }
+                    // Bu satırlar SSH adımları bitince yazılır; gerçek saatler metindedir.
+                    finally { log(GunlukSatiri.IndirmeSaatleri("internet", basla, DateTime.Now)); }
                 }, iptal: iptal);
             var exe = depo.Al(paket, hedef =>
             {
+                var basla = DateTime.Now;
                 try
                 {
                     var kod = Encoding.ASCII.GetString(Kaynak("yerel.ps1"));
                     return Ps(komut, "& {\n" + kod + "\n} -Paket tunel -Hedef '" + hedef.Replace("'", "''") +
-                        "' -Sha '" + paket.sha256 + "'").Trim() == "True";
+                        "' -Sha '" + paket.sha256 + "'", log).Trim() == "True";
                 }
                 catch (Exception hata) when (!iptal.IsCancellationRequested)
                 {
                     log("Yerel indirme başarısız. " + hata.Message);
                     return false;
                 }
+                finally { log(GunlukSatiri.IndirmeSaatleri("yerel ağ", basla, DateTime.Now)); }
             });
             if (indirme != null) log(GunlukSatiri.Dogrulandi(exe));
             return exe;
