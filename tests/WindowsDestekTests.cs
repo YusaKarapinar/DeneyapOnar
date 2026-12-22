@@ -108,6 +108,9 @@ Add-Type -TypeDefinition $kaynak -ReferencedAssemblies System.ServiceProcess -Ou
         return (dizin, exe, yol);
     }
 
+    // Gerçek hizmet, kayıt defteri, görev ve kilitle çalışan süre modülü.
+    internal static DestekSuresi GercekSure(string ad, string kok) => new(new WindowsSureOrtami(ad, kok, new GercekKomut(), null));
+
     // Tünel yerine, adresini günlüğe yazan sahte cloudflared hizmeti çalışır. Diğer her şey gerçektir.
     [Fact]
     public void SureDoluncaTunelVeSshHizmetleGorevBeklemedenKapanir()
@@ -151,7 +154,7 @@ $bos = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0'
 foreach ($ad in 'KartOnar-SSH-Tunel', 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure') {{
     Register-ScheduledTask -TaskName $ad -Action $bos -Principal $kim | Out-Null
 }}");
-        var sure = new SureHizmeti(UzakDestek.SureHizmetiAdi);
+        var sure = GercekSure(UzakDestek.SureHizmetiAdi, kok);
         var tunel = new TunelHizmeti(UzakDestek.TunelAdi);
         var komut = $"\"{cloudflared}\" \"{tunelGunlugu}\"";
         var log = new System.Collections.Generic.List<string>();
@@ -223,18 +226,17 @@ Remove-NetFirewallRule -Name KartOnar-SSH"));
     {
         if (!OperatingSystem.IsWindows() || !AtilabilirWindows) return;
         var bitis = DateTimeOffset.Now.AddHours(1);
-        dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
-        zamanlayici.Connect();
+        var ortam = new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, @"C:\yok", new GercekKomut(), null);
         try
         {
-            DestekTests.PowerShell(WindowsSshOrtami.KapanisGorevleriBetigi(@"C:\yok\kapat.ps1", bitis));
-            Assert.Equal((DateTime?)bitis.LocalDateTime, (DateTime?)WindowsSshOrtami.GorevBitisi(zamanlayici));
+            ortam.GorevleriKaydet(@"C:\yok\kapat.ps1", bitis);
+            Assert.Equal(bitis.LocalDateTime, ortam.GorevOku()?.Bitis);
         }
         finally
         {
             DestekTests.PowerShell("Get-ScheduledTask -TaskPath '\\' -TaskName KartOnar-SSH-Acilis, KartOnar-SSH-Sure -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false");
         }
-        Assert.Null((DateTime?)WindowsSshOrtami.GorevBitisi(zamanlayici));
+        Assert.Null(ortam.GorevOku());
     }
 
     [Fact]

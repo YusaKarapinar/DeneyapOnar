@@ -58,19 +58,14 @@ namespace KartOnar
         [DllImport("kernel32.dll")]
         private static extern ulong GetTickCount64();
 
-        // Duvar saati ve açılıştan beri geçen süre ayrı ayrı sınırdır; önce dolan geçerlidir. İkisi de uykuyu sayar,
-        // ikincisi saat geri alınınca değişmez. Değerler geçici (volatile) anahtardadır: bilgisayar yeniden
-        // başlayınca kaybolur ve destek hemen kapatılır.
-        private bool SureDoldu()
+        // Kural BitisKaydi içindedir. Kayıt geçici (volatile) anahtardadır: bilgisayar yeniden başlayınca kaybolur
+        // ve destek hemen kapatılır.
+        private bool SureDoldu() => BitisKaydi.Kapatilmali(KayitOku, () => DateTime.UtcNow, () => (long)GetTickCount64());
+
+        private BitisKaydi KayitOku()
         {
-            try
-            {
-                using (var anahtar = Registry.LocalMachine.OpenSubKey(
-                    @"SYSTEM\CurrentControlSet\Services\" + ServiceName + @"\Sure"))
-                    return !(anahtar?.GetValue("Bitis") is long bitis) || DateTime.UtcNow.Ticks >= bitis ||
-                        !(anahtar.GetValue("BitisTik") is long tik) || (long)GetTickCount64() >= tik;
-            }
-            catch (Exception) { return true; }
+            using (var anahtar = Registry.LocalMachine.OpenSubKey(BitisKaydi.AnahtarYolu(ServiceName)))
+                return anahtar == null ? null : BitisKaydi.Oku(anahtar.GetValue);
         }
 
         private bool Kapat()

@@ -25,13 +25,14 @@ namespace KartOnar
         private readonly Action<string> log;
         private readonly IKomut komut;
         private readonly WindowsHizmeti sshd = new WindowsHizmeti("sshd", SureSiniri);
-        private readonly SureHizmeti sureHizmeti = new SureHizmeti(UzakDestek.SureHizmetiAdi);
+        private readonly DestekSuresi sure;
         private readonly TunelHizmeti tunelHizmeti = new TunelHizmeti(UzakDestek.TunelAdi);
 
         public WindowsSshOrtami(Action<string> log = null)
         {
             this.log = log ?? (_ => { });
             komut = new Komut(this.log);
+            sure = new DestekSuresi(new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, kok, komut, this.log), this.log);
         }
 
         private string Ps(string kod, string modul) => Ps(komut, kod, log, modul);
@@ -56,34 +57,15 @@ namespace KartOnar
 
         public void YerelAgKuraliniAyarla() => Ps(YerelAgKuraliniAyarlaBetigi, "NetSecurity");
 
-        public void YerelAgiDogrulaVeEngeliKaldir()
-        {
-            SureIzleniyorDogrula();
-            Ps(YerelAgiDogrulaVeEngeliKaldirBetigi, "NetSecurity");
-            // Bu arada başlayan kapatma sshd yeniden açılmadan önce geçmiş olabilir. Hata, desteği kapattırır.
-            SureIzleniyorDogrula();
-        }
-
-        // Yedek görev de kapatmayı başlatabilir. Önce bitmesi beklenir; süreyi izleyen kalmadıysa hata verilir.
-        private void SureIzleniyorDogrula()
-        {
-            var kilit = Path.Combine(kok, KapatmaKilidi.Dosya);
-            Yollar.BaglantiEngelle(kilit);
-            KapatmaKilidi.Bekle(kilit, TimeSpan.FromMinutes(2));
-            if (!(sureHizmeti.BitisOku() > DateTime.Now))
-                throw new InvalidOperationException("Destek süresini izleyen hizmet çalışmıyor.");
-        }
+        public void YerelAgiDogrulaVeEngeliKaldir() =>
+            sure.EngeliKaldir(() => Ps(YerelAgiDogrulaVeEngeliKaldirBetigi, "NetSecurity"));
 
         public void HizmetiYenidenBaslat() => Hizmet("yeniden başlatma", sshd.ElleBaslatYapVeYenidenBaslat);
 
         public void HizmetiBaslat() => Hizmet("başlatma", sshd.Baslat);
 
-        // Önce hizmet: başlamazsa görevlerdeki eski süre uzatılmaz.
-        public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis)
-        {
-            sureHizmeti.Baslat(SureHizmetiExesi(), betik, bitis);
-            Ps(KapanisGorevleriBetigi(betik, bitis), "ScheduledTasks");
-        }
+        public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis) =>
+            sure.Kaydet(SureHizmetiExesi(), betik, bitis);
 
         // Program exe'nin gömülü kaynağından yazılır. Çalışan exe'nin diskteki kopyası, öğrencinin
         // değiştirebildiği bir klasörde olabileceği için kaynak olarak kullanılmaz.
@@ -281,28 +263,15 @@ namespace KartOnar
         public string TunelBaslat(string exe, string protokol)
         {
             KorumaliDizin.Dogrula(exe);
-            SureyiHizmeteTasi();
+            sure.Devral(KapatBetigiHazirla, SureHizmetiExesi, TunelDurdur);
             var gunluk = Path.Combine(KorumaliDizin.LogDizini, "tunel.log");
             Yollar.BaglantiEngelle(gunluk);
             return tunelHizmeti.Baslat("\"" + exe + "\" tunnel --no-autoupdate --url ssh://127.0.0.1:22 --logfile \"" +
                 gunluk + "\" --protocol " + protokol, gunluk, TimeSpan.FromSeconds(60), () =>
                 {
-                    SureIzleniyorDogrula();
+                    sure.IzleniyorDogrula();
                     if (!sshd.CalisiyorMu()) throw new InvalidOperationException("SSH kapatıldı.");
                 }, log);
-        }
-
-        // Destek eski sürümle açıldıysa süre yalnız görevdedir ve diskteki kapat.ps1 tünel hizmetini tanımaz.
-        // Kalan süre uzatılmadan hizmete geçer; eski tünel görevi varsa kaldırılır.
-        private void SureyiHizmeteTasi()
-        {
-            if (sureHizmeti.BitisOku() != null) return;
-            dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
-            zamanlayici.Connect();
-            var bitis = GorevBitisi(zamanlayici) as DateTime?;
-            if (!(bitis > DateTime.Now)) throw new InvalidOperationException("SSH süresi doldu.");
-            KapanisGorevleriniKaydet(KapatBetigiHazirla(), new DateTimeOffset(bitis.Value));
-            TunelDurdur();
         }
 
         public void TunelAdresiYaz(string adres) => Yaz(tunel, Encoding.ASCII.GetBytes(adres));
@@ -332,20 +301,16 @@ namespace KartOnar
             {
                 dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
                 zamanlayici.Connect();
-                try { durum.Bitis = sureHizmeti.BitisOku(); }
-                catch (Exception hata) { log("Destek süresi okunamadı. " + hata.Message); }
-                // Hizmeti kurmayan eski sürüm veya pilot betiği süreyi yalnız görevde tutar.
-                if (durum.Bitis == null) durum.Bitis = GorevBitisi(zamanlayici);
+                durum.Bitis = sure.DurumBitisiOku();
                 durum.TunelDenenmis = File.Exists(tunel);
                 if (durum.TunelDenenmis)
                 {
                     try
                     {
                         KorumaliDizin.Dogrula(tunel);
-                        var boyut = new FileInfo(tunel).Length;
-                        if (boyut > 0 && boyut <= 100 && (tunelHizmeti.CalisiyorMu() ||
-                            (int)zamanlayici.GetFolder(@"\").GetTask(UzakDestek.TunelAdi).State == 4))
-                            durum.TunelAdresi = File.ReadAllText(tunel);
+                        durum.TunelAdresi = Tunel.KayitliAdres(new FileInfo(tunel).Length, tunelHizmeti.CalisiyorMu,
+                            () => (int)zamanlayici.GetFolder(@"\").GetTask(UzakDestek.TunelAdi).State == 4,
+                            () => File.ReadAllText(tunel));
                     }
                     catch (FileNotFoundException) { }
                     catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { }

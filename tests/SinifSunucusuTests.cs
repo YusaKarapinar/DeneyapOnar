@@ -59,7 +59,10 @@ public sealed class SinifSunucusuTests : IDisposable
     private void Yanitla(NetworkStream akim)
     {
         using var okuyucu = new StreamReader(akim, Encoding.ASCII, false, 1024, true);
-        var yol = okuyucu.ReadLine().Split(' ')[1];
+        // İstemci isteği göndermeden kapanabilir (ör. iptal). Arka plandaki hata test sürecini düşürmesin.
+        var istek = okuyucu.ReadLine();
+        if (istek == null) return;
+        var yol = istek.Split(' ')[1];
         while (!string.IsNullOrEmpty(okuyucu.ReadLine())) { }
         istekler.Enqueue(yol);
         void Baslik(string durum, long boyut, string ek = "") =>
