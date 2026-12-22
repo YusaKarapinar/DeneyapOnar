@@ -53,7 +53,7 @@ namespace KartOnar
             finally { kok.DeleteTask(ad, 0); }
         }
 
-        private bool Onay(string metin, string islem, string icerik = null)
+        private bool Onay(string metin, string islem, string icerik = null, string icerikAdi = "Gönderilecek içerik")
         {
             using (var pencere = new Form
             {
@@ -80,7 +80,7 @@ namespace KartOnar
                         Width = Font.Height * 27,
                         Height = Font.Height * 9,
                         Text = icerik,
-                        AccessibleName = "Gönderilecek içerik"
+                        AccessibleName = icerikAdi
                     });
                 var vazgec = new Button { Text = "Vazgeç", AutoSize = true, DialogResult = DialogResult.Cancel };
                 var devam = new Button { Text = islem, AutoSize = true, DialogResult = DialogResult.OK };

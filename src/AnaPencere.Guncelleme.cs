@@ -11,6 +11,8 @@ namespace KartOnar
         private readonly Button guncelle = new Button { AutoSize = true };
         private readonly WindowsGuncellemeOrtami guncellemeOrtami = new WindowsGuncellemeOrtami();
 
+        private string surumNotlari;
+
         private async Task SurumDenetle(bool elle = false)
         {
             if (!ekran.DenetimeBasla(elle)) return;
@@ -25,7 +27,8 @@ namespace KartOnar
                 }
                 using (var sure = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                 {
-                    sonuc = await Task.Run(() => Guncelleme.KontrolEt(guncellemeOrtami, false, sure.Token));
+                    sonuc = await Task.Run(() => Guncelleme.NotluKontrolEt(guncellemeOrtami, sure.Token));
+                    surumNotlari = sonuc.Notlar;
                 }
             }
             catch (Exception hata)
@@ -41,7 +44,10 @@ namespace KartOnar
 
         private async Task Guncelle()
         {
-            if (!ekran.Baslat(EkranIslemi.Guncelle, () => Sor(ekran.HedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?"))) return;
+            if (!ekran.Baslat(EkranIslemi.Guncelle, () => Onay(
+                ekran.HedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?\n" +
+                (surumNotlari == null ? "Bu sürüm için not yazılmamış." : "Bu güncellemeyle gelenler:"),
+                "Güncelle", surumNotlari, "Sürüm notları"))) return;
             DurumuUygula();
             bilgi.Text = "Güncelleme hazırlanıyor…";
             try
