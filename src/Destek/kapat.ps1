@@ -27,10 +27,15 @@ function Bitir($Hatalar) {
     if ($Hatalar.Count) { throw ($Hatalar -join ' / ') }
 }
 # Hizmet, gorev ve uygulama ayni anda kapatabilir; betikler sirayla calisir. Uygulama da acilisin sonunda bu kilidi bekler.
-# Kilit alinamazsa (dizin yok, bir dakika doldu) kapatma yine yapilir.
+# Kilit alinamazsa (dizin yok veya baglanti, bir dakika doldu) kapatma yine yapilir.
+function BaglantiMi($Yol) {
+    # GetAttributes baglantiyi izlemez.
+    try { return [bool]([IO.File]::GetAttributes($Yol) -band [IO.FileAttributes]::ReparsePoint) } catch { return $false }
+}
 $kilit = $null
-while (!$kilit) {
-    try { $kilit = [IO.File]::Open((Join-Path $kok 'kapat.kilit'), 'OpenOrCreate', 'ReadWrite', 'None') }
+$kilitYolu = Join-Path $kok 'kapat.kilit'
+while (!$kilit -and !(BaglantiMi $kok) -and !(BaglantiMi $kilitYolu)) {
+    try { $kilit = [IO.File]::Open($kilitYolu, 'OpenOrCreate', 'ReadWrite', 'None') }
     catch {
         # 0x80070020: dosya baska bir surecte acik.
         if ($_.Exception.GetBaseException().HResult -ne -2147024864 -or $saat.Elapsed.TotalSeconds -ge 60) { break }
