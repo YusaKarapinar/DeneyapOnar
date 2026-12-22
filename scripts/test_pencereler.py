@@ -1,8 +1,22 @@
 """Core testlerini tamamlayan WinForms bağlantı denetimleri."""
+import re
+import subprocess
 import unittest
 from pathlib import Path
 
-KAYNAK = Path(__file__).resolve().parents[1] / "src"
+KOK = Path(__file__).resolve().parents[1]
+KAYNAK = KOK / "src"
+
+
+def parlaklik(renk):
+    kanallar = [k / 255 for k in renk]
+    r, g, b = (k / 12.92 if k <= 0.04045 else ((k + 0.055) / 1.055) ** 2.4 for k in kanallar)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def kontrast(a, b):
+    acik, koyu = sorted((parlaklik(a), parlaklik(b)), reverse=True)
+    return (acik + 0.05) / (koyu + 0.05)
 
 
 def oku(ad):
@@ -69,3 +83,43 @@ class PencereTest(unittest.TestCase):
         self.assertIn("Tam metni göster", panel)
         self.assertIn("Teknik detayını aç", panel)
         self.assertIn("GunlukPaneliniKur(panel)", oku("AnaPencere"))
+
+    def test_ust_cubuk_kontrasti(self):
+        kod = oku("AnaPencere")
+        rgb = r"Color\.FromArgb\((\d+), (\d+), (\d+)\)"
+        mavi = tuple(map(int, re.search(r"Color Mavi = " + rgb, kod).groups()))
+        self.assertIn("ac.ForeColor = kapat.ForeColor = Mavi;", kod)
+        for ozellik in ("BackColor", "FlatAppearance.MouseOverBackColor", "FlatAppearance.MouseDownBackColor"):
+            with self.subTest(ozellik):
+                zemin = re.search(rf"ac\.{ozellik} = kapat\.{ozellik} = {rgb};", kod)
+                self.assertIsNotNone(zemin)
+                self.assertGreaterEqual(kontrast(mavi, tuple(map(int, zemin.groups()))), 4.5)
+
+    def test_cizim_durdurma_gorunurlukle_korunur(self):
+        # WM_SETREDRAW açılınca Windows gizli denetime de WS_VISIBLE ekler.
+        for yol in KAYNAK.rglob("*.cs"):
+            kod = yol.read_text(encoding="utf-8")
+            for cagri in re.finditer(r"SendMessage\((\w+)\.Handle, WM_SETREDRAW", kod):
+                with self.subTest(yol.name, konum=cagri.start()):
+                    self.assertRegex(kod[:cagri.start()], r"if \(gorunur\)\s*\{?\s*$")
+                    self.assertIn(f"bool gorunur = {cagri[1]}.Visible;", kod)
+
+    def test_uygulama_simgesi(self):
+        proje = (KAYNAK / "KartOnar.csproj").read_text(encoding="utf-8")
+        simge = re.search("<ApplicationIcon>(.+)</ApplicationIcon>", proje)
+        self.assertTrue((KAYNAK / simge[1]).is_file())
+        for yol in KAYNAK.rglob("*.cs"):
+            kod = yol.read_text(encoding="utf-8")
+            if re.search(r"class \w+ : Form\b", kod):
+                with self.subTest(yol.name):
+                    self.assertRegex(kod, r"\bIcon = (AnaPencere\.)?UygulamaSimgesi;")
+
+    def test_powershell_betiklerinde_bom_yok(self):
+        # Henüz eklenmemiş betikler de denetlenir; BOM, irm | iex çalıştırmayı bozar.
+        liste = subprocess.run(["git", "ls-files", "-z", "-co", "--exclude-standard", "*.ps1"],
+                               cwd=KOK, capture_output=True, check=True).stdout.decode("utf-8")
+        yollar = [KOK / ad for ad in liste.split("\0") if ad]
+        self.assertTrue(yollar)
+        for yol in filter(Path.is_file, yollar):
+            with self.subTest(yol.name):
+                self.assertFalse(yol.read_bytes().startswith(b"\xef\xbb\xbf"))
