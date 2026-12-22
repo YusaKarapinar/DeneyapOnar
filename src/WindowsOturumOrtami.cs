@@ -17,11 +17,15 @@ namespace KartOnar
             new LogAktarimi(oturum, new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl),
                 KorumaliDizin.Kok, WindowsSistem.WindowsOku);
 
-        public List<string> CalismaDiziniHazirla()
+        public List<string> CalismaDiziniHazirla(Action<string> adim)
         {
             var hazirlik = KorumaliDizin.Hazirla();
             AdGecisi.Ssh(new KorumaliDizin.GecisIsareti(Path.Combine(KorumaliDizin.Kok, AdGecisi.SshIsareti), hazirlik),
-                new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir, hazirlik.Add);
+                () =>
+                {
+                    adim?.Invoke(Oturum.SshTasiniyor);
+                    return new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir();
+                }, hazirlik.Add);
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
             try { LogKuyrugu.Temizle(LogDizini); }

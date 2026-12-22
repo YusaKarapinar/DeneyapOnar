@@ -224,6 +224,21 @@ namespace KartOnar
             "port", "arduino-ide", "deneyap:esp32", "arduino:avr", "CP210x", "CH340", "kutuphaneler"
         });
 
+        /// <summary>Taramanın ürettiği satırlar, çalışma sırasıyla. Manifest okunmadan da gösterilebilir.</summary>
+        internal static readonly IReadOnlyList<(string Kimlik, string Ad, KontrolBolumu Bolum)> TaramaSatirlari = Array.AsReadOnly(new[]
+        {
+            ("CP210x", "CP210x", KontrolBolumu.Kurulum),
+            ("CH340", "CH340", KontrolBolumu.Kurulum),
+            ("port", "COM portu", KontrolBolumu.Kurulum),
+            ("arduino-ide", "Arduino IDE", KontrolBolumu.Kurulum),
+            ("deneyap:esp32", "deneyap:esp32", KontrolBolumu.Kurulum),
+            ("arduino:avr", "arduino:avr", KontrolBolumu.Kurulum),
+            ("kutuphaneler", "Atölye kütüphaneleri", KontrolBolumu.Kurulum),
+            ("sistem", "Sistem", KontrolBolumu.Sistem),
+            ("disk", "Disk alanı", KontrolBolumu.Sistem),
+            ("cakisim", "Çakışan kurulumlar", KontrolBolumu.Sistem)
+        });
+
         public static bool GecerliOnarimHedefi(string hedef) =>
             hedef == "hepsi" || HedefKimlikleri.Contains(hedef, StringComparer.Ordinal);
 

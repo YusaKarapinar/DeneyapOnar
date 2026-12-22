@@ -19,7 +19,7 @@ Bu görüntü yerleşim ve görsel dil için esas alınır. Ağ bilgileri, saatl
 
 ## Teşhis ve onarım
 
-Açılışta tarama otomatik başlar. Taramanın kendisi ayar değiştirmez. Sonuçlarda önce hatalar, sonra uyarılar ve bekleyen bağlantı, ardından hazır bileşenler gelir. Eşit öncelikte sıra sabittir. Başlığın altında sayısal özet bulunur.
+Açılışta tarama otomatik başlar. Taramanın kendisi ayar değiştirmez. Kontrol satırları hemen “Bekliyor” rozetiyle görünür, çalışan satır “Kontrol ediliyor” olur ve her sonuç kendi satırına yazılır. Başlığın altında “3/10 kontrol edildi” sayacı bulunur. Yeniden taramada eski sonuçlar yenisi gelene kadar kalır, sıralama tarama bitince yenilenir. Sonuçlarda önce hatalar, sonra uyarılar ve bekleyen bağlantı, ardından hazır bileşenler gelir. Eşit öncelikte sıra sabittir. Başlığın altında sayısal özet bulunur.
 
 | Durum | Başlık | Ana işlem |
 | --- | --- | --- |
