@@ -30,7 +30,7 @@ public class OturumTests
         public readonly List<(string Yol, string Satir)> Yazilanlar = new List<(string, string)>();
 
         public DateTime Simdi() => Zaman;
-        public List<string> CalismaDiziniHazirla() { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
+        public List<string> CalismaDiziniHazirla(Action<string> adim) { HazirlaEylem?.Invoke(); return HazirlikSatirlari; }
         public Profil ProfilBul(Action<string> log) => ProfilSec != null ? ProfilSec() : Profil;
         public KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem) =>
             Sistem.KutuphaneJson == null ? new(false, () => [], profil.YoneticiyeDonuldu)

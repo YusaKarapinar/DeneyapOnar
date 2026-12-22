@@ -53,6 +53,7 @@ namespace KartOnar
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
             ArayuzuKur();
+            TaramaSatirlariniGoster();
             guncelle.Click += async (s, e) => await (ekran.HedefSurum == null ? SurumDenetle(true) : Guncelle());
             hepsi.Click += async (s, e) =>
             {
@@ -207,6 +208,7 @@ namespace KartOnar
                 gunluk.Clear();
                 ozet.Clear();
             }
+            if (hedef == null) TaramaSatirlariniGoster();
             kopyala.Enabled = false;
             geriBildirim.Text = "";
 
@@ -216,10 +218,11 @@ namespace KartOnar
                 await Task.Run(() =>
                 {
                     oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur || oturum.LogYolu == null,
-                        uyari: u => { lock (bildirim) bildirim.Add(u); });
+                        uyari: u => { lock (bildirim) bildirim.Add(u); }, adim: AdimiGoster);
                     if (ekran.GunluguSurdur) oturum.Kaydet("Aygıt değişikliği algılandı, yeniden taranıyor.");
                     if (hedef == null)
-                        oturum.Tara(adim: AdimiGoster, guncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
+                        oturum.Tara(adim: AdimiGoster, guncellendi: s => Arayuzde(() => Listele(s.Satirlar)),
+                            kontrolDegisti: KontroluGoster);
                     else
                     {
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, ekran.Token,
@@ -233,7 +236,8 @@ namespace KartOnar
                             adim: AdimiGoster,
                             indirme: OnarimIndirmesi,
                             kalpAtisi: sure => AdimiGoster(IlerlemeHesabi.GecenMetni(sure)),
-                            teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
+                            teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)),
+                            kontrolDegisti: KontroluGoster);
                         lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
                         if (sonuc.Durduruldu) ekran.IptalEt();
                     }
@@ -260,6 +264,8 @@ namespace KartOnar
 
                 if (IsDisposed) return;
                 ekran.TeshisSonucunuGoster();
+                // Bekleyen veya çalışan görünen satır kalmasın.
+                Listele(oturum.SonTeshis?.Satirlar ?? Array.Empty<TeshisSatiri>());
                 durumBasligi.Text = "Kontrol gerekiyor";
                 anaIslem = AnaIslem.Tara;
                 hepsi.Text = "↻  Yeniden tara";
