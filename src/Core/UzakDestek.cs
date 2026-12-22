@@ -79,6 +79,12 @@ namespace KartOnar
             };
         }
 
+        internal string KalanSure(DateTime simdi) => Bitis == null ? "Kalan süre bilinmiyor" :
+            Bitis <= simdi ? "Kapanış bekleniyor" : "Kalan süre " + (Bitis.Value - simdi).ToString(@"hh\:mm\:ss");
+
+        internal bool TunelDenenebilir(DateTime simdi) =>
+            Acik && Bitis > simdi && TunelDenenmis && TunelAdresi == null;
+
         public string Metin(DateTime simdi)
         {
             var durum = !Acik ? "kapalı" : Bitis == null ? "çalışıyor, kapanış görevi bulunamadı" :
@@ -378,8 +384,7 @@ namespace KartOnar
                 etkinAdim("Eski tünel kapatılıyor…");
                 ortam.TunelDurdur();
                 // Yalnız dosya hazırlanır. Tünel, SSH doğrulandıktan sonra başlar.
-                program = Task.Run(() => ortam.TunelProgramiHazirla(gunluk.Yaz,
-                    indirme == null ? (Action<IndirmeDurumu>)null : gunluk.Ilerlet, iptal.Token));
+                program = TunelPrograminiHazirla(gunluk, iptal.Token);
                 Adim("İlk başlatma sırasında TCP 22 erişimini engelle", duvarAdimi, ortam.HazirlikEngeliKoy);
                 Adim("SSH dizinini güvenli hale getir", izinAdimi, () => ortam.SshDizininiSertlestir(ortam.HizmetiDurdur));
                 Adim("OpenSSH kurulumunu kontrol et", "OpenSSH kurulumu denetleniyor…", Kur);
@@ -408,6 +413,28 @@ namespace KartOnar
                 throw;
             }
 
+            TuneliAc(protokol, program, gunluk, iptal);
+        }
+
+        internal void TuneliYenidenDene()
+        {
+            if (!DurumOku().TunelDenenebilir(saat().LocalDateTime))
+                throw new InvalidOperationException("Destek durumu değişti. Bağlantıyı yeniden kontrol et.");
+
+            using (var iptal = new CancellationTokenSource())
+            {
+                var gunluk = new BekletilenGunluk(log, indirme);
+                var program = TunelPrograminiHazirla(gunluk, iptal.Token);
+                TuneliAc("auto", program, gunluk, iptal);
+            }
+        }
+
+        private Task<string> TunelPrograminiHazirla(BekletilenGunluk gunluk, CancellationToken iptal) =>
+            Task.Run(() => ortam.TunelProgramiHazirla(gunluk.Yaz,
+                indirme == null ? (Action<IndirmeDurumu>)null : gunluk.Ilerlet, iptal));
+
+        private void TuneliAc(string protokol, Task<string> program, BekletilenGunluk gunluk, CancellationTokenSource iptal)
+        {
             try
             {
                 log("Cloudflare tüneli açılıyor.");

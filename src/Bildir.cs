@@ -52,31 +52,13 @@ namespace KartOnar
         }
     }
 
-    internal sealed class BildirPenceresi : Form
+    internal sealed class BildirPenceresi : IslemPenceresi
     {
-
-
-        internal BildirPenceresi(BildirimBilgisi bilgi)
+        internal BildirPenceresi(BildirimBilgisi bilgi, Font yazi) : base("Sorun bildir", yazi)
         {
             var kod = bilgi.LogKodu;
             var baglanti = bilgi.LogUrl;
             string url = null, kisaUrl = null;
-            Text = "Sorun bildir";
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Font = SystemFonts.MessageBoxFont;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            AutoSize = true;
-            AutoSizeMode = AutoSizeMode.GrowAndShrink;
-
-            var duzen = new FlowLayoutPanel
-            {
-                FlowDirection = FlowDirection.TopDown,
-                AutoSize = true,
-                WrapContents = false,
-                Padding = new Padding(12)
-            };
             var aciklama = new Label
             {
                 AutoSize = true,
@@ -107,12 +89,11 @@ namespace KartOnar
                 Taslak();
             };
             var dugmeler = new FlowLayoutPanel { AutoSize = true };
-            var tarayici = new Button { Text = "Tarayıcıda aç", AutoSize = true };
-            var kopyala = new Button { Text = "Linki kopyala", AutoSize = true };
-            var kapat = new Button { Text = "Kapat", AutoSize = true, DialogResult = DialogResult.Cancel };
+            var tarayici = Dugme("Tarayıcıda aç", true);
+            var kopyala = Dugme("Linki kopyala");
+            var kapat = Dugme("Kapat", sonuc: DialogResult.Cancel);
             dugmeler.Controls.AddRange(new Control[] { tarayici, kopyala, kapat });
-            duzen.Controls.AddRange(new Control[] { aciklama, ekle, resim, durum, dugmeler });
-            Controls.Add(duzen);
+            Icerik.Controls.AddRange(new Control[] { aciklama, ekle, resim, durum, dugmeler });
             CancelButton = kapat;
 
             void Ac()

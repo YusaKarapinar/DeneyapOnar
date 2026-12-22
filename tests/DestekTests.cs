@@ -185,6 +185,62 @@ public class DestekTests
     public void SshSahipVeYazmaIzni(string sahip, string yazan, bool uygun) =>
         Assert.Equal(uygun, UzakDestek.Acl.Guvenilir(sahip, new[] { yazan }));
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void YenidenDeneYalnizTuneliBaslatir(bool hata)
+    {
+        var ortam = new SahteSsh { TunelHatasi = true };
+        var destek = new UzakDestek(ortam, _ => { });
+        destek.Ac();
+        var simdi = DateTime.Now;
+        ortam.Anlik.HizmetAcik = true;
+        ortam.Anlik.Bitis = simdi.AddMinutes(42);
+        ortam.Anlik.Ipler = new[] { IPAddress.Parse("192.168.1.23") };
+        var yerel = destek.DurumOku();
+        Assert.True(yerel.TunelDenenebilir(simdi));
+        Assert.Equal("Kalan süre 00:42:00", yerel.KalanSure(simdi));
+        Assert.Contains("IPv4 192.168.1.23", yerel.Ag);
+        var sira = ortam.Sira.ToArray();
+        var gorevler = ortam.Gorevler.ToArray();
+        ortam.TunelHatasi = hata;
+        ortam.Protokol = null;
+        using var oturum = new UzakDestekOturumu(_ => ortam, _ => { },
+            Array.Empty<TcpConnectionInformation>, null, null, null);
+        oturum.TuneliYenidenDene();
+        Assert.Equal("auto", ortam.Protokol);
+        Assert.Equal(sira, ortam.Sira);
+        Assert.Equal(gorevler, ortam.Gorevler);
+        var sonuc = destek.DurumOku();
+        Assert.Equal(yerel.Bitis, sonuc.Bitis);
+        Assert.True(sonuc.Acik);
+        Assert.Equal(hata, sonuc.TunelDenenebilir(simdi));
+        Assert.Equal(hata ? null : "https://bir-iki.trycloudflare.com", sonuc.TunelAdresi);
+    }
+
+    [Theory]
+    [InlineData(false, 10, true, null)]
+    [InlineData(true, 0, true, null)]
+    [InlineData(true, null, true, null)]
+    [InlineData(true, 10, false, null)]
+    [InlineData(true, 10, true, "https://acik.trycloudflare.com")]
+    public void YenidenDeneGuncelDurumuDogrulamadanIslemYapmaz(bool acik, int? dakika, bool denenmis, string adres)
+    {
+        var simdi = DateTimeOffset.Now;
+        var ortam = new SahteSsh();
+        ortam.Anlik.HizmetAcik = acik;
+        ortam.Anlik.Bitis = dakika.HasValue ? simdi.LocalDateTime.AddMinutes(dakika.Value) : null;
+        ortam.Anlik.TunelDenenmis = denenmis;
+        ortam.Anlik.TunelAdresi = adres;
+        var destek = new UzakDestek(ortam, _ => { }, () => simdi);
+        Assert.False(destek.DurumOku().TunelDenenebilir(simdi.LocalDateTime));
+        Assert.Throws<InvalidOperationException>(destek.TuneliYenidenDene);
+        Assert.Empty(ortam.Sira);
+        Assert.Equal(0, ortam.DurdurmaSayisi);
+        Assert.Null(ortam.Protokol);
+        Assert.Equal(adres, ortam.Anlik.TunelAdresi);
+    }
+
     [Fact]
     public void TunelHatasiYerelSshyiKapatmaz()
     {

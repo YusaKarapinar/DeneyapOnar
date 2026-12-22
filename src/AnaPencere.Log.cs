@@ -50,11 +50,8 @@ namespace KartOnar
                 var aktarim = WindowsOturumOrtami.LogAktarimiOlustur(oturum);
                 var metin = log.ToString();
                 var onizleme = await Task.Run(() => aktarim.Onizle(metin));
-                if (!ekran.Onayla(() => Onay("Bu oturumun teknik günlüğü maskelenmeden gönderilecek. Bilgisayar adı, kullanıcı adı ve dosya yolları kayıtta yer alabilir. " +
-                    "Kodu veya bağlantıyı bilen herkes günlüğü 7 gün okuyabilir. Yalnızca eğitmeninle paylaş.\n\n" +
-                    oturum.SonTeshis.Manifest.logUrl.TrimEnd('/') + "/log\n" +
-                    (onizleme.Kirpildi ? "Günlüğün başı 1 MB sınırı için kırpıldı.\n" : "") +
-                    $"Kuyruktan {onizleme.EkSayisi} ek kayıt gönderilecek.", "Gönder", onizleme.Icerik))) return;
+                if (!ekran.Onayla(() => Onay(onizleme.Ozet(oturum.SonTeshis.Manifest.logUrl),
+                    "Gönder", onizleme.Icerik, "Gönderilecek metin", paylasim: true))) return;
                 geriBildirim.Text = "Gönderiliyor…";
                 var sonuc = await Task.Run(onizleme.Gonder);
                 if (sonuc == null) MessageBox.Show(this, "Kuyruğa alındı. İnternet gelince Günlüğü paylaş ile yeniden dene.", Text);
@@ -73,20 +70,21 @@ namespace KartOnar
 
         private void KodGoster()
         {
-            using (var pencere = new Form { AutoScaleMode = AutoScaleMode.Dpi, Text = "Paylaşım bilgileri", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, StartPosition = FormStartPosition.CenterParent })
+            using (var pencere = new IslemPenceresi("Paylaşım bilgileri", Font))
             using (var font = new Font(FontFamily.GenericMonospace, 36, FontStyle.Bold))
             {
-                var panel = Sutun();
+                var panel = IslemPenceresi.Sutun();
                 var kopya = Kopyalama("Kodu kopyala", () => sonLog.kod);
                 var link = Etiket(sonLog.url);
                 link.MaximumSize = new Size(Font.Height * 22, 0);
-                var github = new Button { Text = "GitHub sorunu aç", AutoSize = true, Visible = paylasilanYol == oturum.LogYolu };
+                var github = IslemPenceresi.Dugme("GitHub sorunu aç");
+                github.Visible = paylasilanYol == oturum.LogYolu;
                 github.Click += (s, e) =>
                 {
-                    try { using (var b = new BildirPenceresi(BildirimHazirla())) b.ShowDialog(pencere); }
+                    try { using (var b = new BildirPenceresi(BildirimHazirla(), Font)) b.ShowDialog(pencere); }
                     catch (Exception hata) { MessageBox.Show(pencere, hata.Message); }
                 };
-                var kapat = new Button { Text = "Kapat", DialogResult = DialogResult.Cancel };
+                var kapat = IslemPenceresi.Dugme("Kapat", sonuc: DialogResult.Cancel);
                 panel.Controls.AddRange(new Control[] {
                     new Label { Text = sonLog.kod, AutoSize = true, Font = font },
                     kopya, link, Kopyalama("Bağlantıyı kopyala", () => sonLog.url),
@@ -105,7 +103,7 @@ namespace KartOnar
                 resim.Disposed += (s, e) => resim.Image?.Dispose();
                 satir.Controls.Add(resim);
                 satir.Controls.Add(panel);
-                pencere.Controls.Add(satir);
+                pencere.Icerik.Controls.Add(satir);
                 pencere.CancelButton = kapat;
                 pencere.ShowDialog(this);
             }

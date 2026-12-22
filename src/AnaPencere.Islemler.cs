@@ -10,11 +10,11 @@ namespace KartOnar
     internal sealed partial class AnaPencere
     {
         private string destekMesaji;
-        private Form baglanti;
-        private Label erisim, yerel, destekKodu;
+        private IslemPenceresi baglanti;
+        private Label erisim, yerel, destekKodu, kalanSure, uyari;
         private Font kodFontu;
         private PictureBox qr;
-        private Button adresKopyala, yenile, sonlandir;
+        private Button adresKopyala, yenile, sonlandir, tekrar;
         private string gosterilenAdres;
 
         protected override void WndProc(ref Message m)
@@ -53,56 +53,51 @@ namespace KartOnar
             finally { kok.DeleteTask(ad, 0); }
         }
 
-        private bool Onay(string metin, string islem, string icerik = null, string icerikAdi = "Gönderilecek içerik")
+        private bool Onay(string metin, string islem, string icerik = null, string icerikAdi = "Sürüm notları",
+            bool paylasim = false)
         {
-            using (var pencere = new Form
+            using (var pencere = new IslemPenceresi(paylasim ? "Günlüğü paylaş" : islem, Font))
             {
-                Text = islem,
-                AutoScaleMode = AutoScaleMode.Dpi,
-                Font = Font,
-                StartPosition = FormStartPosition.CenterParent,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                MaximizeBox = false,
-                MinimizeBox = false
-            })
-            {
-                var panel = Sutun();
+                var panel = pencere.Icerik;
                 var aciklama = Etiket(metin);
                 aciklama.MaximumSize = new Size(Font.Height * 27, 0);
                 panel.Controls.Add(aciklama);
                 if (icerik != null)
-                    panel.Controls.Add(new TextBox
+                {
+                    var kutu = new TextBox
                     {
                         Multiline = true,
                         ReadOnly = true,
+                        BackColor = Color.White,
                         ScrollBars = ScrollBars.Vertical,
-                        Width = Font.Height * 27,
-                        Height = Font.Height * 9,
-                        Text = icerik,
-                        AccessibleName = icerikAdi
-                    });
-                var vazgec = new Button { Text = "Vazgeç", AutoSize = true, DialogResult = DialogResult.Cancel };
-                var devam = new Button { Text = islem, AutoSize = true, DialogResult = DialogResult.OK };
-                panel.Controls.Add(Serit(vazgec, devam));
-                pencere.Controls.Add(panel);
-                pencere.AcceptButton = pencere.CancelButton = vazgec;
-                pencere.Shown += (s, e) => vazgec.Focus();
+                        Width = aciklama.MaximumSize.Width,
+                        Height = Font.Height * 8,
+                        AccessibleName = icerikAdi,
+                        Visible = !paylasim
+                    };
+                    if (paylasim)
+                    {
+                        const string goster = "Gönderilecek metni göster";
+                        var ayrinti = IslemPenceresi.Dugme(goster);
+                        ayrinti.Click += (s, e) =>
+                        {
+                            if (kutu.TextLength == 0) kutu.Text = icerik;
+                            kutu.Visible = !kutu.Visible;
+                            ayrinti.Text = kutu.Visible ? "Gönderilecek metni gizle" : goster;
+                        };
+                        panel.Controls.Add(ayrinti);
+                    }
+                    else kutu.Text = icerik;
+                    panel.Controls.Add(kutu);
+                }
+                pencere.OnayEkle(islem);
                 return pencere.ShowDialog(this) == DialogResult.OK;
             }
         }
 
-        private static FlowLayoutPanel Sutun() => new FlowLayoutPanel
-        {
-            AutoSize = true,
-            Padding = new Padding(12),
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false
-        };
-
         private static Button Kopyalama(string ad, Func<string> oku)
         {
-            var dugme = new Button { Text = ad, AutoSize = true };
+            var dugme = IslemPenceresi.Dugme(ad, true);
             dugme.Click += (s, e) =>
             {
                 try { Clipboard.SetText(oku()); dugme.Text = "Kopyalandı"; }
@@ -114,35 +109,30 @@ namespace KartOnar
         private void BaglantiyiGoster()
         {
             if (baglanti != null) { baglanti.WindowState = FormWindowState.Normal; baglanti.Activate(); return; }
-            baglanti = new Form
-            {
-                Text = "Uzak destek",
-                AutoScaleMode = AutoScaleMode.Dpi,
-                Font = Font,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                StartPosition = FormStartPosition.CenterParent,
-                MaximizeBox = false
-            };
+            baglanti = new IslemPenceresi("Uzak destek", Font);
+            kalanSure = baglanti.Vurgu("", 13);
+            baglanti.Icerik.Controls.Add(kalanSure);
             var satir = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
             qr = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "Geçici tünel adresi" };
-            var panel = Sutun();
-            erisim = Etiket("");
+            var panel = IslemPenceresi.Sutun();
+            erisim = baglanti.Vurgu("", 13);
             erisim.MaximumSize = new Size(Font.Height * 21, 0);
             yerel = Etiket("");
             yerel.MaximumSize = erisim.MaximumSize;
             adresKopyala = Kopyalama("Adresi kopyala", () => gosterilenAdres);
-            yenile = new Button { Text = "Süreyi yenile", AutoSize = true };
-            sonlandir = new Button { Text = "Desteği kapat", AutoSize = true };
+            tekrar = IslemPenceresi.Dugme("Yeniden dene", true);
+            tekrar.Click += async (s, e) => await DestegiDegistir(true, yalnizTunel: true);
+            yenile = IslemPenceresi.Dugme("Süreyi yenile");
+            sonlandir = IslemPenceresi.Dugme("Desteği kapat");
             yenile.Click += async (s, e) => await DestegiDegistir(true);
             sonlandir.Click += async (s, e) => await DestegiDegistir(false);
-            var uyari = Etiket("Bu pencereyi kapatsan da uzak destek açık kalır.");
+            uyari = Etiket("Bu pencereyi kapatsan da uzak destek açık kalır.");
             uyari.MaximumSize = erisim.MaximumSize;
             var font = kodFontu = new Font(FontFamily.GenericMonospace, 20, FontStyle.Bold);
             destekKodu = Etiket("");
-            panel.Controls.AddRange(new Control[] { erisim, adresKopyala, destekKodu, yerel, yenile, sonlandir, uyari });
+            panel.Controls.AddRange(new Control[] { erisim, adresKopyala, destekKodu, yerel, tekrar, yenile, sonlandir, uyari });
             satir.Controls.AddRange(new Control[] { qr, panel });
-            baglanti.Controls.Add(satir);
+            baglanti.Icerik.Controls.Add(satir);
             baglanti.DpiChanged += (s, e) =>
             {
                 if (gosterilenAdres == null) return;
@@ -184,9 +174,16 @@ namespace KartOnar
             qr.Visible = adresKopyala.Visible = destekKodu.Visible = url != null;
             destekKodu.Font = gorunum.KodVar ? kodFontu : Font;
             destekKodu.Text = gorunum.KodMetni;
-            erisim.Text = ekran.DestekDegisiyor || !acik ? destekBilgi.Text : url ??
-                (destek.TunelAdresi == null ? "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı");
-            yerel.Text = adres.Text + Environment.NewLine + destekBilgi.Text;
+            baglanti.Baslik.Text = ekran.DestekDegisiyor || !acik ? destekBilgi.Text :
+                url != null ? "Uzak destek açık" : destek.TunelAdresi == null ?
+                "Yalnızca yerel ağdan destek açık" : "Tünel süresi doğrulanamadı";
+            kalanSure.Visible = uyari.Visible = acik;
+            kalanSure.Text = !acik ? "" : destek.KalanSure(simdi) +
+                (uzakDestek.EgitmenBagli ? " · Eğitmen bağlandı" : "");
+            tekrar.Visible = !ekran.DestekDegisiyor && destek?.TunelDenenebilir(simdi) == true;
+            erisim.Visible = acik && !ekran.DestekDegisiyor;
+            erisim.Text = url ?? "Eğitmenin yerel IP adresiyle bağlanabilir.";
+            yerel.Text = adres.Text;
         }
     }
 }
