@@ -93,6 +93,25 @@ namespace KartOnar
             Assert.False(Guncelleme.KontrolEt(this, false, default).GuncellemeVar);
         }
 
+        [Fact]
+        public void AtlananSurumlerinNotlariYenidenEskiyeSadeGosterilir()
+        {
+            object Not(string tag, string body, bool taslak = false, bool on = false) =>
+                new { tag_name = tag, body, draft = taslak, prerelease = on };
+            const string son = "\r\n\r\n\r\n**Full Changelog**: https://github.com/x/compare/a...b";
+            string Madde(string metin) => "* " + metin + " by @Biri in https://github.com/YusaKarapinar/KartOnar/pull/85";
+            var liste = JsonSerializer.Serialize(new[]
+            {
+                Not("v0.1.0", Madde("Kurulu")), Not("v0.1.5", "## What's Changed\r\n" + Madde("Canlı liste (#80)") + "\r\n" + Madde("Hız (#81)") + son),
+                Not("v0.2.0", "- Elle yazılmış not"), Not("v0.1.6", son), Not("v0.1.7", Madde("Taslak"), taslak: true),
+                Not("v0.1.8-rc.1", Madde("Ön sürüm"), on: true), Not("v0.3.0", Madde("Hedeften yeni")), Not("pilot-1", Madde("Bozuk")), null
+            });
+            var hedef = Guncelleme.ReleaseAyristir(Yayin(), false);
+            Assert.Equal(string.Join(Environment.NewLine, "v0.2.0", "• Elle yazılmış not", "", "v0.1.5", "• Canlı liste", "• Hız"),
+                Guncelleme.NotlariAyristir(liste, "0.1.0", hedef));
+            Assert.Null(Guncelleme.NotlariAyristir("[]", "0.1.0", hedef));
+        }
+
         [Theory]
         [InlineData("https://", "http://")]
         [InlineData("github.com", "github.com.example.org")]

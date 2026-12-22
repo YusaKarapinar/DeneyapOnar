@@ -111,6 +111,7 @@ namespace KartOnar
         private sealed class Yayin
         {
             [DataMember] public string tag_name { get; set; }
+            [DataMember] public string body { get; set; }
             [DataMember] public bool draft { get; set; }
             [DataMember] public bool prerelease { get; set; }
             [DataMember] public Varlik[] assets { get; set; }
@@ -171,6 +172,33 @@ namespace KartOnar
             return new SurumBilgisi(secilen.tag_name, secilen.prerelease, Adres(Dosya),
                 Adres(Dosya + ".sha256"), secilen.assets.Single(v => v?.name == Dosya).size);
         }
+
+        /// <summary>Kurulu sürümden hedefe kadar atlanan her sürümün notları, en yeniden eskiye. Not yoksa null.</summary>
+        public static string NotlariGetir(IGuncellemeOrtami ortam, SurumBilgisi hedef, CancellationToken iptal) =>
+            NotlariAyristir(ortam.JsonGetir(new Uri(Api), iptal), ortam.MevcutSurum, hedef);
+
+        internal static string NotlariAyristir(string json, string mevcut, SurumBilgisi hedef)
+        {
+            var secilen = (Oku<Yayin[]>(json) ?? new Yayin[0]).Where(y =>
+            {
+                if (y == null || y.draft || y.prerelease && !hedef.OnSurum) return false;
+                try { return SurumKarsilastir(y.tag_name, mevcut) > 0 && SurumKarsilastir(y.tag_name, hedef.Surum) <= 0; }
+                catch (InvalidDataException) { return false; }
+            }).ToList();
+            secilen.Sort((a, b) => SurumKarsilastir(b.tag_name, a.tag_name));
+            var bolumler = secilen.Select(y => new { y.tag_name, Satirlar = NotSatirlari(y.body) })
+                .Where(b => b.Satirlar.Length > 0)
+                .Select(b => b.tag_name + Environment.NewLine + string.Join(Environment.NewLine, b.Satirlar)).ToArray();
+            return bolumler.Length == 0 ? null : string.Join(Environment.NewLine + Environment.NewLine, bolumler);
+        }
+
+        // GitHub'ın ürettiği nottan başlığı, yazarı ve bağlantıları çıkarır; öğrenci yalnız değişikliği görür.
+        private static string[] NotSatirlari(string not) => (not ?? "").Split('\r', '\n').Select(s => s.Trim())
+            .Where(s => s.Length > 0 && s[0] != '#' && !s.StartsWith("**Full Changelog**", StringComparison.Ordinal) &&
+                !Regex.IsMatch(s, @"\A\* @\S+ made their first contribution"))
+            .Select(s => Regex.Replace(s, @" by @\S+ in https://\S+\z", ""))
+            .Select(s => Regex.Replace(s, @"(\s*\(#[0-9]+\))+\z", ""))
+            .Select(s => Regex.Replace(s, @"\A[*-] ", "• ")).ToArray();
 
         public static GuncellemeKontrolSonucu KontrolEt(IGuncellemeOrtami ortam, bool onSurumDahil, CancellationToken iptal)
         {
