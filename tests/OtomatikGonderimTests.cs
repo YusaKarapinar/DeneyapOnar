@@ -215,6 +215,101 @@ public sealed class OtomatikGonderimTests : IDisposable, ILogAktarici
     }
 
     [Fact]
+    public void PaketinButunMetinAlanlariEskiAdlariGizler()
+    {
+        // Günlük kuyruktayken bilgisayarın adı değişmiş, hesap silinmiş; güncel ad listesinde ikisi de yok.
+        var o = Pencere();
+        o.OturumEkle(Gunluk("2026-12-22T10:00:00 ESKIPC KartOnar 0.9.0\nHedef kullanıcı: ESKIPC\\fatma | Profil: D:\\Ev\\fatos\n" +
+            "Profil | Uyari | Yönetici profili kullanılıyor: ESKIPC\\fatma • D:\\Ev\\fatos\nfatma | Hata | fatos ESKIPC\n"));
+        o.OturumEkle(Gunluk("Arduino IDE | Hata | fatma ESKIPC\n"));
+        o.Dispose();
+        Assert.Equal(OtomatikSonuc.Gonderildi, o.Gonder());
+        var p = Assert.Single(gidenler);
+        Assert.Equal("Hata", Assert.Single(p.teshis).durum);
+        var alanlar = typeof(LogPaketi).GetFields().Where(a => a.FieldType == typeof(string)).Select(a => (string)a.GetValue(p))
+            .Concat(p.teshis.SelectMany(s => new[] { s.ad, s.durum, s.mesaj })).ToArray();
+        Assert.Equal(6 + 3, alanlar.Length);
+        // Yeni eklenen alan türü ne olursa olsun JSON'un tamamı da aranır.
+        foreach (var alan in alanlar.Append(Encoding.UTF8.GetString(LogGonderimi.Yaz(p))))
+            foreach (var ad in new[] { "fatma", "fatos", "ESKIPC", "ATOLYE-07" })
+                Assert.DoesNotContain(ad, alan ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AdlarOkunamazsaGonderilmezVeGunlukBekler()
+    {
+        var o = new OtomatikGonderim(kok, "0.9.0", KokAdres, () => this, () => AtolyeBilgisi.Bos,
+            () => throw new InvalidOperationException(), () => "11", () => simdi);
+        acik.Add(o);
+        o.OturumEkle(Gunluk(Sorunlu));
+        o.Dispose();
+        Assert.Throws<InvalidOperationException>(() => o.Gonder());
+        Assert.Empty(gidenler);
+        Assert.Single(Isaretler);
+    }
+
+    [Fact]
+    public void DenetimSirasindaSilinenOgeAtlanirDigerleriReddedilir()
+    {
+        var kuyruk = Path.Combine(kok, "kuyruk");
+        var alt = Directory.CreateDirectory(Path.Combine(kuyruk, "alt")).FullName;
+        string giden = Path.Combine(kuyruk, "a"), kalan = Path.Combine(alt, "b");
+        void Kur() { Directory.CreateDirectory(alt); File.WriteAllText(giden, ""); File.WriteAllText(kalan, ""); }
+        bool Denetle(Func<string, bool, bool> oge) { Kur(); return AgacDenetimi.Guvenilir(kuyruk, oge); }
+        bool Sil(string yol, string hedef)
+        {
+            if (yol != hedef) return true;
+            if (Directory.Exists(yol)) Directory.Delete(yol, true); else File.Delete(yol);
+            throw new FileNotFoundException();
+        }
+        Assert.True(Denetle((yol, _) => Sil(yol, giden)));
+        Assert.True(Denetle((yol, _) => Sil(yol, alt)));
+        Assert.False(Denetle((yol, _) => yol != kalan));
+        Assert.False(Denetle((yol, _) => yol != alt));
+        Assert.False(Denetle((yol, _) => yol != kuyruk));
+        Assert.False(Denetle((yol, _) => yol == giden ? throw new FileNotFoundException() : true));
+        Assert.False(Denetle((yol, _) => yol == giden ? throw new UnauthorizedAccessException() : true));
+        // Silinip yerine bağlantı konan dosya, hedefi olmasa da kaybolmuş sayılmaz.
+        if (!OperatingSystem.IsWindows())
+            Assert.False(Denetle((yol, _) =>
+            {
+                if (yol != giden) return true;
+                File.Delete(yol);
+                File.CreateSymbolicLink(yol, Path.Combine(kok, "yok"));
+                throw new FileNotFoundException();
+            }));
+    }
+
+    [Theory]
+    [InlineData("\\\\ALI-PC\\Users\\mehmet\\x", "mehmet")]
+    [InlineData("\\\\BASKA\\Users\\mehmet\\x", "mehmet")]
+    [InlineData("C:\\KULLANICILAR\\mehmet\\x", "mehmet")]
+    [InlineData("C:\\Users\\ali\\OneDrive - Örnek Okulu\\x", "Örnek")]
+    [InlineData("fe80::1c2:3%12 2001:db8:0:0:1:2:3:4, [2001:db8::7]:22 ::ffff:8.8.4.4", ":")]
+    [InlineData("Bağlanılamadı 8.8.4.4:443", "8.8.4")]
+    [InlineData("https://93.184.216.34/x", "93.184")]
+    public void YolVeAdresBosluklariKapali(string metin, string gizli)
+    {
+        if (gizli == ":") metin = metin.Replace(":22", "");
+        Assert.DoesNotContain(gizli, Gizle(metin).Replace("C:", ""));
+    }
+
+    [Theory]
+    [InlineData("ibrahim ışık", "İBRAHİM IŞIK")]
+    [InlineData("İbrahim Işık", "ibrahim ışık")]
+    [InlineData("IRMAK", "ırmak")]
+    [InlineData("irmak", "IRMAK")]
+    public void TurkceBuyukKucukHarfEslesir(string hesap, string metin) =>
+        Assert.Equal("(<kullanici>)", Gizle("(" + metin + ")", "LAB", "LAB\\" + hesap, "C:\\Users\\x1"));
+
+    [Theory]
+    [InlineData("CP210x sürücüsü 11.3.0.176 kuruldu.")]
+    [InlineData("Sürücü Sürümü: 11/27/2023 11.3.0.176")]
+    [InlineData("Süre 10:15:30, 00:01:02 [Convert]::Add(1)")]
+    [InlineData("proxy http://127.0.0.1:1 deneyap:esp32 2.1.1")]
+    public void SurumVeSaatGizlenmez(string metin) => Assert.Equal(metin, Gizle(metin));
+
+    [Fact]
     public void NumarasizBilgisayarKimlikleGider()
     {
         var o = Pencere(numara: null);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Text.RegularExpressions;
 
 namespace KartOnar
@@ -16,7 +17,7 @@ namespace KartOnar
 
     /// <summary>
     /// Otomatik gönderim onay penceresi göstermez. Bu nedenle GitHub bildiriminden daha çok şey gizler:
-    /// adlar yol dışında da aranır; Windows bilgisayar adı, Wi-Fi adı, yerel IP, e-posta ve SID de çıkarılır.
+    /// adlar yol dışında da aranır; Windows bilgisayar adı, Wi-Fi adı, IP adresi, kurum adı, e-posta ve SID de çıkarılır.
     /// </summary>
     internal static class OtomatikGizleme
     {
@@ -32,13 +33,35 @@ namespace KartOnar
         private static readonly Regex BaslikSatiri = new Regex(
             @"^(?:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d )?(?<pc>\S+) KartOnar \d", RegexOptions.CultureInvariant | RegexOptions.Multiline);
         private static readonly Regex KullaniciDizini = new Regex(
-            @"(?<=[\\/](?:Users|Kullanıcılar|Documents and Settings)[\\/]+)[^\\/\r\n|•""'<>:*?]+", Secenek);
+            @"(?<=[\\/](?:Users|Kullan[iıİ]c[iıİ]lar|Documents and Settings)[\\/]+)[^\\/\r\n|•""'<>:*?]+", Secenek);
         private static readonly Regex Wifi = new Regex(@"(?<=Wi-Fi )[^\r\n]+", RegexOptions.CultureInvariant);
         private static readonly Regex Eposta = new Regex(@"[\p{L}\p{Nd}._%+-]+@[\p{L}\p{Nd}-]+(?:\.[\p{L}\p{Nd}-]+)+", RegexOptions.CultureInvariant);
         private static readonly Regex Sid = new Regex(@"S-1-5-21(?:-\d+)+|S-1-12-1(?:-\d+)+", Secenek);
+        private static readonly Regex Kurum = new Regex(@"(?<=OneDrive - )[^\\/\r\n|•""'<>:*?]+", Secenek);
+        // Dört parçalı sürücü sürümü IP ile aynı biçimdedir; yalnız sürüm olduğu bilinen yerde korunur.
+        private static readonly Regex GenelIp = new Regex(
+            @"(?<!(?:Kurulu: |Hedef: |sürücüsü |sürümü:? |version:? |\d\d[./]\d\d[./]\d{4} +|[\d.]))(?!127\.)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)",
+            Secenek);
+        // "]::Add" PowerShell çağrısıdır. Adayın gerçekten IPv6 olduğunu ayrıştırıcı belirler; saat ve MAC elenir.
+        private static readonly Regex Ipv6Adayi = new Regex(
+            @"(?<![\p{L}\p{Nd}:.\]])(?=[0-9a-f:]*[0-9a-f])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?:(?:\.\d{1,3}){3})?(?:%[\p{L}\p{Nd}]+)?(?![\p{L}\p{Nd}:])", Secenek);
         private static readonly Regex YerelIp = new Regex(
             @"(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){2,3}(?![\d.]*\d)",
             RegexOptions.CultureInvariant);
+
+        /// <summary>Günlük başlığındaki adları ekler.</summary>
+        public static void Ogren(string metin, GizlenecekAdlar adlar) =>
+            Topla(metin ?? "", adlar.Bilgisayarlar, adlar.Hesaplar, adlar.Profiller);
+
+        private static void Topla(string metin, HashSet<string> pcler, HashSet<string> hesaplar, HashSet<string> profiller)
+        {
+            foreach (Match m in HedefSatiri.Matches(metin))
+            {
+                hesaplar.Add(m.Groups["hesap"].Value);
+                profiller.Add(m.Groups["profil"].Value);
+            }
+            foreach (Match m in BaslikSatiri.Matches(metin)) pcler.Add(m.Groups["pc"].Value);
+        }
 
         public static string Gizle(string metin, GizlenecekAdlar bilinen)
         {
@@ -47,31 +70,30 @@ namespace KartOnar
             var hesaplar = new HashSet<string>(bilinen.Hesaplar, StringComparer.OrdinalIgnoreCase);
             var profiller = new HashSet<string>(bilinen.Profiller, StringComparer.OrdinalIgnoreCase);
             // Bekleyen günlük başka bir hesapla veya eski bilgisayar adıyla yazılmış olabilir.
-            foreach (Match m in HedefSatiri.Matches(metin))
-            {
-                hesaplar.Add(m.Groups["hesap"].Value);
-                profiller.Add(m.Groups["profil"].Value);
-            }
-            foreach (Match m in BaslikSatiri.Matches(metin)) pcler.Add(m.Groups["pc"].Value);
+            Topla(metin, pcler, hesaplar, profiller);
             hesaplar.RemoveWhere(string.IsNullOrWhiteSpace);
             profiller.RemoveWhere(string.IsNullOrWhiteSpace);
             foreach (var h in hesaplar.Where(h => h.IndexOf('\\') > 0)) pcler.Add(h.Substring(0, h.IndexOf('\\')));
             pcler.RemoveWhere(p => string.IsNullOrWhiteSpace(p) || p.Length < 2);
 
             metin = HedefSatiri.Replace(metin, "Hedef kullanıcı: " + SorunBildirimi.GizliAd + " | Profil: <profil>");
+            // Bilgisayar adı aşağıda sonraki parçayla birlikte silinir; \\PC\Users\ad yolunda önce ad çıkarılır.
+            metin = KullaniciDizini.Replace(metin, SorunBildirimi.GizliAd);
+            metin = Kurum.Replace(metin, "<kurum>");
             foreach (var hesap in Uzundan(hesaplar.Where(h => h.IndexOf('\\') >= 0)))
-                metin = Degistir(metin, Regex.Escape(hesap) + @"(?![\p{L}\p{Nd}])", SorunBildirimi.GizliAd);
+                metin = Degistir(metin, Harfler(hesap) + @"(?![\p{L}\p{Nd}])", SorunBildirimi.GizliAd);
             foreach (var pc in Uzundan(pcler.Where(p => !UrunSozcukleri.Contains(p))))
                 metin = Degistir(metin, Yalin(pc) + @"[\\/]+[^\\/\s|•""'<>:;,]+", GizliPc + "\\" + SorunBildirimi.GizliAd);
 
             var adlar = hesaplar.Select(SonParca).Concat(profiller.Select(SonParca))
                 .Where(a => a.Length >= 2 && !UrunSozcukleri.Contains(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             metin = SorunBildirimi.Gizle(metin, adlar, profiller);
-            metin = KullaniciDizini.Replace(metin, SorunBildirimi.GizliAd);
             metin = Eposta.Replace(metin, "<e-posta>");
             metin = Sid.Replace(metin, "<sid>");
             metin = Wifi.Replace(metin, "<ağ>");
-            metin = YerelIp.Replace(metin, "<yerel ip>");
+            metin = Ipv6Adayi.Replace(metin, m => IPAddress.TryParse(m.Value, out _) ? "<ip>" : m.Value);
+            metin = YerelIp.Replace(metin, "<ip>");
+            metin = GenelIp.Replace(metin, "<ip>");
             // Bilgisayar adı çoğu zaman hesap adını içerir (ALI-PC); önce o çıkarılır.
             foreach (var pc in Uzundan(pcler.Where(p => !UrunSozcukleri.Contains(p)))) metin = Degistir(metin, Yalin(pc), GizliPc);
             foreach (var ad in Uzundan(adlar)) metin = Degistir(metin, Yalin(ad), SorunBildirimi.GizliAd);
@@ -85,7 +107,9 @@ namespace KartOnar
             return yol.Substring(Math.Max(yol.LastIndexOf('\\'), yol.LastIndexOf('/')) + 1);
         }
 
-        private static string Yalin(string ad) => @"(?<![\p{L}\p{Nd}])" + Regex.Escape(ad) + @"(?![\p{L}\p{Nd}])";
+        private static string Yalin(string ad) => @"(?<![\p{L}\p{Nd}])" + Harfler(ad) + @"(?![\p{L}\p{Nd}])";
+        // Türkçe büyütme i→İ, ı→I yapar; kültürden bağımsız karşılaştırma bunları eşlemez.
+        private static string Harfler(string ad) => Regex.Replace(Regex.Escape(ad), "[iıİI]", "[iıİI]");
         private static string Degistir(string metin, string desen, string yeni) => Regex.Replace(metin, desen, yeni, Secenek);
     }
 }

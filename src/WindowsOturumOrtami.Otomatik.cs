@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Management;
 using System.Security.Principal;
 using Microsoft.Win32;
 
@@ -36,15 +37,26 @@ namespace KartOnar
                     using (var profil = liste.OpenSubKey(sid))
                     {
                         if (profil?.GetValue("ProfileImagePath") is string yol) adlar.Profiller.Add(yol);
-                        // Hesap yeniden adlandırılırsa profil klasörü eski adı korur.
-                        try { adlar.Hesaplar.Add(new SecurityIdentifier(sid).Translate(typeof(NTAccount)).Value); }
-                        catch (IdentityNotMappedException) { }
-                        catch (ArgumentException) { } // ".bak" ekli eski profil kaydı
-                        catch (SystemException hata) when (hata.GetType() == typeof(SystemException)) { } // Etki alanına ulaşılamadı.
+                        // Hesap yeniden adlandırılırsa profil klasörü eski adı korur. Windows bozuk profile ".bak" ekler.
+                        var kimlikNo = new SecurityIdentifier(sid.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ? sid.Substring(0, sid.Length - 4) : sid);
+                        try { adlar.Hesaplar.Add(kimlikNo.Translate(typeof(NTAccount)).Value); }
+                        // Silinmiş yerel hesabın adı profil klasöründen ve günlük başlığından bulunur.
+                        // Etki alanı hesabında ad bilinmiyordur; hata yukarı gider ve gönderim yapılmaz.
+                        catch (IdentityNotMappedException) when (YerelHesap(kimlikNo)) { }
                     }
                 }
             }
             return adlar;
+        }
+
+        private static bool YerelHesap(SecurityIdentifier sid)
+        {
+            using (var arama = new ManagementObjectSearcher("SELECT SID FROM Win32_UserAccount WHERE LocalAccount=TRUE"))
+            using (var hesaplar = arama.Get())
+                foreach (ManagementObject hesap in hesaplar)
+                    using (hesap)
+                        if (hesap["SID"] is string yerel && sid.IsEqualDomainSid(new SecurityIdentifier(yerel))) return true;
+            return false;
         }
     }
 }

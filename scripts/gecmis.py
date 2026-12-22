@@ -63,6 +63,7 @@ class Gunluk:
     ad: str | None = None  # Bilgisayardaki dosya adı; elle paylaşılan kayıtta bilinmez.
     metin: str | None = None
     bilgisayar: baglan.Bilgisayar | None = None
+    kimlik: str | None = None
 
 
 def temizle(metin):
@@ -91,13 +92,14 @@ def numaranin(kayit, numara):
         or kayit.get("bilgisayar") == f"PC-{numara}-otomatik")
 
 
-def ayir(kod, zaman, metin):
+def ayir(kod, zaman, metin, kimlik=None):
     """Otomatik kaydı oturumlarına böler. Başlıksız kayıt tek günlük sayılır."""
     parca = BASLIK.split(metin)
     kaynak = "kutu " + kod
     if len(parca) == 1:
-        return [Gunluk(zaman, kaynak, len(metin.encode("utf-8", "replace")), metin=metin)]
-    return [Gunluk(ad_zamani(ad), kaynak, len(govde.encode("utf-8", "replace")), ad, govde.strip("\n"))
+        return [Gunluk(zaman, kaynak, len(metin.encode("utf-8", "replace")), metin=metin, kimlik=kimlik)]
+    return [Gunluk(ad_zamani(ad), kaynak, len(govde.encode("utf-8", "replace")), ad, govde.strip("\n"),
+                   kimlik=kimlik)
             for ad, govde in zip(parca[1::2], parca[2::2])]
 
 
@@ -111,7 +113,9 @@ def kutudan(numara, anahtar, uyar):
         try:
             paket = oku(f"/log/{k['kod']}?format=json")
             if isinstance(paket, dict) and paket.get("numara") == numara and isinstance(paket.get("log"), str):
-                return ayir(k["kod"], yerel_zaman(k.get("zaman")), paket["log"])
+                kimlik = paket.get("kimlik")
+                gecerli = isinstance(kimlik, str) and re.fullmatch(baglan.KIMLIK, kimlik)
+                return ayir(k["kod"], yerel_zaman(k.get("zaman")), paket["log"], kimlik if gecerli else None)
         except (OSError, ValueError, RecursionError, http.client.HTTPException):
             pass
         return None  # Tek bozuk veya silinmiş kayıt listeyi durdurmaz.
@@ -160,7 +164,8 @@ def uzaktakiler(b):
     for satir in uzakta(b, LISTELE, 64 << 10).splitlines():
         # Karşı taraftan gelen ad sonraki betiğe girer; yalnız uygulamanın kendi ad biçimi kabul edilir.
         if eslesme := re.fullmatch(rf"({GUNLUK}) ([0-9]{{1,12}})", satir):
-            sonuc.append(Gunluk(ad_zamani(eslesme[1]), "bilgisayar", int(eslesme[2]), eslesme[1], bilgisayar=b))
+            sonuc.append(Gunluk(ad_zamani(eslesme[1]), "bilgisayar", int(eslesme[2]), eslesme[1], bilgisayar=b,
+                                kimlik=b.kimlik))
     return sonuc[:UZAK_ADET]
 
 
@@ -189,17 +194,17 @@ def bilgisayardan(args, anahtar, uyar):
 
 def birlestir(kutu, uzak):
     """Aynı oturum iki kez gösterilmez. Bilgisayardaki tam metin, adları gizlenmiş kopyaya yeğlenir."""
-    uzak_adlari = {g.ad for g in uzak}
+    uzaktaki = {(g.kimlik, g.ad) for g in uzak}
     sonuc = {}
-    for g in uzak + [k for k in kutu if k.ad is None or k.ad not in uzak_adlari]:
+    for g in uzak + [k for k in kutu if k.ad is None or (k.kimlik, k.ad) not in uzaktaki]:
         # Yarıda kalan gönderim yinelenmiş olabilir. İçeriği farklı kayıt gizlenmez.
-        sonuc.setdefault((g.ad, g.metin) if g.ad else (g.kaynak, None), g)
+        sonuc.setdefault((g.kimlik, g.ad, g.metin) if g.ad else g.kaynak, g)
     return sorted(sonuc.values(), key=lambda g: (g.zaman, g.ad or ""), reverse=True)
 
 
 def goster(g):
     metin = temizle(metni(g))
-    print(f"\n=== {g.zaman} · {g.kaynak} ===\n{metin}")
+    print(f"\n=== {g.zaman} · {(g.kimlik or '-')[:8]} · {g.kaynak} ===\n{metin}")
 
 
 def numara_coz(metin):
@@ -234,13 +239,17 @@ def main():
         if not liste:
             uyar(f"{args.numara} numaralı bilgisayarın günlüğü bulunamadı.")
             return 1
+        kimlikler = sorted({g.kimlik[:8] for g in liste if g.kimlik})
+        if len({g.kimlik for g in liste if g.kimlik}) > 1:
+            uyar(f"{args.numara} numarası birden çok kurulumda var: {', '.join(kimlikler)}."
+                 " Numara iki bilgisayara verilmiş veya bir kayıt taklit olabilir.")
         if args.hepsi:
             for g in liste:
                 dene("Günlük", goster, g)
             return 0
         while True:
             for i, g in enumerate(liste, 1):
-                print(f"{i:3}) {g.zaman}  {max(1, g.boyut // 1024):5} KB  {g.kaynak}")
+                print(f"{i:3}) {g.zaman}  {(g.kimlik or "-")[:8]:8}  {max(1, g.boyut // 1024):5} KB  {g.kaynak}")
             yanit = baglan.sor(f"Hangisi? (1-{len(liste)}, çıkmak için Enter): ")
             if not yanit:
                 return 0

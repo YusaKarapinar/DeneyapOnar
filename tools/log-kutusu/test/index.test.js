@@ -153,6 +153,33 @@ it("otomatik günlük destek koduna yer bırakır", async () => {
   expect(await ayir("gun", 350, "b", true)).toBe(429);
   expect(await ayir("gun", 350, "b", false)).toBe(201);
 }, 30000);
+it("liste destek kodlarını otomatik günlüklerden ayrı tutar", async () => {
+  const kv = await mf.getKVNamespace("LOGS");
+  const ekle = (kod, surum, dakika, ek) =>
+    kv.put("log:" + kod, "{}", {
+      metadata: {
+        kod,
+        surum,
+        zaman: new Date(Date.now() + dakika * 60000).toISOString(),
+        ...ek,
+      },
+    });
+  await ekle("DESTEK", "tunel-kod", 1);
+  for (let i = 0; i < 60; i++) await ekle("OTO" + i, "1", 2, { otomatik: true });
+  const yetki = { Authorization: "Bearer test" };
+  const { kod } = await (
+    await post(JSON.stringify({ ...paket, otomatik: true }), {
+      "CF-Connecting-IP": "192.0.2.41",
+    })
+  ).json();
+  const liste = await (await get("/liste", yetki)).json();
+  expect(liste.filter((k) => k.otomatik)).toHaveLength(50);
+  expect(liste.map((k) => k.kod)).toContain("DESTEK");
+  const tumu = await (await get("/liste?tumu=1", yetki)).json();
+  expect(tumu.find((k) => k.kod === kod).otomatik).toBe(true);
+  for (let i = 0; i < 60; i++) await kv.delete("log:OTO" + i);
+  await kv.delete("log:DESTEK");
+}, 30000);
 it("otomatik kayıt kota türünü paketten alır", async () => {
   const ip = { "CF-Connecting-IP": "192.0.2.40" };
   const kayit = JSON.stringify({ ...paket, otomatik: true });

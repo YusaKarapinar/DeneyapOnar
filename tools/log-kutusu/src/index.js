@@ -117,7 +117,7 @@ async function yukle(request, env, origin) {
     });
     if (izin.status === 409) continue;
     if (izin.status !== 201) return hata(izin.status);
-    const { bilgisayar, surum, numara, kimlik, teshis = [] } = paket;
+    const { bilgisayar, surum, numara, kimlik, otomatik, teshis = [] } = paket;
     const metadata = {
       kod,
       bilgisayar,
@@ -127,6 +127,7 @@ async function yukle(request, env, origin) {
       hataSayisi: teshis.filter((s) => s.durum === "Hata").length,
       ...(numara != null && { numara }),
       ...(kimlik != null && { kimlik }),
+      ...(otomatik && { otomatik }),
     };
     await env.LOGS.put("log:" + kod, json, { expirationTtl: hafta, metadata });
     return Response.json(
@@ -168,7 +169,10 @@ async function istek(request, env) {
       cursor = sayfa.cursor;
     } while (cursor);
     liste.sort((a, b) => b.zaman.localeCompare(a.zaman));
-    return Response.json(tumu ? liste : liste.slice(0, 50));
+    if (tumu) return Response.json(liste);
+    // Ders sonunda gelen otomatik günlükler destek kodlarını listeden itmesin.
+    const son = { true: 0, false: 0 };
+    return Response.json(liste.filter((k) => son[!!k.otomatik]++ < 50));
   }
   if (!pathname.startsWith("/log/")) return hata(404);
   let kod;

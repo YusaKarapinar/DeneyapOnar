@@ -19,14 +19,14 @@ PC = baglan.Bilgisayar(12, "PC-07", "ali", KIMLIK, 1, ip="192.168.1.7")
 
 class KutuTest(unittest.TestCase):
     def test_yalniz_numaranin_gunlukleri(self):
-        otomatik = {"numara": 12, "log": f"--- Oturum {A} ---\nbir\n--- Oturum {B} ---\niki\n"}
+        otomatik = {"numara": 12, "kimlik": KIMLIK, "log": f"--- Oturum {A} ---\nbir\n--- Oturum {B} ---\niki\n"}
         yanit = {"/liste?tumu=1": [
                      {"kod": "ABC234", "zaman": "2026-12-22T10:20:00.000Z", "bilgisayar": "PC-12-otomatik"},
                      {"kod": "ABC235", "zaman": "2026-12-22T10:10:00.000Z", "numara": 12, "surum": "1"},
                      {"kod": "ABC236", "numara": 13}, {"kod": "ABC237", "numara": 12, "surum": "tunel-kod"},
                      {"kod": "../../x", "numara": 12}, {"kod": "ABC238", "numara": 12}, {"kod": "ABC239", "numara": 12}],
                  "/log/ABC234?format=json": otomatik,
-                 "/log/ABC235?format=json": {"numara": 12, "log": "elle"},
+                 "/log/ABC235?format=json": {"numara": 12, "log": "elle", "kimlik": "\x1b[2J"},
                  "/log/ABC238?format=json": {"numara": 13, "log": "baska"},
                  "/log/ABC239?format=json": ["bozuk"]}
         uyarilar = []
@@ -36,14 +36,17 @@ class KutuTest(unittest.TestCase):
             liste = gecmis.kutudan(12, "gizli", uyarilar.append)
         self.assertIsInstance(kur.call_args.args[0], baglan.YonlendirmeYok)
         self.assertEqual([(g.ad, g.metin) for g in liste], [(A, "bir"), (B, "iki"), (None, "elle")])
+        self.assertEqual([g.kimlik for g in liste], [KIMLIK, KIMLIK, None])
         self.assertEqual(liste[0].zaman, "2026-12-22 10:15")
         self.assertEqual(uyarilar, ["2 kayıt okunamadı."])
 
     def test_birlestirme(self):
-        def kutu(ad, metin, kod="ABC234"):
-            return gecmis.Gunluk("2026-12-22 10:15", "kutu " + kod, 1, ad, metin)
-        uzak = gecmis.Gunluk("2026-12-22 10:15", "bilgisayar", 1, A, bilgisayar=PC)
+        def kutu(ad, metin, kod="ABC234", kimlik=KIMLIK):
+            return gecmis.Gunluk("2026-12-22 10:15", "kutu " + kod, 1, ad, metin, kimlik=kimlik)
+        uzak = gecmis.Gunluk("2026-12-22 10:15", "bilgisayar", 1, A, bilgisayar=PC, kimlik=KIMLIK)
         self.assertEqual(gecmis.birlestir([kutu(A, "x")], [uzak]), [uzak])
+        baska = kutu(A, "x", kimlik="f" * 32)
+        self.assertEqual(gecmis.birlestir([baska], [uzak]), [uzak, baska])
         ayni, farkli = kutu(B, "x", "ABC235"), kutu(B, "sahte")
         self.assertEqual(gecmis.birlestir([kutu(B, "x"), ayni, farkli], []), [kutu(B, "x"), farkli])
         self.assertEqual(len(gecmis.birlestir([kutu(None, "x"), kutu(None, "x", "ABC235")], [])), 2)
@@ -121,6 +124,17 @@ class KomutTest(unittest.TestCase):
         self.assertIn("bir\ufffd]0;x\ufffd\ufffdiki\nüç", cikti)
         self.assertIn("Uzak desteği açık değil", hata)
         self.assertEqual(self.bul.call_args.args[2], "gizli")
+
+    def test_ayni_numarali_kurulumlar_ayirt_edilir(self):
+        def kayit(kimlik):
+            return gecmis.Gunluk("2026-12-22 10:15", "kutu ABC234", 9, A, "x", kimlik=kimlik)
+        self.kutu.return_value = [kayit(KIMLIK), kayit(None)]
+        self.assertNotIn("birden çok", self.calistir("12")[2])
+        self.kutu.return_value.append(kayit("f" * 32))
+        _, cikti, hata = self.calistir("12")
+        self.assertIn("birden çok kurulumda var: 01234567, ffffffff.", hata)
+        self.assertIn("  01234567  ", cikti)
+        self.assertIn("  ffffffff  ", cikti)
 
     def test_kutu_kapaliyken_ssh_yeterlidir(self):
         self.kutu.side_effect = OSError("engelli")

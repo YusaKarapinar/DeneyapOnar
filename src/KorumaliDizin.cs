@@ -103,20 +103,8 @@ namespace KartOnar
         }
 
         /// <summary>Ağaçta bağlantı, güvenilmeyen sahip veya yazma izni varsa false.</summary>
-        private static bool AgacGuvenilir(string yol)
-        {
-            try
-            {
-                if (Bagli(yol) || !Guvenilir(Directory.GetAccessControl(yol), true)) return false;
-                foreach (var dosya in Directory.EnumerateFiles(yol))
-                    if (Bagli(dosya) || !Guvenilir(File.GetAccessControl(dosya), true)) return false;
-                foreach (var alt in Directory.EnumerateDirectories(yol))
-                    if (!AgacGuvenilir(alt)) return false;
-                return true;
-            }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (IOException) { return false; }
-        }
+        private static bool AgacGuvenilir(string yol) => AgacDenetimi.Guvenilir(yol, (oge, dizin) =>
+            !Bagli(oge) && Guvenilir(dizin ? (FileSystemSecurity)Directory.GetAccessControl(oge) : File.GetAccessControl(oge), true));
 
         private static void Sahiplen(string yol, List<string> log) =>
             KomutPolitikasi.Sahiplen(new Komut(log.Add), Komut.SistemAraci, yol, log.Add);

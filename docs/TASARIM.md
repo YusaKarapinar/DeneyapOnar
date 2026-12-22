@@ -114,10 +114,10 @@ Otomatik gönderim (issue #95) aşağıdaki kurallara uyar.
 - Gönderim birimi pencerenin açılışından kapanışına kadar geçen süredir. Bu süredeki kayda değer günlükler tek kayıtta birleşir, böylece kart takıp çıkarmak kota harcamaz.
 - `kuyruk\<günlük adı>.otomatik` işareti bekleyen günlüklerin adlarını tutar. Pencere açıkken kilitlidir. Süreç yarıda kesilirse kilit düşer ve sonraki açılış gönderir. Ham metin kopyalanmaz, adlar gönderim anında gizlenir.
 - Elle paylaşımın kuyruğu ayrıdır. Maskesiz kayıtlar kendiliğinden, otomatik kayıtlar da `--logu-gonder` ile gitmez.
-- İstek pencere kapandıktan sonra en çok 20 saniye sürer. Açılıştaki gönderim 10–90 saniye rastgele bekler. Güncelleme sonrasında günlüğü yeni sürüm gönderir.
+- İstek pencere kapandıktan sonra en çok 20 saniye sürer. Açılıştaki gönderim 10–90 saniye rastgele bekler. Güncelleme sonrasında günlüğü yeni sürüm gönderir. Kurucu ve kaldırıcı bu süreç için 25 saniyeye kadar bekler.
 - Kutunun yanıtı kaybolursa sonraki deneme ikinci bir kayıt oluşturabilir. Oturum başlığı günlük dosyasının adını taşır ve `gecmis` aynı oturumu bir kez gösterir.
 - Kutu, otomatik kayıtlara daha düşük sınır uygular (IP başına 10 dakikada 40, günde 350). Kalan haklar destek koduna ve elle paylaşıma ayrılır.
-- Yalın adlar da gizlenir. `deneyap` gibi ürün adıyla aynı olan hesaplar bunun dışındadır, çünkü `<kullanici>:esp32` metni hesabı açığa çıkarırdı.
+- Bir etki alanı hesabının adı çözülemezse gönderim yapılmaz ve günlük bekler. Yalın adlar da gizlenir. `deneyap` gibi ürün adıyla aynı olan hesaplar bunun dışındadır, çünkü `<kullanici>:esp32` metni hesabı açığa çıkarırdı.
 - `scripts/gecmis.py` SSH bağlantısını ve bilgisayar seçimini `baglan.py` üzerinden yapar. Uzaktan gelen dosya adı biçimle denetlenir, yanıt boyutu ve süresi sınırlıdır, terminal kaçışları yazdırılmaz.
 
 ### 5.4 Hedef kullanıcı profili

@@ -23,7 +23,7 @@ Her `wrangler deploy` sonrasında canlı kutuyu deneyin. Betik yedi gün sonra s
 python tools/log-kutusu/duman.py https://kartonar-log.HESAP.workers.dev
 ```
 
-Güçlü, rastgele eğitmen anahtarını yalnız Wrangler istemine girin. Worker ana sayfasında kodla tek log açılır. Eğitmen anahtarı sekmenin sessionStorage alanında tutulur. Liste son 50 kaydı gösterir. “Hepsini indir (zip)” tüm kayıtları alır. Büyük arşivler için aşağıdaki komut anahtarı sorar ve mevcut dosyaları atlar.
+Güçlü, rastgele eğitmen anahtarını yalnız Wrangler istemine girin. Worker ana sayfasında kodla tek log açılır. Eğitmen anahtarı sekmenin sessionStorage alanında tutulur. Liste son 50 kaydı ve ayrı bir bölümde son 50 otomatik günlüğü gösterir. “Hepsini indir (zip)” tüm kayıtları alır. Büyük arşivler için aşağıdaki komut anahtarı sorar ve mevcut dosyaları atlar.
 
 ```sh
 python tools/log-kutusu/indir.py https://kartonar-log.HESAP.workers.dev

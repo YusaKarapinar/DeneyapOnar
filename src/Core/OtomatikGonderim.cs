@@ -241,6 +241,8 @@ namespace KartOnar
         {
             var bilgi = atolye() ?? AtolyeBilgisi.Bos;
             var gizli = adlar();
+            // Eski bilgisayar adı veya silinmiş hesap yalnız günlük başlığında kalmış olabilir.
+            foreach (var b in bekleyen) OtomatikGizleme.Ogren(b.Value, gizli);
             var paket = new LogPaketi
             {
                 // Windows adı gönderilmez. Numara bu alanda da durur; eski kutu ayrı alanı listede göstermez.
@@ -261,10 +263,10 @@ namespace KartOnar
                 var eskiLog = paket.log;
                 var eskiTeshis = paket.teshis;
                 // baglan.py --gecmis oturumları bu başlıktan ayırır.
-                paket.log += "--- Oturum " + b.Key + " ---\n" + OtomatikGizleme.Gizle(b.Value, gizli).TrimEnd() + "\n";
-                paket.teshis = Satirlar(b.Value).Select(Teshis).Where(s => s != null).GroupBy(s => s.ad).Select(g => g.Last())
-                    .Select(s => new LogPaketi.Satir
-                    { ad = OtomatikGizleme.Gizle(s.ad, gizli), durum = s.durum, mesaj = OtomatikGizleme.Gizle(s.mesaj, gizli) }).ToArray();
+                var metin = OtomatikGizleme.Gizle(b.Value, gizli).TrimEnd();
+                paket.log += "--- Oturum " + b.Key + " ---\n" + metin + "\n";
+                // Teşhis de gizlenmiş metinden okunur; ham metinden pakete hiçbir şey girmez.
+                paket.teshis = Satirlar(metin).Select(Teshis).Where(s => s != null).GroupBy(s => s.ad).Select(g => g.Last()).ToArray();
                 var aday = LogGonderimi.Yaz(paket);
                 if (aday.Length > LogGonderimi.Sinir)
                 {

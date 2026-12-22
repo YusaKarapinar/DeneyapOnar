@@ -59,6 +59,10 @@
       </form>
       <button hidden id="arsiv">Hepsini indir (zip)</button>
       <ol id="liste"></ol>
+      <details hidden id="otomatikBolum">
+        <summary>Otomatik günlükler</summary>
+        <ol id="otomatik"></ol>
+      </details>
     </section>
   </main>
   <section hidden id="detay">
@@ -111,6 +115,8 @@
       eleman("giris").onsubmit = async (e) => {
         e.preventDefault();
         eleman("liste").replaceChildren();
+        eleman("otomatik").replaceChildren();
+        eleman("otomatikBolum").hidden = true;
         eleman("arsiv").hidden = true;
         try {
           const sonuc = await listele(egitmenBasligi());
@@ -128,7 +134,8 @@
                 p.hataSayisi +
                 " hata",
             );
-            eleman("liste").append(li);
+            eleman(p.otomatik ? "otomatik" : "liste").append(li);
+            if (p.otomatik) eleman("otomatikBolum").hidden = false;
           }
           eleman("arsiv").hidden = !sonuc.length;
         } catch (err) {
