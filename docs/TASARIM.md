@@ -122,6 +122,8 @@ Profil köküne göre AppData\Local\Arduino15, AppData\Roaming\arduino-ide ve Ap
 
 İlk kurulumda TCP 22 geçici olarak engellenir. Var olan sshd hizmeti yeniden kullanılır. Hizmet yoksa gömülü MSI doğrulanır ve sessiz kurulur. Windows Capability kullanılmaz. Kapatma eylemi C:\ProgramData\KartOnar\kapat.ps1 yolundadır. Betiğe yalnız Administrators ve SYSTEM yazabilir. İki SYSTEM görevi aynı betiği çalıştırır. Biri bilgisayar başladığında, diğeri desteğin son açılışından iki saat sonra tetiklenir. Her açılışta süre yenilenir. Kapatma, görevleri de siler.
 
+Açılışta cloudflared dosyası SSH adımlarıyla aynı anda hazırlanır. Tünel ancak yerel ağ kuralı doğrulanıp hazırlık engeli kalktıktan sonra başlar. SSH adımı başarısız olursa önce destek kapatılır, sonra indirme iptal edilir ve yarım dosya silinir. İndirme satırları tünel adımına kadar bekletilir, bu nedenle günlükteki saatleri indirmenin değil yazılmanın saatidir. Port filtreleri kural başına değil tek sorguda okunur. Yalnız yerel portlarında tam olarak 22 bulunan TCP izin kuralları devre dışı bırakılır; 20-25 gibi aralıklar kapsam dışıdır. `Get-WindowsCapability` denetimi yavaş olsa da atlanmaz, çünkü hizmet kaydı bekleyen bileşen işlemini göstermez.
+
 ### 6.1 Ön koşul
 
 Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `ping` atılmalıdır. Ping gitmiyorsa modemde AP isolation veya misafir ağı açıktır ve SSH planı değişir.

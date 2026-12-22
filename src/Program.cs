@@ -45,9 +45,10 @@ namespace KartOnar
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
-            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla, DestekIndirmesi), Kaydet,
+            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
-                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
+                () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"),
+                DestekAdimi, DestekIndirmesi);
             uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
@@ -130,7 +131,7 @@ namespace KartOnar
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
             DurumuUygula();
             log.Adlandir(oturum.SonTeshis?.Manifest);
-            destekMesaji = baslat ? "Tünel hazırlanıyor…" : "Kapatılıyor…";
+            destekMesaji = baslat ? "Çalışma dizini hazırlanıyor…" : "Kapatılıyor…";
             if (baslat) BaglantiyiGoster();
             DestekGoster();
             geriBildirim.Text = "";
@@ -157,7 +158,11 @@ namespace KartOnar
             }
             finally
             {
-                if (!IsDisposed) await uzakDestek.Yenile(DateTime.Now);
+                if (!IsDisposed)
+                {
+                    DestekMesaji("Destek durumu okunuyor…");
+                    await uzakDestek.Yenile(DateTime.Now);
+                }
                 ekran.Bitir();
                 if (!IsDisposed)
                 {

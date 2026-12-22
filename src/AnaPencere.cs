@@ -67,7 +67,19 @@ namespace KartOnar
         private void DestekIndirmesi(IndirmeDurumu durum)
         {
             OnarimIndirmesi(durum);
-            if (durum.Son) AdimiGoster("Tünel hazırlanıyor…");
+            if (durum.Son) AdimiGoster("Tünel programı doğrulanıyor…");
+        }
+
+        private void DestekAdimi(string ad)
+        {
+            AdimiGoster(ad);
+            IlerlemeGoster(() => DestekMesaji(ad));
+        }
+
+        private void DestekMesaji(string mesaj)
+        {
+            destekMesaji = mesaj;
+            DestekGoster();
         }
 
         private void AdimiGoster(string ad) => IlerlemeGoster(() =>

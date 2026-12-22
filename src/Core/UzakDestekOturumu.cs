@@ -12,6 +12,8 @@ namespace KartOnar
         private readonly Func<ILogAktarici> aktarici;
         private readonly Func<string> kimlik;
         private readonly string kodDosyasi;
+        private readonly Action<string> etkinAdim;
+        private readonly Action<IndirmeDurumu> indirme;
         private readonly EgitmenBaglantisi egitmen;
         private readonly TunelKoduDurumu kod = new TunelKoduDurumu();
         private int okumaSirasi;
@@ -22,8 +24,11 @@ namespace KartOnar
 
         public UzakDestekOturumu(Func<Action<string>, ISshOrtami> ortamOlustur, Action<string> kaydet,
             Func<TcpConnectionInformation[]> baglantilar,
-            Func<ILogAktarici> aktarici, Func<string> kimlik, string kodDosyasi)
+            Func<ILogAktarici> aktarici, Func<string> kimlik, string kodDosyasi,
+            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null)
         {
+            this.etkinAdim = etkinAdim;
+            this.indirme = indirme;
             this.ortamOlustur = ortamOlustur;
             this.kaydet = kaydet;
             this.aktarici = aktarici;
@@ -47,7 +52,7 @@ namespace KartOnar
 
         public bool Degistir(bool baslat)
         {
-            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet);
+            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme);
             if (baslat) islem.Ac(); else islem.Kapat();
             kaydet(GunlukSatiri.DestekBitti(baslat));
             return islem.YenidenBaslat;

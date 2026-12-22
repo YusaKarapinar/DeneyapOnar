@@ -477,8 +477,15 @@ public class DestekTests
         public string Protokol;
         public bool TunelHatasi;
         public int DurdurmaSayisi;
-        public string TunelBaslat(string protokol)
+        public Func<Action<string>, Action<IndirmeDurumu>, CancellationToken, string> Program = (_, _, _) => "cloudflared.exe";
+        public Action YerelAdimi;
+        public string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal) =>
+            Program(log, indirme, iptal);
+        public string TunelBaslat(string exe, string protokol)
         {
+            Assert.Equal("cloudflared.exe", exe);
+            // Güvenlik sırası: tünel yalnız yerel ağ kuralı doğrulandıktan sonra başlar.
+            Assert.Equal("doğrula", Sira[^1]);
             Protokol = protokol;
             if (TunelHatasi) throw new IOException("Ağ yok");
             return "INF | https://bir-iki.trycloudflare.com |";
@@ -496,7 +503,11 @@ public class DestekTests
         public void HazirlikEngeliKoy() => Sira.Add("engel");
         public void HizmetiDurdur() => Sira.Add("durdur");
         public void HizmetiYenidenBaslat() => Sira.Add("yenile");
-        public void YerelAgKuraliniAyarla() => Sira.Add("yerel");
+        public void YerelAgKuraliniAyarla()
+        {
+            YerelAdimi?.Invoke();
+            Sira.Add("yerel");
+        }
 
         public void HizmetiBaslat()
         {
@@ -589,6 +600,163 @@ public class DestekTests
         var yeni = ortam.Gorevler[^1];
         Assert.Equal(simdi.AddHours(2), yeni.Bitis);
         Assert.Contains("2026-12-19T23:15:00.0000000Z", WindowsSshOrtami.KapanisGorevleriBetigi(yeni.Betik, yeni.Bitis));
+    }
+
+    [Fact]
+    public void IndirmeSshIleBirlikteSurerSatirlariTunelAdimindaYazilir()
+    {
+        using var basladi = new ManualResetEventSlim();
+        using var sshBitti = new ManualResetEventSlim();
+        var log = new List<string>();
+        var olaylar = new List<string>();
+        var ortam = new SahteSsh
+        {
+            Program = (yaz, ilerlet, _) =>
+            {
+                yaz("indirme 1");
+                ilerlet(new IndirmeDurumu(1, 10, TimeSpan.FromSeconds(1), false));
+                basladi.Set();
+                if (!sshBitti.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+                yaz("indirme 2");
+                ilerlet(new IndirmeDurumu(10, 10, TimeSpan.FromSeconds(2), true));
+                return "cloudflared.exe";
+            }
+        };
+        ortam.YerelAdimi = () => Assert.True(basladi.Wait(TimeSpan.FromSeconds(10)));
+        new UzakDestek(ortam, satir =>
+        {
+            log.Add(satir);
+            // Biriken satır yazıldığında SSH adımları bitmiştir; indirme bundan sonra sürer.
+            if (satir == "indirme 1") sshBitti.Set();
+        }, null, olaylar.Add, d => olaylar.Add("ilerleme " + d.Alinan)).Ac();
+
+        Assert.Equal("betik engel izin /i izin durdur başlat ayar yerel görev yenile doğrula", string.Join(" ", ortam.Sira));
+        Assert.Equal(new[] { "Cloudflare tüneli açılıyor.", "indirme 1", "indirme 2", "Tünel açıldı." }, log.ToArray()[^4..]);
+        Assert.Equal(new[]
+        {
+            "OpenSSH durumu denetleniyor…", "Kapatma betiği hazırlanıyor…", "Eski tünel kapatılıyor…",
+            "Güvenlik duvarı ayarlanıyor…", "SSH izinleri denetleniyor…", "OpenSSH kurulumu denetleniyor…",
+            "OpenSSH kuruluyor…", "SSH izinleri denetleniyor…", "SSH yapılandırılıyor…", "SSH yapılandırılıyor…",
+            "Güvenlik duvarı ayarlanıyor…", "Kapanış görevleri kaydediliyor…", "SSH hizmeti yeniden başlatılıyor…",
+            "Yerel ağ erişimi açılıyor…", UzakDestek.YerelAgHazir + " · Tünel programı hazırlanıyor…",
+            "ilerleme 10", UzakDestek.YerelAgHazir + " · Tünel açılıyor…"
+        }, olaylar);
+        Assert.DoesNotContain(log, satir => satir.Contains(UzakDestek.YerelAgHazir));
+    }
+
+    [Fact]
+    public void SshHatasindaOnceErisimKapanirSonraIndirmeTemizlenir()
+    {
+        var log = new List<string>();
+        var adimlar = new List<string>();
+        var temizlendi = false;
+        SahteSsh ortam = null;
+        ortam = new SahteSsh
+        {
+            DuvarKapali = true,
+            Program = (yaz, _, iptal) =>
+            {
+                yaz("indirme");
+                Assert.True(iptal.WaitHandle.WaitOne(TimeSpan.FromSeconds(10)));
+                Assert.Equal("kapat", ortam.Sira[^1]);
+                temizlendi = true;
+                throw new OperationCanceledException(iptal);
+            }
+        };
+        var hata = Assert.Throws<InvalidOperationException>(new UzakDestek(ortam, log.Add, null, adimlar.Add).Ac);
+        Assert.Contains("Windows Guvenlik Duvari kapali", hata.InnerException.Message);
+        Assert.True(temizlendi);
+        Assert.Null(ortam.Protokol);
+        Assert.DoesNotContain("indirme", log);
+        Assert.DoesNotContain(adimlar, a => a.Contains(UzakDestek.YerelAgHazir));
+    }
+
+    [Fact]
+    public void IndirmeHatasiYerelSshyiKapatmaz()
+    {
+        var log = new List<string>();
+        var ortam = new SahteSsh { Program = (_, _, _) => throw new InvalidDataException("SHA256 uyuşmuyor") };
+        new UzakDestek(ortam, log.Add).Ac();
+        Assert.Null(ortam.Protokol);
+        Assert.DoesNotContain("kapat", ortam.Sira);
+        Assert.Contains(GunlukSatiri.TunelAcilamadi + " SHA256 uyuşmuyor", log);
+    }
+
+    private static string[] PowerShell(string betik)
+    {
+        var metin = "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + betik;
+        using var surec = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+            "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(metin)))
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        });
+        var hata = surec.StandardError.ReadToEndAsync();
+        var cikti = surec.StandardOutput.ReadToEnd();
+        surec.WaitForExit();
+        Assert.True(surec.ExitCode == 0, hata.Result);
+        return cikti.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    // Güvenlik duvarı komutları sahtedir; bilgisayarın kuralları değişmez.
+    [Fact]
+    public void YalnizTam22IzinKurallariKapatilir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        const string sahte = @"
+$kurallar = @(); $portlar = @{}; $script:tek = 0
+function Kural($ad, $protokol, $port, $yon = 'Inbound', $eylem = 'Allow', $etkin = 'True', $toplu = $true) {
+    $script:kurallar += [pscustomobject]@{ InstanceID = $ad; Direction = $yon; Action = $eylem; Enabled = $etkin }
+    $script:portlar[$ad] = [pscustomobject]@{ InstanceID = $ad; Protocol = $protokol; LocalPort = $port; Toplu = $toplu }
+}
+Kural 'tcp' 'TCP' '22'
+Kural 'alti' '6' '22'
+Kural 'any' 'Any' '22'
+Kural 'coklu' 'TCP' @('80', '22')
+Kural 'eksik' 'TCP' '22' -toplu $false
+Kural 'aralik' 'TCP' '20-25'
+Kural 'hepsi' 'TCP' 'Any'
+Kural 'benzer' 'TCP' '2222'
+Kural 'udp' 'UDP' '22'
+Kural 'giden' 'TCP' '22' -yon 'Outbound'
+Kural 'engel' 'TCP' '22' -eylem 'Block'
+Kural 'kapali' 'TCP' '22' -etkin 'False'
+function Get-NetFirewallRule {
+    [CmdletBinding()] param($Direction, $Action, $Enabled, $Name)
+    if ($Name) { return }
+    $kurallar | Where-Object { $_.Direction -eq $Direction -and $_.Action -eq $Action -and $_.Enabled -eq $Enabled }
+}
+function Get-NetFirewallPortFilter {
+    param([Parameter(ValueFromPipeline)]$Kural)
+    process {
+        if ($Kural) { $script:tek++; $portlar[$Kural.InstanceID] }
+        else { $portlar.Values | Where-Object Toplu }
+    }
+}
+function Disable-NetFirewallRule { param([Parameter(ValueFromPipeline)]$Kural) process { [Console]::WriteLine($Kural.InstanceID) } }
+function Remove-NetFirewallRule { param([Parameter(ValueFromPipeline)]$Kural) process { } }
+function New-NetFirewallRule { param($Name, $DisplayName, $Direction, $Action, $Profile, $Protocol, $LocalPort, $RemoteAddress)
+    [Console]::WriteLine(""yeni $Name $RemoteAddress"") }
+";
+        Assert.Equal(new[] { "tcp", "alti", "any", "coklu", "eksik", "yeni KartOnar-SSH LocalSubnet", "tek sorgu 1" },
+            PowerShell(sahte + WindowsSshOrtami.YerelAgKuraliniAyarlaBetigi + "\n[Console]::WriteLine(\"tek sorgu $tek\")"));
+    }
+
+    // Salt okur: toplu sorgunun gerçek kurallarla eşleştiğini doğrular.
+    [Fact]
+    public void TopluPortFiltresiKuralBasinaSorguylaAynidir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var satirlar = PowerShell(WindowsSshOrtami.PortFiltreleriBetigi + @"
+$kurallar = @(Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True)
+""kural $($kurallar.Count)""
+$kurallar | Where-Object { !$filtreler.ContainsKey($_.InstanceID) } | ForEach-Object { ""eksik $($_.InstanceID)"" }
+$kurallar | Select-Object -First 25 | ForEach-Object {
+    $tek = $_ | Get-NetFirewallPortFilter
+    $toplu = $filtreler[$_.InstanceID]
+    if ($tek.Protocol -ne $toplu.Protocol -or ($tek.LocalPort -join ',') -ne ($toplu.LocalPort -join ',')) { ""farkli $($_.InstanceID)"" }
+}");
+        Assert.NotEqual("kural 0", Assert.Single(satirlar));
     }
 
     [Fact]
