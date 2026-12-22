@@ -78,6 +78,7 @@ namespace KartOnar
                     DurumuUygula();
                 }
             }
+            yeniSurumBasladi = true;
             if (!IsDisposed) Close();
         }
     }

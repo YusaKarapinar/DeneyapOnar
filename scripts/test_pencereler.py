@@ -84,6 +84,15 @@ class PencereTest(unittest.TestCase):
         self.assertIn("Teknik detayını aç", panel)
         self.assertIn("GunlukPaneliniKur(panel)", oku("AnaPencere"))
 
+    def test_otomatik_gonderim(self):
+        panel = oku("AnaPencere.GunlukPaneli")
+        self.assertIn("otomatikBilgi.Text = otomatik.Bilgi;", panel)
+        self.assertIn("panel.Controls.Add(otomatikBilgi);", panel)
+        # İstek pencere kapandıktan sonra başlar ve süresi sınırlıdır.
+        self.assertRegex(oku("Program"), r"Application\.Run\(pencere\);\s+pencere\.KapanistaGonder\(\);")
+        self.assertIn(".Wait(KapanisSiniri)", oku("AnaPencere.Otomatik"))
+        self.assertNotIn("OtomatikGonderim", oku("Konsol"))
+
     def test_ust_cubuk_kontrasti(self):
         kod = oku("AnaPencere")
         rgb = r"Color\.FromArgb\((\d+), (\d+), (\d+)\)"

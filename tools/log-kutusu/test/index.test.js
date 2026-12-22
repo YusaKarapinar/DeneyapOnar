@@ -105,6 +105,7 @@ it.each([
   { bitis: 0 },
   { bitis: 1e12 },
   { bitis: "1798000000" },
+  { otomatik: "true" },
 ])("geçersiz atölye alanı %j", async (alan) => {
   expect((await post(JSON.stringify({ ...paket, ...alan }))).status).toBe(400);
 });
@@ -131,6 +132,60 @@ it("çakışma, IP ve günlük tavan", async () => {
   expect(await ayir(0)).toBe(409);
   for (let i = 1; i < 509; i++)
     expect(await ayir(i)).toBe(i % 61 === 60 || i === 508 ? 429 : 201);
+}, 30000);
+it("otomatik günlük destek koduna yer bırakır", async () => {
+  const ns = await mf.getDurableObjectNamespace("KOTA");
+  const ayir = async (nesne, kod, ip, otomatik) =>
+    (
+      await ns.get(ns.idFromName(nesne)).fetch("https://kota/", {
+        method: "POST",
+        body: JSON.stringify({ kod: String(kod), ip, otomatik }),
+      })
+    ).status;
+  for (let i = 0; i < 40; i++)
+    expect(await ayir("ip", i, "sinif", true)).toBe(201);
+  expect(await ayir("ip", 40, "sinif", true)).toBe(429);
+  for (let i = 40; i < 60; i++)
+    expect(await ayir("ip", i, "sinif", false)).toBe(201);
+  expect(await ayir("ip", 60, "sinif", false)).toBe(429);
+  for (let i = 0; i < 350; i++)
+    expect(await ayir("gun", i, "a" + (i % 10), true)).toBe(201);
+  expect(await ayir("gun", 350, "b", true)).toBe(429);
+  expect(await ayir("gun", 350, "b", false)).toBe(201);
+}, 30000);
+it("liste destek kodlarını otomatik günlüklerden ayrı tutar", async () => {
+  const kv = await mf.getKVNamespace("LOGS");
+  const ekle = (kod, surum, dakika, ek) =>
+    kv.put("log:" + kod, "{}", {
+      metadata: {
+        kod,
+        surum,
+        zaman: new Date(Date.now() + dakika * 60000).toISOString(),
+        ...ek,
+      },
+    });
+  await ekle("DESTEK", "tunel-kod", 1);
+  for (let i = 0; i < 60; i++) await ekle("OTO" + i, "1", 2, { otomatik: true });
+  const yetki = { Authorization: "Bearer test" };
+  const { kod } = await (
+    await post(JSON.stringify({ ...paket, otomatik: true }), {
+      "CF-Connecting-IP": "192.0.2.41",
+    })
+  ).json();
+  const liste = await (await get("/liste", yetki)).json();
+  expect(liste.filter((k) => k.otomatik)).toHaveLength(50);
+  expect(liste.map((k) => k.kod)).toContain("DESTEK");
+  const tumu = await (await get("/liste?tumu=1", yetki)).json();
+  expect(tumu.find((k) => k.kod === kod).otomatik).toBe(true);
+  for (let i = 0; i < 60; i++) await kv.delete("log:OTO" + i);
+  await kv.delete("log:DESTEK");
+}, 30000);
+it("otomatik kayıt kota türünü paketten alır", async () => {
+  const ip = { "CF-Connecting-IP": "192.0.2.40" };
+  const kayit = JSON.stringify({ ...paket, otomatik: true });
+  for (let i = 0; i < 40; i++) expect((await post(kayit, ip)).status).toBe(201);
+  expect((await post(kayit, ip)).status).toBe(429);
+  expect((await post(JSON.stringify(paket), ip)).status).toBe(201);
 }, 30000);
 it("liste iki, tam liste altı saatten eski tünel kodlarını gizler", async () => {
   const kv = await mf.getKVNamespace("LOGS");

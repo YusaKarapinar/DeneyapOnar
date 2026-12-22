@@ -31,6 +31,25 @@ OutFile "..\dist\windows\KartOnar-Setup.exe"
   StrCpy $INSTDIR "${DIZIN}"
 !macroend
 
+; Kapanan pencerenin süreci günlüğü göndermek için exe'yi en çok 20 saniye açık tutar.
+!macro ExeBekle
+  ${If} ${FileExists} "$INSTDIR\KartOnar.exe"
+    ${For} $1 1 25
+      ClearErrors
+      FileOpen $0 "$INSTDIR\KartOnar.exe" a
+      ${IfNot} ${Errors}
+        FileClose $0
+        ${ExitFor}
+      ${EndIf}
+      ${If} $1 = 1
+        DetailPrint "KartOnar'ın kapanması bekleniyor."
+      ${EndIf}
+      Sleep 1000
+    ${Next}
+    ClearErrors
+  ${EndIf}
+!macroend
+
 Function .onInit
   !insertmacro Hazirla
 FunctionEnd
@@ -41,6 +60,7 @@ FunctionEnd
 
 Section "KartOnar"
   SetOutPath "$INSTDIR"
+  !insertmacro ExeBekle
   File "/oname=KartOnar.exe" "..\dist\windows\KartOnar-Portable.exe"
   ClearErrors
   WriteUninstaller "$INSTDIR\Kaldir.exe"
@@ -58,6 +78,7 @@ Section "KartOnar"
 SectionEnd
 
 Section "Uninstall"
+  !insertmacro ExeBekle
   ClearErrors
   Delete "$INSTDIR\KartOnar.exe"
   IfErrors 0 +2

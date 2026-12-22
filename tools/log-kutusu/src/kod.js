@@ -20,7 +20,8 @@ export function gecerli(p) {
     metin(p.log) &&
     (p.windows == null || metin(p.windows)) &&
     (p.commit == null || metin(p.commit)) &&
-    // Eski sürümler bu üç alanı göndermez.
+    // Eski sürümler bu dört alanı göndermez.
+    (p.otomatik == null || typeof p.otomatik === "boolean") &&
     (p.numara == null ||
       (Number.isInteger(p.numara) && p.numara >= 1 && p.numara <= 999)) &&
     (p.kimlik == null ||

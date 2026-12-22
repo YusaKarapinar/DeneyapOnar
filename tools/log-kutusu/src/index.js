@@ -3,6 +3,9 @@ import { kodUret, gecerli, yetkili } from "./kod.js";
 
 const hafta = 604800;
 const sinir = 1048576;
+// Otomatik günlükler son hakları kullanamaz; destek kodu ve elle paylaşım her zaman yer bulur.
+const gunluk = 500, otomatikGunluk = 350;
+const ipBasina = 60, otomatikIpBasina = 40;
 const hata = (status) => new Response(null, { status });
 
 // Tek nesne, eşzamanlı isteklerde de kod ayırma ve sayaçlar atomik.
@@ -32,7 +35,7 @@ export class Kota {
     if (sonraki) await this.storage.setAlarm(sonraki);
   }
   async fetch(request) {
-    const { ip, kod } = await request.json();
+    const { ip, kod, otomatik } = await request.json();
     const simdi = Date.now();
     const sql = this.sql;
     this.temizle(simdi);
@@ -43,7 +46,11 @@ export class Kota {
         simdi - (simdi % 86400000),
       )
       .one();
-    if (gun >= 500 || adet >= 60) return hata(429);
+    if (
+      gun >= (otomatik ? otomatikGunluk : gunluk) ||
+      adet >= (otomatik ? otomatikIpBasina : ipBasina)
+    )
+      return hata(429);
     const sonuc = sql.exec(
       "INSERT OR IGNORE INTO kayit VALUES(?,?,?)",
       kod,
@@ -106,11 +113,11 @@ async function yukle(request, env, origin) {
     if ((await env.LOGS.get("log:" + kod)) !== null) continue;
     const izin = await kota.fetch("https://kota/", {
       method: "POST",
-      body: JSON.stringify({ ip, kod }),
+      body: JSON.stringify({ ip, kod, otomatik: paket.otomatik === true }),
     });
     if (izin.status === 409) continue;
     if (izin.status !== 201) return hata(izin.status);
-    const { bilgisayar, surum, numara, kimlik, teshis = [] } = paket;
+    const { bilgisayar, surum, numara, kimlik, otomatik, teshis = [] } = paket;
     const metadata = {
       kod,
       bilgisayar,
@@ -120,6 +127,7 @@ async function yukle(request, env, origin) {
       hataSayisi: teshis.filter((s) => s.durum === "Hata").length,
       ...(numara != null && { numara }),
       ...(kimlik != null && { kimlik }),
+      ...(otomatik && { otomatik }),
     };
     await env.LOGS.put("log:" + kod, json, { expirationTtl: hafta, metadata });
     return Response.json(
@@ -161,7 +169,10 @@ async function istek(request, env) {
       cursor = sayfa.cursor;
     } while (cursor);
     liste.sort((a, b) => b.zaman.localeCompare(a.zaman));
-    return Response.json(tumu ? liste : liste.slice(0, 50));
+    if (tumu) return Response.json(liste);
+    // Ders sonunda gelen otomatik günlükler destek kodlarını listeden itmesin.
+    const son = { true: 0, false: 0 };
+    return Response.json(liste.filter((k) => son[!!k.otomatik]++ < 50));
   }
   if (!pathname.startsWith("/log/")) return hata(404);
   let kod;

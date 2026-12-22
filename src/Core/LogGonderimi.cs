@@ -18,6 +18,8 @@ namespace KartOnar
         public string kimlik;
         /// <summary>Yalnız tünel kaydında: desteğin kapanacağı Unix zamanı.</summary>
         public long? bitis;
+        /// <summary>Onay penceresi olmadan, adları gizlenerek gönderilen kayıt. Kutu bunlara daha düşük kota uygular.</summary>
+        public bool? otomatik;
         public sealed class Satir { public string ad, durum, mesaj; }
     }
 
@@ -53,7 +55,7 @@ namespace KartOnar
         {
             var json = Yaz(p);
             if (json.Length <= Sinir) return json;
-            var kopya = new LogPaketi { bilgisayar = p.bilgisayar, surum = p.surum, commit = p.commit, windows = p.windows, teshis = p.teshis, numara = p.numara, kimlik = p.kimlik, bitis = p.bitis };
+            var kopya = new LogPaketi { bilgisayar = p.bilgisayar, surum = p.surum, commit = p.commit, windows = p.windows, teshis = p.teshis, numara = p.numara, kimlik = p.kimlik, bitis = p.bitis, otomatik = p.otomatik };
             int alt = Math.Max(0, p.log.Length - Sinir), ust = p.log.Length;
             byte[] uygun = null;
             while (alt <= ust)
@@ -119,7 +121,7 @@ namespace KartOnar
             }
         }
 
-        private static void Sakla(string yol, byte[] veri)
+        internal static void Sakla(string yol, byte[] veri)
         {
             Yollar.BaglantiEngelle(yol);
             string gecici = yol + ".tmp";

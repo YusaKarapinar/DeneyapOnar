@@ -14,7 +14,9 @@ namespace KartOnar
         {
             if (args.Length != 0) return Konsol.Calistir(args);
             Application.EnableVisualStyles();
-            Application.Run(new AnaPencere());
+            var pencere = new AnaPencere();
+            Application.Run(pencere);
+            pencere.KapanistaGonder();
             return 0;
         }
 
@@ -42,7 +44,9 @@ namespace KartOnar
 
         private AnaPencere()
         {
-            oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
+            var ortam = new WindowsOturumOrtami();
+            oturum = new Oturum(ortam, GunlugeYaz);
+            otomatik = WindowsOturumOrtami.OtomatikGonderimOlustur(ortam.UygulamaSurumu);
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
             uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
@@ -97,6 +101,7 @@ namespace KartOnar
                     await Calistir(null, Array.Empty<string>(), aygitTaramasi: true);
                 await yoklama;
             };
+            FormClosed += (s, e) => windowsKapaniyor = e.CloseReason == CloseReason.WindowsShutDown;
             FormClosed += (s, e) => { saat.Dispose(); akit.Dispose(); satirFontu.Dispose(); foreach (var yazi in yazilar) yazi.Dispose(); };
             kopyala.Click += (s, e) =>
             {
@@ -119,6 +124,7 @@ namespace KartOnar
                 akit.Start();
                 saat.Start();
                 await Task.WhenAll(uzakDestek.Yenile(DateTime.Now), Calistir(null, Array.Empty<string>()), SurumDenetle());
+                if (!IsDisposed) AcilistaGonder();
             };
         }
 
@@ -237,6 +243,7 @@ namespace KartOnar
                 {
                     oturum.CalismaDiziniHazirla(yazan: hedef != null, yeniLogDosyasi: !ekran.GunluguSurdur || oturum.LogYolu == null,
                         uyari: u => { lock (bildirim) bildirim.Add(u); }, adim: AdimiGoster);
+                    OtomatikGonderimeEkle();
                     if (ekran.GunluguSurdur) oturum.Kaydet("Aygıt değişikliği algılandı, yeniden taranıyor.");
                     if (hedef == null)
                         oturum.Tara(adim: AdimiGoster, guncellendi: s => Arayuzde(() => Listele(s.Satirlar)),
