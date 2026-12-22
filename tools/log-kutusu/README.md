@@ -17,6 +17,12 @@ python scripts/msi-hazirla.py
 dotnet build -c Release
 ```
 
+Her `wrangler deploy` sonrasında canlı kutuyu deneyin. Betik yedi gün sonra silinen “DUMAN” adlı tek bir kayıt bırakır, öğrenci günlüklerini indirmez.
+
+```sh
+python tools/log-kutusu/duman.py https://kartonar-log.HESAP.workers.dev
+```
+
 Güçlü, rastgele eğitmen anahtarını yalnız Wrangler istemine girin. Worker ana sayfasında kodla tek log açılır. Eğitmen anahtarı sekmenin sessionStorage alanında tutulur. Liste son 50 kaydı gösterir. “Hepsini indir (zip)” tüm kayıtları alır. Büyük arşivler için aşağıdaki komut anahtarı sorar ve mevcut dosyaları atlar.
 
 ```sh

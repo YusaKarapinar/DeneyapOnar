@@ -16,7 +16,7 @@ class YonlendirmeYok(HTTPRedirectHandler):
         return None
 
 
-def indir(adres, anahtar, kok):
+def indir(adres, anahtar, kok, yalniz=None):
     url = urlsplit(adres)
     if (
         url.scheme != "https"
@@ -39,6 +39,8 @@ def indir(adres, anahtar, kok):
         kod = kayit["kod"]
         if not re.fullmatch("[2-9A-HJ-KM-NP-Z]{6}", kod):
             raise ValueError("Geçersiz kod.")
+        if yalniz and kod != yalniz:
+            continue
         tarih = datetime.fromisoformat(kayit["zaman"]).date()
         pc = re.sub("[^a-zA-Z0-9_-]", "_", kayit["bilgisayar"])
         numara, kimlik = kayit.get("numara"), kayit.get("kimlik")
