@@ -34,9 +34,11 @@ namespace KartOnar
         public string MevcutSurum { get; }
         public SurumBilgisi YeniSurum { get; }
         public bool GuncellemeVar => YeniSurum != null;
+        public string Notlar { get; }
 
-        internal GuncellemeKontrolSonucu(string mevcut, SurumBilgisi yeni)
+        internal GuncellemeKontrolSonucu(string mevcut, SurumBilgisi yeni, string notlar = null)
         {
+            Notlar = notlar;
             MevcutSurum = mevcut;
             YeniSurum = yeni;
         }
@@ -136,15 +138,25 @@ namespace KartOnar
 
         private static SurumBilgisi Sec(string json, bool onSurumDahil, string mevcut)
         {
+            var yayinlar = YayinlariOku(json, onSurumDahil);
+            return Sec(yayinlar, onSurumDahil, onSurumDahil, mevcut);
+        }
+
+        private static Yayin[] YayinlariOku(string json, bool liste)
+        {
             if (string.IsNullOrWhiteSpace(json)) throw new InvalidDataException("Sürüm yanıtı boş.");
-            var yayinlar = onSurumDahil ? Oku<Yayin[]>(json) : new[] { Oku<Yayin>(json) };
-            if (yayinlar == null) throw new InvalidDataException("Sürüm listesi boş.");
+            return (liste ? Oku<Yayin[]>(json) : new[] { Oku<Yayin>(json) }) ??
+                throw new InvalidDataException("Sürüm listesi boş.");
+        }
+
+        private static SurumBilgisi Sec(Yayin[] yayinlar, bool liste, bool onSurumDahil, string mevcut)
+        {
             Yayin secilen = null;
             foreach (var yayin in yayinlar)
             {
                 if (yayin == null)
                 {
-                    if (onSurumDahil) continue;
+                    if (liste) continue;
                     throw new InvalidDataException("Sürüm bilgisi boş.");
                 }
                 if (yayin.draft) continue;
@@ -152,7 +164,7 @@ namespace KartOnar
                 {
                     if ((Parcalar(yayin.tag_name).Length > 3 || yayin.prerelease) && !onSurumDahil) continue;
                 }
-                catch (InvalidDataException) when (onSurumDahil) { continue; }
+                catch (InvalidDataException) when (liste) { continue; }
                 if (secilen == null || SurumKarsilastir(yayin.tag_name, secilen.tag_name) > 0)
                     secilen = yayin;
             }
@@ -174,12 +186,9 @@ namespace KartOnar
         }
 
         /// <summary>Kurulu sürümden hedefe kadar atlanan her sürümün notları, en yeniden eskiye. Not yoksa null.</summary>
-        public static string NotlariGetir(IGuncellemeOrtami ortam, SurumBilgisi hedef, CancellationToken iptal) =>
-            NotlariAyristir(ortam.JsonGetir(new Uri(Api), iptal), ortam.MevcutSurum, hedef);
-
-        internal static string NotlariAyristir(string json, string mevcut, SurumBilgisi hedef)
+        private static string Notlar(Yayin[] yayinlar, string mevcut, SurumBilgisi hedef)
         {
-            var secilen = (Oku<Yayin[]>(json) ?? new Yayin[0]).Where(y =>
+            var secilen = yayinlar.Where(y =>
             {
                 if (y == null || y.draft || y.prerelease && !hedef.OnSurum) return false;
                 try { return SurumKarsilastir(y.tag_name, mevcut) > 0 && SurumKarsilastir(y.tag_name, hedef.Surum) <= 0; }
@@ -197,13 +206,25 @@ namespace KartOnar
             .Where(s => s.Length > 0 && s[0] != '#' && !s.StartsWith("**Full Changelog**", StringComparison.Ordinal) &&
                 !Regex.IsMatch(s, @"\A\* @\S+ made their first contribution"))
             .Select(s => Regex.Replace(s, @" by @\S+ in https://\S+\z", ""))
-            .Select(s => Regex.Replace(s, @"(\s*\(#[0-9]+\))+\z", ""))
+            .Select(s => Regex.Replace(s, @"( ?\(#[0-9]+\))+\z", ""))
             .Select(s => Regex.Replace(s, @"\A[*-] ", "• ")).ToArray();
 
         public static GuncellemeKontrolSonucu KontrolEt(IGuncellemeOrtami ortam, bool onSurumDahil, CancellationToken iptal)
         {
             var json = ortam.JsonGetir(new Uri(onSurumDahil ? Api : Api + "/latest"), iptal);
             return new GuncellemeKontrolSonucu(ortam.MevcutSurum, Sec(json, onSurumDahil, ortam.MevcutSurum));
+        }
+
+        /// <summary>
+        /// Kararlı sürümü ve notları tek istekten okur. GitHub'ın saatlik sınırı IP başınadır;
+        /// aynı ağdaki sınıfta ikinci istek denetimi engelleyebilir.
+        /// </summary>
+        public static GuncellemeKontrolSonucu NotluKontrolEt(IGuncellemeOrtami ortam, CancellationToken iptal)
+        {
+            var yayinlar = YayinlariOku(ortam.JsonGetir(new Uri(Api), iptal), true);
+            var yeni = Sec(yayinlar, true, false, ortam.MevcutSurum);
+            return new GuncellemeKontrolSonucu(ortam.MevcutSurum, yeni,
+                yeni == null ? null : Notlar(yayinlar, ortam.MevcutSurum, yeni));
         }
     }
 }

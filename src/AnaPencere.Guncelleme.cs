@@ -27,9 +27,8 @@ namespace KartOnar
                 }
                 using (var sure = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                 {
-                    sonuc = await Task.Run(() => Guncelleme.KontrolEt(guncellemeOrtami, false, sure.Token));
-                    if (sonuc.GuncellemeVar)
-                        surumNotlari = await Task.Run(() => NotlariOku(sonuc.YeniSurum, sure.Token));
+                    sonuc = await Task.Run(() => Guncelleme.NotluKontrolEt(guncellemeOrtami, sure.Token));
+                    surumNotlari = sonuc.Notlar;
                 }
             }
             catch (Exception hata)
@@ -43,22 +42,11 @@ namespace KartOnar
             }
         }
 
-        // Notlar yalnız bilgi verir; alınamaması güncellemeyi engellemez.
-        private string NotlariOku(SurumBilgisi hedef, CancellationToken iptal)
-        {
-            try { return Guncelleme.NotlariGetir(guncellemeOrtami, hedef, iptal); }
-            catch (Exception hata)
-            {
-                oturum.Kaydet("Sürüm notları alınamadı. " + hata.Message);
-                return null;
-            }
-        }
-
         private async Task Guncelle()
         {
             if (!ekran.Baslat(EkranIslemi.Guncelle, () => Onay(
                 ekran.HedefSurum.Etiket + " kurulsun ve uygulama yeniden başlatılsın mı?\n" +
-                (surumNotlari == null ? "Sürüm notları alınamadı." : "Bu güncellemeyle gelenler:"),
+                (surumNotlari == null ? "Bu sürüm için not yazılmamış." : "Bu güncellemeyle gelenler:"),
                 "Güncelle", surumNotlari, "Sürüm notları"))) return;
             DurumuUygula();
             bilgi.Text = "Güncelleme hazırlanıyor…";

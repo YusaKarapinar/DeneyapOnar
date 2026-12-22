@@ -5,6 +5,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using Xunit;
 
@@ -39,8 +40,16 @@ namespace KartOnar
             });
         }
 
+        private string liste;
+        private int listeIstegi;
+
         string IGuncellemeOrtami.JsonGetir(Uri url, CancellationToken iptal)
         {
+            if (url.AbsoluteUri == Guncelleme.Api)
+            {
+                listeIstegi++;
+                return liste;
+            }
             if (url.AbsoluteUri == Guncelleme.Api + "/latest")
                 return hata == "eski" ? Yayin("v0.1.0", ozet: false) : Yayin();
             Assert.Equal(Adres + "v0.2.0/" + Dosya + ".sha256", url.AbsoluteUri);
@@ -94,22 +103,37 @@ namespace KartOnar
         }
 
         [Fact]
-        public void AtlananSurumlerinNotlariYenidenEskiyeSadeGosterilir()
+        public void KararliSurumVeAtlananNotlarTekIstektenOkunur()
         {
-            object Not(string tag, string body, bool taslak = false, bool on = false) =>
-                new { tag_name = tag, body, draft = taslak, prerelease = on };
+            string Not(string tag, string body, bool taslak = false, bool on = false)
+            {
+                var yayin = JsonNode.Parse(Yayin(tag, taslak));
+                yayin["body"] = body;
+                yayin["prerelease"] = on;
+                return yayin.ToJsonString();
+            }
             const string son = "\r\n\r\n\r\n**Full Changelog**: https://github.com/x/compare/a...b";
             string Madde(string metin) => "* " + metin + " by @Biri in https://github.com/YusaKarapinar/KartOnar/pull/85";
-            var liste = JsonSerializer.Serialize(new[]
-            {
-                Not("v0.1.0", Madde("Kurulu")), Not("v0.1.5", "## What's Changed\r\n" + Madde("Canlı liste (#80)") + "\r\n" + Madde("Hız (#81)") + son),
-                Not("v0.2.0", "- Elle yazılmış not"), Not("v0.1.6", son), Not("v0.1.7", Madde("Taslak"), taslak: true),
-                Not("v0.1.8-rc.1", Madde("Ön sürüm"), on: true), Not("v0.3.0", Madde("Hedeften yeni")), Not("pilot-1", Madde("Bozuk")), null
-            });
-            var hedef = Guncelleme.ReleaseAyristir(Yayin(), false);
+            liste = "[" + string.Join(",", Not("v0.1.0", Madde("Kurulu")),
+                Not("v0.1.5", "## What's Changed\r\n" + Madde("Canlı liste (#80)") + "\r\n" + Madde("Hız (#81) (#86)") + son),
+                Not("v0.2.0", "- Elle yazılmış not"), Not("v0.1.6", son), Not("v0.3.0", Madde("Taslak"), taslak: true),
+                Not("v0.1.8-rc.1", Madde("Ön sürüm"), on: true), Not("v0.4.0-rc.1", Madde("Yeni ön sürüm"), on: true),
+                Not("v0.5.0", Madde("İşaretli ön sürüm"), on: true), Not("pilot-1", Madde("Bozuk")), "null") + "]";
+
+            var sonuc = Guncelleme.NotluKontrolEt(this, default);
+
+            Assert.Equal("0.2.0", sonuc.YeniSurum.Surum);
             Assert.Equal(string.Join(Environment.NewLine, "v0.2.0", "• Elle yazılmış not", "", "v0.1.5", "• Canlı liste", "• Hız"),
-                Guncelleme.NotlariAyristir(liste, "0.1.0", hedef));
-            Assert.Null(Guncelleme.NotlariAyristir("[]", "0.1.0", hedef));
+                sonuc.Notlar);
+            Assert.Equal(1, listeIstegi);
+
+            liste = "[" + Not("v0.2.0", son) + "]";
+            sonuc = Guncelleme.NotluKontrolEt(this, default);
+            Assert.True(sonuc.GuncellemeVar);
+            Assert.Null(sonuc.Notlar);
+
+            liste = "[" + Not("v0.1.0", Madde("Kurulu")) + "]";
+            Assert.False(Guncelleme.NotluKontrolEt(this, default).GuncellemeVar);
         }
 
         [Theory]
