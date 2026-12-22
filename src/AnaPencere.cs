@@ -254,8 +254,8 @@ namespace KartOnar
             ClientSize = new Size(1120, 700);
 
             foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir, numaraDugmesi }) Bicim(b);
-            numaraDugmesi.Font = Yazi(13);
-            numaraDugmesi.Anchor = AnchorStyles.Left;
+            numaraDugmesi.Font = pcEtiketi.Font = Yazi(13);
+            numaraDugmesi.Anchor = pcEtiketi.Anchor = AnchorStyles.Left;
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
             var marka = Etiket("KartOnar");
@@ -280,9 +280,9 @@ namespace KartOnar
             adres.Anchor = AnchorStyles.Left;
             kartDurumu.ForeColor = Color.LightSteelBlue;
             kartDurumu.Margin = new Padding(12, 4, 4, 4);
-            marka.ForeColor = adres.ForeColor = destekBilgi.ForeColor = Color.White;
+            marka.ForeColor = pcEtiketi.ForeColor = adres.ForeColor = destekBilgi.ForeColor = Color.White;
             var ust = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Mavi, Padding = new Padding(16, 10, 16, 10) };
-            ust.Controls.AddRange(new Control[] { marka, numaraDugmesi, adres, kartDurumu, destekBilgi, ac, kapat });
+            ust.Controls.AddRange(new Control[] { marka, numaraDugmesi, pcEtiketi, adres, kartDurumu, destekBilgi, ac, kapat });
             ust.ClientSizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(1, ust.ClientSize.Width / 3), 0);
             ust.Layout += (s, e) =>
             {

@@ -68,10 +68,14 @@ namespace KartOnar
             return bilgi.Kimlik != null ? bilgi : Yaz(bilgi.Numara, null);
         }
 
+        /// <summary>Numara bir kez yazılır; kayıtlı numara değiştirilemez.</summary>
         public AtolyeBilgisi NumaraYaz(int numara)
         {
             if (numara < 1 || numara > AtolyeBilgisi.EnBuyuk) throw new ArgumentOutOfRangeException(nameof(numara));
-            return Yaz(numara, Coz().Kimlik);
+            var bilgi = Coz();
+            if (bilgi.Numara != null)
+                throw new InvalidOperationException("Bu bilgisayarın numarası zaten " + bilgi.PcMetni + ".");
+            return Yaz(numara, bilgi.Kimlik);
         }
 
         private bool Guvenilir()

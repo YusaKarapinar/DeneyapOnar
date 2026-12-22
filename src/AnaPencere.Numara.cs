@@ -6,18 +6,20 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
-        private readonly Button numaraDugmesi = new Button { AutoSize = true };
+        private readonly Button numaraDugmesi = new Button { Text = "Numara gir", AccessibleName = "Atölye numarasını gir", AutoSize = true };
+        private readonly Label pcEtiketi = Etiket("");
         private AtolyeBilgisi atolye = AtolyeBilgisi.Bos;
 
         private void AtolyeyiGoster(AtolyeBilgisi yeni)
         {
             atolye = yeni;
-            numaraDugmesi.Text = atolye.PcMetni ?? "Numara gir";
-            numaraDugmesi.AccessibleName = atolye.Numara == null
-                ? "Atölye numarasını gir" : "Atölye numarası " + atolye.PcMetni + ", değiştir";
+            // Numara bir kez girilir; sonra yalnız okunur etiket kalır.
+            pcEtiketi.Text = atolye.PcMetni ?? "";
+            pcEtiketi.Visible = atolye.Numara != null;
+            numaraDugmesi.Visible = atolye.Numara == null;
         }
 
-        private void NumarayiDegistir()
+        private void NumarayiGir()
         {
             if (oturum.LogYolu == null)
             {
@@ -25,13 +27,19 @@ namespace KartOnar
                 return;
             }
             int? numara = null;
-            if (!ekran.Onayla(() => (numara = NumaraSor()) != null)) return;
+            if (!ekran.Onayla(() => (numara = NumaraSor()) != null &&
+                Onay("Bu bilgisayar PC " + numara + " olarak kaydedilecek. Numara sonradan değiştirilemez. Etiketteki numarayla aynı mı?",
+                    "PC " + numara + " olarak kaydet"))) return;
             try
             {
                 AtolyeyiGoster(WindowsAtolye.Dosya.NumaraYaz(numara.Value));
                 DestekGoster();
             }
-            catch (Exception hata) { MessageBox.Show(this, "Numara kaydedilemedi. " + hata.Message, Text); }
+            catch (Exception hata)
+            {
+                MessageBox.Show(this, "Numara kaydedilemedi. " + hata.Message, Text);
+                AtolyeyiGoster(WindowsAtolye.Dosya.Oku());
+            }
         }
 
         private int? NumaraSor()
@@ -39,14 +47,13 @@ namespace KartOnar
             using (var pencere = new IslemPenceresi("Atölye numarası", Font))
             {
                 int? sonuc = null;
-                var aciklama = Etiket("Bilgisayarın üstündeki etikette yazan numarayı gir (1–999)." +
+                var aciklama = Etiket("Bilgisayarın üstündeki etikette yazan numarayı gir (1–999). Numara bir kez girilir, sonra değiştirilemez." +
                     (uzakDestek.Durum?.Acik == true
-                        ? " Uzak destek açık. Eğitmen yeni numarayı, destek kapatılıp yeniden açılınca görür." : ""));
+                        ? " Uzak destek açık. Eğitmen numarayı, destek kapatılıp yeniden açılınca görür." : ""));
                 var kutu = new TextBox
                 {
                     MaxLength = 3,
                     Width = Font.Height * 5,
-                    Text = atolye.Numara?.ToString() ?? "",
                     AccessibleName = "Atölye numarası, 1 ile 999 arası"
                 };
                 var uyari = Etiket("");
