@@ -345,7 +345,13 @@ public sealed class SinifSunucusuTests : IDisposable
             Assert.Equal(gcc, File.ReadAllBytes(Staging(o, "gcc.zip")));
             Directory.Move(packages, packages + "-asil");
         }
-        else if (cevrildi) Assert.IsType<InvalidDataException>(hata);
+        else if (cevrildi)
+        {
+            Assert.IsType<InvalidDataException>(hata);
+            // Directory.Delete kalan bağlantıda hata verir.
+            Assert.True(Cevir(packages, null));
+            Assert.Empty(Directory.GetFileSystemEntries(packages));
+        }
         else Assert.NotNull(hata);
     }
 
