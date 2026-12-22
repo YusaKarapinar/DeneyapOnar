@@ -1,0 +1,73 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KartOnar taslakları</title><style>
+*{box-sizing:border-box}html,body{margin:0}
+body{font:13px/1.45 "Segoe UI",Inter,system-ui,sans-serif}
+h2{font-size:15px;margin:26px 0 10px;color:var(--foreground)}h2:first-child{margin-top:0}
+.sira{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
+.p{background:#fff;color:#18283e;border:1px solid #cfd9e6;border-radius:8px;overflow:hidden}
+.cub{background:#eef2f7;color:#52657b;padding:6px 12px;font-size:12px;display:flex;justify-content:space-between}
+.ic{padding:18px}
+.bas{font-size:20px;font-weight:700;color:#142844;line-height:1.25}
+.alt{color:#52657b}
+.dug{display:inline-block;border:1px solid #d3deec;border-radius:10px;padding:7px 14px;color:#142844;background:#fff;white-space:nowrap}
+.ana{background:#142844;color:#fff;border-color:#142844}
+.kir{color:#a32020}
+.son{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.pb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px 10px;flex-wrap:wrap}
+.pb b{font-size:16px;color:#142844}
+.sek{display:inline-flex;border:1px solid #d3deec;border-radius:10px;overflow:hidden}
+.sek span{padding:6px 11px;color:#52657b}.sek .on{background:#142844;color:#fff}
+.a{border-top:1px solid #e6edf6;padding:9px 16px;display:grid;grid-template-columns:14px 18px 1fr auto;gap:6px;align-items:baseline}
+.a .ok{color:#52657b;font-size:10px}.s{color:#52657b;font-variant-numeric:tabular-nums}
+.y{color:#1d7a46;font-weight:700}.h{color:#a32020;font-weight:700}.u{color:#a35b00;font-weight:700}
+.det{background:#f6f8fb;border-top:1px solid #e6edf6;padding:10px 16px 12px 38px}
+.sat{display:grid;grid-template-columns:66px 1fr;gap:8px;padding:3px 0}
+.sat>span:last-child{overflow-wrap:anywhere;min-width:0}
+.et{font-size:11px;font-weight:700;color:#36506f}.mono{font-family:Consolas,ui-monospace,monospace;font-size:12px}
+.liste{margin:12px 0 0;padding:0;list-style:none}.liste li{padding:7px 0;border-top:1px solid #e6edf6;display:flex;gap:9px}
+.liste li:first-child{border:0}
+.kutu{background:#f1f5fa;border-radius:8px;padding:10px 12px;margin-top:12px}
+.qr{width:128px;height:128px;flex:none;border:1px solid #d3deec;border-radius:6px;padding:8px;background:#fff}
+.no{font-size:34px;font-weight:700;border:2px solid #142844;border-radius:10px;padding:4px 14px;width:110px;text-align:center;color:#142844}
+</style></head><body>
+<h2>1. Teknik detay ve Geçmiş (sağ panel)</h2>
+<div class="sira">
+<div class="p"><div class="pb"><b>İşlem günlüğü</b><span class="sek"><span>Özet</span><span class="on">Teknik detay</span><span>Geçmiş</span></span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span>Teşhis · 10 kontrol</span><span class="s">14 sn</span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span>Güvenlik duvarı ayarlandı</span><span class="s">5 sn</span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span>cloudflared indirildi · 52 MB</span><span class="s">31 sn</span></div>
+<div class="a"><span class="ok">▾</span><span class="h">✕</span><span><b>Tünel açılamadı</b></span><span class="s">66 sn</span></div>
+<div class="det">
+<div class="sat"><span class="et kir">HATA</span><span>60 saniyede tünel adresi alınamadı. Görev kuyrukta bekliyor.</span></div>
+<div class="sat"><span class="et">KOMUT</span><span class="mono">tunel.ps1</span></div>
+<div class="sat"><span class="et">SONUÇ</span><span>çıkış 1 · 16:29:27 – 16:30:33</span></div>
+<div style="margin-top:8px"><span class="dug">Tam metni göster</span></div></div>
+<div class="a"><span class="ok">▸</span><span class="u">!</span><span>Uzak destek açıldı · yalnız yerel ağ</span><span class="s">102 sn</span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span>Eğitmen 3 kez bağlandı</span><span class="s">son 16:47</span></div>
+<div class="pb" style="border-top:1px solid #e6edf6"><span class="dug">Günlüğü paylaş</span><span class="dug">Kopyala</span></div></div>
+<div class="p"><div class="pb"><b>İşlem günlüğü</b><span class="sek"><span>Özet</span><span>Teknik detay</span><span class="on">Geçmiş</span></span></div>
+<div class="a"><span class="ok">▾</span><span class="h">✕</span><span><b>Bugün 16:26</b><br><span class="alt">2 sorun · onarım yapılmadı</span></span><span class="s">31 dk</span></div>
+<div class="det"><div class="sat"><span class="s">16:26</span><span>deneyap:esp32 kurulumu bulunamadı</span></div><div class="sat"><span class="s">16:26</span><span>12 atölye kütüphanesi eksik</span></div><div class="sat"><span class="s">16:30</span><span>Uzak destek açıldı</span></div><div style="margin-top:8px"><span class="dug">Teknik detayını aç</span></div></div>
+<div class="a"><span class="ok">▸</span><span class="h">✕</span><span><b>Bugün 16:09</b><br><span class="alt">2 sorun · uzak destek açıldı</span></span><span class="s">12 dk</span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span><b>19 Aralık 14:05</b><br><span class="alt">3 sorun onarıldı · her şey hazır</span></span><span class="s">9 dk</span></div>
+<div class="a"><span class="ok">▸</span><span class="y">✓</span><span><b>15 Aralık 10:20</b><br><span class="alt">Sorun yok</span></span><span class="s">1 dk</span></div>
+<div class="pb alt" style="border-top:1px solid #e6edf6">Bu bilgisayarın son 90 günü. Günlükler eğitmenine otomatik gönderilir.</div></div>
+</div>
+<h2>2. Uzak destek penceresi</h2>
+<div class="sira">
+<div class="p"><div class="cub"><span>Uzak destek · PC 12</span><span>✕</span></div><div class="ic"><div class="bas">Eğitmen bağlandı</div><div class="alt">1 saat 42 dakika sonra kapanır</div>
+<div style="display:flex;gap:14px;margin-top:14px;flex-wrap:wrap"><svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" id="q" role="img" aria-label="Örnek QR"></svg><div style="flex:1;min-width:140px"><div class="alt">Bağlantı adresi</div><div class="mono" style="overflow-wrap:anywhere;margin:4px 0 10px">ornek-adres.trycloudflare.com</div><span class="dug">Adresi kopyala</span><div class="alt" style="margin-top:10px">Yerel ağ: 192.168.1.20</div></div></div>
+<div class="kutu alt">Bu pencereyi kapatsan da uzak destek açık kalır.</div><div class="son"><span class="dug kir">Desteği kapat</span><span class="dug">Süreyi yenile</span></div></div></div>
+<div class="p"><div class="cub"><span>Uzak destek · PC 12</span><span>✕</span></div><div class="ic"><div class="bas">Yalnızca yerel ağdan açık</div><div class="alt">1 saat 42 dakika sonra kapanır</div>
+<div class="kutu"><b>Eğitmenin aynı ağdaysa bağlanabilir</b><div style="font-size:20px;font-weight:700;margin:4px 0">192.168.1.20</div><span class="alt">İnternet bağlantısı kurulamadı.</span></div>
+<div class="son" style="justify-content:flex-start"><span class="dug">Yeniden dene</span></div>
+<div class="alt" style="margin-top:12px">Bu pencereyi kapatsan da uzak destek açık kalır.</div><div class="son"><span class="dug kir">Desteği kapat</span><span class="dug">Süreyi yenile</span></div></div></div>
+</div>
+<h2>3. Onay pencereleri</h2>
+<div class="sira">
+<div class="p"><div class="cub"><span>KartOnar</span><span>✕</span></div><div class="ic"><div class="bas">Günlüğü eğitmeninle paylaş</div><ul class="liste"><li><span class="y">•</span>Teşhis sonuçları ve yapılan işlemler</li><li><span class="y">•</span>Bilgisayar numarası ve adı</li><li><span class="y">•</span>Kullanıcı adı ve dosya yolları</li></ul><div class="kutu">Bağlantıyı bilen herkes günlüğü <b>7 gün</b> okuyabilir. Yalnızca eğitmeninle paylaş.</div><div style="margin-top:12px;color:#1d4f91">▸ Gönderilecek metni göster</div><div class="son"><span class="dug" style="outline:2px solid #6d9bd1;outline-offset:1px">Vazgeç</span><span class="dug ana">Gönder</span></div></div></div>
+<div class="p"><div class="cub"><span>KartOnar</span><span>✕</span></div><div class="ic"><div class="bas">Yeni sürüm: v0.11.0</div><div class="alt">Şu an v0.10.0 kurulu</div><div style="margin-top:12px"><b>v0.11.0</b><ul class="liste" style="margin:0"><li>• Arduino IDE ve kart paketleri sınıf ağından iner</li></ul><b>v0.10.1</b><ul class="liste" style="margin:0"><li>• Uzak destek daha hızlı kapanır</li></ul></div><div class="kutu alt">Uygulama yeniden başlayacak.</div><div class="son"><span class="dug" style="outline:2px solid #6d9bd1;outline-offset:1px">Vazgeç</span><span class="dug ana">Güncelle</span></div></div></div>
+</div>
+<script>
+const s=document.getElementById('q');let o='';const f=(x,y)=>{for(let i=0;i<7;i++)for(let j=0;j<7;j++)if(i%6==0||j%6==0||(i>1&&i<5&&j>1&&j<5))o+=`<rect x="${x+i}" y="${y+j}" width="1" height="1"/>`};f(0,0);f(14,0);f(0,14);
+let r=7;for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;r=(r*73+41)%997;if(r%2)o+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}s.innerHTML='<g fill="#142844">'+o+'</g>';
+</script></body></html>
