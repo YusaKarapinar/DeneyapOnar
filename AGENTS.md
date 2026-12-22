@@ -3,7 +3,7 @@
 - Uygulama `net48` hedefli bir `WinExe` dosyasıdır. CLI çıktısını okumak için
   `Start-Process -Wait -RedirectStandardOutput` ile dosyaya yönlendirin.
 - Arayüz Windows Forms kullanır. Harici UI paketi eklemeyin.
-- CLI argümanları, çıkış kodları ve JSON için README’deki “Uzak destek ve komut satırı” bölümüne ve `tests/Sozlesme/golden/` dosyalarına, inceleme için `CODING_STANDARDS.md` dosyasına bakın.
+- CLI argümanları, çıkış kodları ve JSON için README’deki “Komut satırı” bölümüne ve `tests/Sozlesme/golden/` dosyalarına, inceleme için `CODING_STANDARDS.md` dosyasına bakın.
 - Mimari kararlar için `docs/TASARIM.md` dosyasına bakın.
 - Derlemeden önce `python scripts/msi-hazirla.py` çalıştırın. Worktree’ler ortak önbelleği (`DENEYAP_ONBELLEK`) kullanır.
   Derleme, gömülecek OpenSSH MSI dosyasının özetini denetler.
