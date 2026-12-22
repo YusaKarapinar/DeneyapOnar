@@ -358,6 +358,16 @@ namespace KartOnar
                 Ac(protokol, betik, iptal);
         }
 
+        private static void IndirmeyiDurdur(Task program, CancellationTokenSource iptal)
+        {
+            try
+            {
+                iptal.Cancel();
+                program?.Wait();
+            }
+            catch (AggregateException) { /* Asıl hatayı çağıran bildirir. */ }
+        }
+
         private void Ac(string protokol, string betik, CancellationTokenSource iptal)
         {
             var gunluk = new BekletilenGunluk(log, indirme);
@@ -388,16 +398,13 @@ namespace KartOnar
             }
             catch
             {
-                etkinAdim("SSH kapatılıyor…");
+                // Ekran bildirimi acil kapatmayı engelleyemez.
+                try { etkinAdim("SSH kapatılıyor…"); }
+                catch (Exception) { }
                 try { Kapat(); }
                 catch (Exception hata) { log(GunlukSatiri.KapatmaHatasi(hata.Message)); }
                 // Erişim kapandıktan sonra indirmeyi durdur ve yarım dosyanın silinmesini bekle.
-                try
-                {
-                    iptal.Cancel();
-                    program?.Wait();
-                }
-                catch (AggregateException) { /* Asıl hata SSH adımınınkidir. */ }
+                IndirmeyiDurdur(program, iptal);
                 throw;
             }
 
@@ -415,6 +422,7 @@ namespace KartOnar
             }
             catch (Exception hata)
             {
+                IndirmeyiDurdur(program, iptal);
                 log(GunlukSatiri.TunelAcilamadi + " " + hata.Message);
                 try
                 {

@@ -138,6 +138,8 @@ namespace KartOnar
             geriBildirim.Text = "";
             bilgi.Text = GunlukSatiri.DestekBasladi(baslat);
             log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
+            // İleti kutusu, gerçek destek durumu ekrana yazıldıktan sonra açılır.
+            Action ileti = null;
             try
             {
                 var yenidenBaslat = await Task.Run(() =>
@@ -148,14 +150,14 @@ namespace KartOnar
                 });
                 if (IsDisposed) return;
                 bilgi.Text = GunlukSatiri.DestekBitti(baslat);
-                if (yenidenBaslat) MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
+                if (yenidenBaslat) ileti = () => MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
                 if (IsDisposed) return;
                 bilgi.Text = "Uzak destek işlemi başarısız.";
                 log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
-                MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ileti = () => MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -173,6 +175,7 @@ namespace KartOnar
                     DurumuUygula();
                 }
             }
+            if (!IsDisposed) ileti?.Invoke();
         }
 
         private bool Sor(string mesaj) => (bool)Invoke(new Func<bool>(() =>

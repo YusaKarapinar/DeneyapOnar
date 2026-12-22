@@ -645,6 +645,38 @@ public class DestekTests
     }
 
     [Fact]
+    public void EkranBildirimiHatasiSshKapatmayiEngellemez()
+    {
+        var ortam = new SahteSsh();
+        Assert.Throws<IOException>(() => new UzakDestek(ortam, _ => { }, etkinAdim: ad =>
+        {
+            if (ad.StartsWith("Güvenlik") || ad.StartsWith("SSH kapatılıyor")) throw new IOException();
+        }).Ac());
+        Assert.Contains("kapat", ortam.Sira);
+    }
+
+    [Fact]
+    public void TunelAdimiHatasindaIndirmeSahipsizKalmaz()
+    {
+        bool durdu = false;
+        var ortam = new SahteSsh
+        {
+            Program = (_, _, iptal) =>
+            {
+                iptal.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                durdu = iptal.IsCancellationRequested;
+                throw new OperationCanceledException(iptal);
+            }
+        };
+        new UzakDestek(ortam, _ => { }, etkinAdim: ad =>
+        {
+            if (ad.StartsWith(UzakDestek.YerelAgHazir)) throw new IOException();
+        }).Ac();
+        Assert.True(durdu);
+        Assert.DoesNotContain("kapat", ortam.Sira);
+    }
+
+    [Fact]
     public void SshHatasindaOnceErisimKapanirSonraIndirmeTemizlenir()
     {
         var log = new List<string>();
