@@ -93,11 +93,10 @@ namespace KartOnar
                 KalpAtisi = kalpAtisi,
                 CiktiyiLogla = arg != "list --json"
             });
-            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
-                dosya.Write(Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
+            HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
             hazirlikMs = saat.ElapsedMilliseconds;
             try { return islem(Calistir); }
-            finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
+            finally { HedefKilidi.DosyaSil(Yollar.Yazilabilir(profil, yaml)); }
         }
     }
 

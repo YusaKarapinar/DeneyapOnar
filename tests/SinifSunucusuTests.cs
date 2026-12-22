@@ -363,7 +363,7 @@ public sealed class SinifSunucusuTests : IDisposable
     private static extern uint GetShortPathName(string uzun, StringBuilder kisa, uint boyut);
 
     // Dizini yalnız FILE_WRITE_ATTRIBUTES ile açıp junction yapar, hedef null ise geri alır.
-    private static bool Cevir(string dizin, string hedef)
+    internal static bool Cevir(string dizin, string hedef)
     {
         using var tanitici = YedekIslemi.CreateFile(dizin, 0x100, FileShare.ReadWrite | FileShare.Delete,
             IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);

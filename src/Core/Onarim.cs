@@ -123,8 +123,7 @@ namespace KartOnar
                 var ayar = Path.Combine(profil.Kok, ".arduinoIDE");
                 arduino.Dizin(ayar);
                 var yaml = Yollar.Yazilabilir(profil, Path.Combine(ayar, "arduino-cli.yaml"));
-                using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
-                    dosya.WriteLine("board_manager:\n  additional_urls:\n    - " + manifest.Bul("deneyap:esp32").index);
+                HedefKilidi.MetinYaz(yaml, "board_manager:\n  additional_urls:\n    - " + manifest.Bul("deneyap:esp32").index + Environment.NewLine);
                 ortam.OgrenciYazmaIzniDogrula(yaml, profil.Sid);
             });
         }
@@ -366,8 +365,7 @@ namespace KartOnar
             }
             Kopyala(arsiv, Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256, islem);
             var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
-            using (var dosya = new StreamWriter(new FileStream(yaml, FileMode.CreateNew), new UTF8Encoding(false)))
-                dosya.Write(Yollar.Yaml(profil, index, depo.Cevrimdisi));
+            HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, index, depo.Cevrimdisi));
             try
             {
                 var arg = "--config-file \"" + yaml + "\" core ";
@@ -401,7 +399,7 @@ namespace KartOnar
                 ortam.OgrenciYazmaIzniDogrula(hedef, profil.Sid);
                 ortam.OgrenciYazmaIzniDogrula(Path.Combine(hedef, "boards.txt"), profil.Sid);
             }
-            finally { File.Delete(Yollar.Yazilabilir(profil, yaml)); }
+            finally { HedefKilidi.DosyaSil(Yollar.Yazilabilir(profil, yaml)); }
         }
     }
 }

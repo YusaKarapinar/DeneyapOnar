@@ -34,7 +34,10 @@ namespace KartOnar
             else if (ayriSurucu ?? !string.Equals(Path.GetPathRoot(Path.GetFullPath(kaynak)),
                 Path.GetPathRoot(Path.GetFullPath(hedef)), StringComparison.OrdinalIgnoreCase))
                 SuruculerArasiTasi(UzunYol(kaynak), UzunYol(hedef));
-            else Directory.Move(kaynak, hedef);
+            else
+                using (HedefKilidi.Sabitle(Path.GetDirectoryName(kaynak)))
+                using (HedefKilidi.Sabitle(Path.GetDirectoryName(hedef)))
+                    Directory.Move(kaynak, hedef);
         }
 
         internal static string UzunYol(string yol)
@@ -46,17 +49,9 @@ namespace KartOnar
 
         private void SuruculerArasiTasi(string kaynak, string hedef)
         {
-            var kilitler = new Stack<SafeFileHandle>();
-            try
-            {
-                AtalariKilitle(kaynak, kilitler);
-                AtalariKilitle(hedef, kilitler);
-                KopyalaVeTasi(kaynak, hedef);
-            }
-            finally
-            {
-                while (kilitler.Count > 0) kilitler.Pop()?.Dispose();
-            }
+            using (var k = HedefKilidi.Sabitle(Path.GetDirectoryName(kaynak)))
+            using (var h = HedefKilidi.Sabitle(Path.GetDirectoryName(hedef)))
+                KopyalaVeTasi(kaynak, hedef, k.GercekDizin, h.GercekDizin);
         }
 
         internal static void AtalariKilitle(string yol, Stack<SafeFileHandle> kilitler)
@@ -68,7 +63,7 @@ namespace KartOnar
             kilitler.Push(Kilitle(ata, FileShare.ReadWrite));
         }
 
-        private void KopyalaVeTasi(string kaynak, string hedef)
+        private void KopyalaVeTasi(string kaynak, string hedef, string gercekKaynakUst, string gercekHedefUst)
         {
             var ek = ".gecici-" + Guid.NewGuid().ToString("N");
             var gecici = Path.Combine(Path.GetDirectoryName(hedef), ek);
@@ -84,10 +79,10 @@ namespace KartOnar
             }
             catch
             {
-                Temizle(gecici);
+                Temizle(gecici, gercekHedefUst);
                 throw;
             }
-            Temizle(eski);
+            Temizle(eski, gercekKaynakUst);
         }
 
         // Her düzeyde yeniden adlandırmayı engelle ve var olan bağlantıyı reddet.
@@ -116,17 +111,21 @@ namespace KartOnar
 
         private void Agac(string kaynak, string hedef, bool dogrula)
         {
-            using (Kilitle(kaynak))
+            using (var ust = Kilitle(kaynak))
             using (Kilitle(hedef))
+            // Yazılan dizin sabitlenir. Kaynakta kilitli ve yeri doğrulanan öğe, dizinin boşalmasını önler.
+            using (dogrula ? null : HedefKilidi.Sabitle(hedef))
             {
+                var gercekUst = HedefKilidi.GercekYeri(ust, kaynak);
                 var girdiler = Directory.GetFileSystemEntries(kaynak);
                 if (dogrula && girdiler.Length != Directory.GetFileSystemEntries(hedef).Length)
                     throw new InvalidDataException("Yedek öğe sayısı uyuşmuyor: " + kaynak);
                 foreach (var yol in girdiler)
                 {
                     var yeni = Path.Combine(hedef, Path.GetFileName(yol));
-                    using (Kilitle(yol))
+                    using (var oge = Kilitle(yol))
                     {
+                        HedefKilidi.YeriDogrula(oge, gercekUst, yol);
                         if (Directory.Exists(yol))
                         {
                             if (!dogrula) Directory.CreateDirectory(yeni);
@@ -144,36 +143,21 @@ namespace KartOnar
             }
         }
 
-        private void Temizle(string yol)
+        private void Temizle(string yol, string gercekUst)
         {
-            try { Sil(yol); }
+            try { Sil(yol, gercekUst); }
             catch (Exception hata) { log("Dizin temizlenemedi " + yol + " • " + hata.Message); }
         }
 
-        private static void SaltOkunuruKaldir(string yol)
+        private static void Sil(string yol, string gercekUst) => HedefKilidi.OgeSil(yol, gercekUst, gercek =>
         {
-            var ozellik = File.GetAttributes(yol);
-            if ((ozellik & FileAttributes.ReadOnly) != 0)
-                File.SetAttributes(yol, ozellik & ~FileAttributes.ReadOnly);
-        }
-
-        private static void Sil(string yol)
-        {
-            using (Kilitle(yol))
+            foreach (var girdi in Directory.GetFileSystemEntries(yol))
             {
-                SaltOkunuruKaldir(yol);
-                foreach (var girdi in Directory.GetFileSystemEntries(yol))
-                {
-                    if ((File.GetAttributes(girdi) & FileAttributes.Directory) != 0) Sil(girdi);
-                    else
-                    {
-                        using (Kilitle(girdi)) SaltOkunuruKaldir(girdi);
-                        File.Delete(girdi);
-                    }
-                }
+                const FileAttributes tur = FileAttributes.Directory | FileAttributes.ReparsePoint;
+                if ((File.GetAttributes(girdi) & tur) == FileAttributes.Directory) Sil(girdi, gercek);
+                else HedefKilidi.OgeSil(girdi, gercek, null);
             }
-            Directory.Delete(yol);
-        }
+        });
 
         public void Al(string kaynak, string hedef)
         {
