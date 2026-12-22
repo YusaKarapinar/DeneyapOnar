@@ -197,6 +197,26 @@ public class GunlukKaydiTests : IDisposable
         Assert.Equal(etiket, Assert.Single(Assert.Single(
             TeknikGunluk.Ayristir(GunlukKaydi.Damgala(ortam.Zaman, satir))).Detaylar).EtiketMetni);
 
+    [Theory]
+    [InlineData("#< CLIXML<Objs><S S=\"Error\">Uyarı: disk azalıyor_x000D__x000A_</S></Objs>")]
+    [InlineData("  Uyarı: disk azalıyor")]
+    public void KomutCiktisindakiUyariEtiketlenir(string satir)
+    {
+        var adim = Assert.Single(TeknikGunluk.Ayristir(GunlukKaydi.Damgala(ortam.Zaman, "powershell.exe -File x.ps1") + "\n" + satir));
+        Assert.Equal(AdimDurumu.Uyari, adim.Durum);
+        Assert.Equal("UYARI", adim.Detaylar.Last().EtiketMetni);
+        Assert.Equal("Uyarı: disk azalıyor", adim.Detaylar.Last().Metin);
+    }
+
+    [Fact]
+    public void ClixmlHatasininKonusuHamMetinTasimaz()
+    {
+        var ozet = OturumGecmisi.OzetMetni(GunlukKaydi.Damgala(ortam.Zaman,
+            "#< CLIXML<Objs><S S=\"Error\">Hata • erişim yok_x000D__x000A_</S></Objs>"));
+        Assert.Contains("✕ Hata tamamlanamadı.", ozet);
+        Assert.DoesNotContain("CLIXML", ozet);
+    }
+
     [Fact]
     public void UreticininBasliklariGizlenir()
     {

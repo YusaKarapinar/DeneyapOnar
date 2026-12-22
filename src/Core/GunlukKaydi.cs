@@ -200,11 +200,12 @@ namespace KartOnar
                     Onem = KayitOnemi.Normal;
                     break;
                 default:
-                    Onem = hata ? KayitOnemi.Hata : KayitOnemi.Normal;
+                    // CLIXML içindeki veya girintili uyarı, çıktı satırı olarak kalır ama uyarı önemini taşır.
+                    Onem = hata ? KayitOnemi.Hata : UyariSozu(Temiz) ? KayitOnemi.Uyari : KayitOnemi.Normal;
                     break;
             }
-            if (Konu == null && Onem == KayitOnemi.Hata && Metin.Contains(GunlukSatiri.NedenAyraci))
-                Konu = Metin.Split('•')[0].Trim();
+            if (Konu == null && Onem == KayitOnemi.Hata && Temiz.Contains(GunlukSatiri.NedenAyraci))
+                Konu = Temiz.Split('•')[0].Trim();
         }
 
         private KayitTuru TurBul(bool onarimHatasi, bool hata)
@@ -255,8 +256,7 @@ namespace KartOnar
             if (Basi(m, "Uzak destek ")) return KayitTuru.UzakDestek;
             if (Basi(m, "Cloudflare tüneli") || Basi(m, "Tünel ") || Basi(m, "Tunel ")) return KayitTuru.Tunel;
 
-            if (m.StartsWith(GunlukSatiri.UyariBasi, StringComparison.OrdinalIgnoreCase) ||
-                Basi(m, GunlukSatiri.LogHatasiBasi) || m == GunlukSatiri.Durduruldu) return KayitTuru.Uyari;
+            if (UyariSozu(m)) return KayitTuru.Uyari;
             if (!Damgali && BetikGovdesi(m)) return KayitTuru.BetikGovdesi;
             if (AracKomutu(m)) return KayitTuru.Komut;
             if (m.Contains(Clixml) || Basi(m, "Komut çıktı akışı")) return KayitTuru.KomutCiktisi;
@@ -293,7 +293,8 @@ namespace KartOnar
 
         private bool KomutSonuOku(string metin)
         {
-            if (!metin.EndsWith(" ms", StringComparison.Ordinal)) return false;
+            // Düzenli ifade bol boşluklu satırda yavaştır; yalnız aday satırda çalışsın.
+            if (!metin.EndsWith(" ms", StringComparison.Ordinal) || !metin.Contains("çıkış")) return false;
             var cikis = CikisKalibi.Match(metin);
             if (!cikis.Success) return false;
             Konu = cikis.Groups["ad"].Value.Trim();
@@ -357,6 +358,10 @@ namespace KartOnar
                    t.StartsWith("catch", StringComparison.OrdinalIgnoreCase) ||
                    t == "{" || t == "}";
         }
+
+        private static bool UyariSozu(string metin) =>
+            metin.StartsWith(GunlukSatiri.UyariBasi, StringComparison.OrdinalIgnoreCase) ||
+            Basi(metin, GunlukSatiri.LogHatasiBasi) || metin == GunlukSatiri.Durduruldu;
 
         private static bool HataSozu(string metin) =>
             metin.StartsWith("Hata", StringComparison.OrdinalIgnoreCase) ||
