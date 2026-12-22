@@ -35,7 +35,7 @@ namespace KartOnar
 
         public Profil ProfilBul(Action<string> log) => WindowsProfil.Bul(log);
         public Manifest ManifestOku() => Manifest.Oku();
-        public ISistem SistemOlustur(Manifest manifest, Profil profil) => new WindowsSistem(manifest, profil);
+        public ISistem SistemOlustur(Manifest manifest, Profil profil, bool teshis) => new WindowsSistem(manifest, profil, teshis);
 
         public (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal) =>
             (new Komut(log, iptal, profil), new WindowsOnarimOrtami());

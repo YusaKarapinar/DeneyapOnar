@@ -98,7 +98,14 @@ namespace KartOnar
             planlanan.Add(adim.Kimlik);
             if (!adim.Basladi) biten.Add(adim.Kimlik);
             int i = satirlar.FindIndex(s => s.Kimlik == adim.Kimlik);
-            if (i < 0) return null;
+            if (i < 0)
+            {
+                // Önceki taramada gizlenen portta yeni bir hata varsa hemen göster.
+                if (adim.Kimlik != "port" || !TeshisGorunumu.Listede(adim.Kimlik, adim.Satir)) return null;
+                var port = new CanliSatir(adim.Satir);
+                satirlar.Add(port);
+                return port;
+            }
             var eski = satirlar[i];
             return satirlar[i] = adim.Basladi
                 ? new CanliSatir(eski.Kimlik, eski.Ad, eski.Bolum, SatirHali.KontrolEdiliyor, eski.Satir)

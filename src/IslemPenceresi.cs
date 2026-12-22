@@ -12,6 +12,7 @@ namespace KartOnar
         internal IslemPenceresi(string ad, Font yazi)
         {
             Text = ad;
+            Icon = AnaPencere.UygulamaSimgesi;
             Font = yazi;
             BackColor = Color.White;
             ForeColor = AnaPencere.Mavi;

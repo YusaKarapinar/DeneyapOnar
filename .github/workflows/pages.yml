@@ -37,22 +37,24 @@ jobs:
       - name: Site klasorunu hazirla
         run: |
           mkdir -p site/i
-          exe='https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe'
+          kok='https://github.com/YusaKarapinar/KartOnar/releases/latest/download'
           cat > site/i/index.html <<HTML
           <!doctype html>
           <html lang="tr">
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
-          <meta http-equiv="refresh" content="0; url=$exe">
           <title>KartOnar indir</title>
-          <p>İndirme başlamadıysa <a href="$exe">KartOnar.exe’yi indirin</a>.</p>
+          <h1>KartOnar indir</h1>
+          <p><strong><a href="$kok/KartOnar-Setup.exe">Windows’a kur (önerilen)</a></strong> · Başlat menüsü ve masaüstü kısayolu ekler.</p>
+          <p><a href="$kok/KartOnar-Portable.exe">Taşınabilir sürümü indir</a> · Kurmadan çalıştırın.</p>
+          <p>Son sürümde bu paketler yoksa <a href="$kok/KartOnar.exe">tek dosyalık sürümü indirin</a>.</p>
           </html>
           HTML
           # .txt: GitHub Pages text/plain sunar; irm metin olarak alir.
           python scripts/pilot-paketle.py > site/ac.txt
           cp scripts/tunel-kod.ps1 site/t.txt
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>KartOnar</title>' \
-            "<p><a href=\"$exe\">KartOnar.exe’yi indir</a></p>" \
+            '<p><a href="i/">KartOnar indir</a></p>' \
             '<p>Yonetici PowerShell: <code>irm https://yusakarapinar.github.io/KartOnar/ac.txt | iex</code></p>' \
             '<p><a href="https://github.com/YusaKarapinar/KartOnar">Kaynak</a></p>' > site/index.html
       - uses: actions/configure-pages@v5

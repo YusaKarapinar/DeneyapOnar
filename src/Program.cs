@@ -52,6 +52,7 @@ namespace KartOnar
             uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
+            Icon = UygulamaSimgesi;
             ArayuzuKur();
             TaramaSatirlariniGoster();
             guncelle.Click += async (s, e) => await (ekran.HedefSurum == null ? SurumDenetle(true) : Guncelle());
@@ -120,7 +121,7 @@ namespace KartOnar
             };
         }
 
-        private void GunlugeYaz(OturumLogu kayit) => log.Ekle(kayit);
+        private void GunlugeYaz(OturumLogu kayit) => log.EkranaEkle(kayit);
 
         private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
@@ -270,8 +271,7 @@ namespace KartOnar
                     hedef == null ? "Teşhis tamamlandı." : "Onarım sonrası teşhis tamamlandı.";
                 bilgi.Text += oturum.LogYolu == null ? " Log yazılamadı. Kopyalayın." : " Log kaydedildi.";
                 if (ekran.OnarimGunlugu && !ekran.Token.IsCancellationRequested && sonucEkrani.Islem != AnaIslem.IdeAc)
-                    bilgi.Text = (sonucEkrani.Satirlar.Any(TeshisGorunumu.Bekliyor) ?
-                        "Veri aktarabilen başka bir USB kablosu dene." : "Uyarı ve hata satırlarını kontrol et.") + " Sorun sürerse eğitmeninden yardım iste.";
+                    bilgi.Text = "Uyarı ve hata satırlarını kontrol et. Sorun sürerse eğitmeninden yardım iste.";
                 if (bildirim.Count > 0) MessageBox.Show(this, string.Join(Environment.NewLine, bildirim), Text);
             }
             catch (Exception hata)

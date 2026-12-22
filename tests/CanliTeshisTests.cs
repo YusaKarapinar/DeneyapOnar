@@ -58,6 +58,19 @@ namespace KartOnar
         }
 
         [Fact]
+        public void BostaOlanPortSonrakiTaramadaHataVerirseListeyeGirer()
+        {
+            var bos = new TeshisSatiri("COM portu", new Sonuc(Durum.Hata, "", PortKontrol.KartYok), kimlik: "port");
+            var canli = new CanliTeshis(new[] { bos });
+            Assert.DoesNotContain(canli.Satirlar, s => s.Kimlik == "port");
+            var hata = new TeshisSatiri("COM portu", new Sonuc(Durum.Hata, "Meşgul"), kimlik: "port");
+            Assert.Same(hata, canli.Uygula(new TaramaAdimi(hata)).Satir);
+            Assert.Same(hata, Bul(canli, "port").Satir);
+            var bagli = new TeshisSatiri("COM portu", new Sonuc(Durum.Tamam, "COM3"), kimlik: "port");
+            Assert.False(TeshisGorunumu.Listede("port", canli.Uygula(new TaramaAdimi(bagli)).Satir));
+        }
+
+        [Fact]
         public void YoneticiProfiliUyarisiToplamaGirer()
         {
             using var ortam = new OturumTests.SahteOrtam

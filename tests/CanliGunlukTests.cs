@@ -20,7 +20,10 @@ namespace KartOnar
             var ozet = log.YeniOzet();
             Assert.Equal(bekler, ozet.Contains("USB bağlantısı bekleniyor"));
             Assert.Equal(!bekler, ozet.Contains("✕ " + ad));
-            Assert.Equal(bekler, new TeshisGorunumu(new[] { satir }).Baslik == "Kart bekleniyor");
+            Assert.Equal(bekler, new TeshisGorunumu(new[] { satir }).Satirlar.Length == 0);
+            var ekran = new CanliGunluk(ogrenci: true);
+            ekran.EkranaEkle(new OturumLogu("", new[] { satir }));
+            Assert.Equal(!bekler, ekran.YeniOzet()?.Contains("✕ " + ad) == true);
         }
 
         [Theory]

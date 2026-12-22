@@ -102,6 +102,7 @@ namespace KartOnar
                 }
 
                 var parca = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
+                if (parca.Length == 3 && parca[0] == "COM portu" && parca[1] == "Bilgi") continue;
                 if (parca.Length == 3 && (parca[1] == "Tamam" || parca[1] == "Uyari" || parca[1] == "Hata"))
                 {
                     if (!teshisIci) { teshisIci = true; anlikSorun = anlikUyari = 0; }

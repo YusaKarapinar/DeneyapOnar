@@ -38,7 +38,7 @@ public class OturumTests
                     new ArduinoAraclari(profil, manifest, sistem, Sistem, _ => { }), default).Kontrol();
         public bool ManifestHatasi;
         public Manifest ManifestOku() => ManifestHatasi ? throw new IOException("manifest") : Sistem.Liste;
-        public ISistem SistemOlustur(Manifest manifest, Profil profil) { Sistem.Hedef = profil; return Sistem; }
+        public ISistem SistemOlustur(Manifest manifest, Profil profil, bool teshis) { Sistem.Hedef = profil; return Sistem; }
         public (IKomut Komut, IOnarimOrtami Ortam) OnarimOlustur(Profil profil, Action<string> log, CancellationToken iptal)
         {
             Sistem.Log = log;

@@ -43,6 +43,8 @@ namespace KartOnar
 
     public sealed class Sonuc
     {
+        internal string[] PortAdlari { get; set; }
+        internal bool SurucuEksik { get; set; }
         public Durum Durum { get; }
         public string Mesaj { get; }
         public string TopluAtlamaNedeni { get; }
@@ -118,6 +120,8 @@ namespace KartOnar
             var liste = new List<string>();
             bool hata = false;
             var bilinmeyen = new List<string>();
+            var portlar = new List<string>();
+            bool surucuEksik = false;
             var aygitlar = sistem.Portlar().ToArray();
             foreach (var port in aygitlar)
             {
@@ -139,6 +143,7 @@ namespace KartOnar
                 }
                 if (port.Kod == 0 && !string.IsNullOrEmpty(port.Ad))
                 {
+                    portlar.Add(port.Ad);
                     if (!string.IsNullOrEmpty(port.Sahip)) hata = true;
                     liste.Add(port.Ad + " • " + adaylar +
                         (string.IsNullOrEmpty(port.Sahip) ? "" : " • Meşgul: " + port.Sahip));
@@ -155,6 +160,7 @@ namespace KartOnar
                         liste.Add($"Takılı, hata kodu bilinmiyor • {adaylar}");
                         continue;
                     }
+                    if (port.Kod == 28) surucuEksik = true;
                     var cip = string.Join("/", kartlar.Select(k => k.chip).Distinct());
                     liste.Add(port.Kod == 28
                         ? $"Takılı ({kimlik}), {cip} sürücüsü eksik (kod 28) • {adaylar}"
@@ -164,9 +170,12 @@ namespace KartOnar
                 }
             }
             var ek = bilinmeyen.Count == 0 ? "" : " " + string.Join(", ", bilinmeyen) + ". USB kablosunu kontrol edin.";
-            return liste.Count == 0
+            var sonuc = liste.Count == 0
                 ? new Sonuc(Durum.Hata, "Desteklenen kart takılı değil." + ek, topluAtlamaNedeni: KartYok)
                 : new Sonuc(hata ? Durum.Hata : Durum.Tamam, "Olası eşleşmeler: " + string.Join(", ", liste) + (hata ? ek : ""));
+            sonuc.PortAdlari = portlar.Distinct().ToArray();
+            sonuc.SurucuEksik = surucuEksik;
+            return sonuc;
         }
     }
 
@@ -195,7 +204,9 @@ namespace KartOnar
 
         internal static Sonuc Degerlendir(IEnumerable<string> surumler, string hedef)
         {
-            var bulunan = surumler.Distinct().OrderBy(v => v, StringComparer.Ordinal).ToArray();
+            var bulunan = surumler
+                .Select(v => Version.TryParse(v, out var surum) && surum.Revision == 0 ? surum.ToString(3) : v)
+                .Distinct().OrderBy(v => v, StringComparer.Ordinal).ToArray();
             if (bulunan.Length == 0) return new Sonuc(Durum.Hata, "Kurulum bulunamadı.");
             return new Sonuc(bulunan.Any(v => Uyumlu(v, hedef)) ? Durum.Tamam : Durum.Uyari,
                 "Kurulu: " + string.Join(", ", bulunan) + " • Hedef: " + hedef);

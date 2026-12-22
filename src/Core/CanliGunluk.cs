@@ -264,7 +264,10 @@ namespace KartOnar
         public void Ekle(string satir, bool onarimHatasi = false, bool ozetle = true) =>
             Ekle(new OturumLogu(satir, onarimHatasi, ozetle));
 
-        public void Ekle(OturumLogu kayit)
+        public void Ekle(OturumLogu kayit) => Ekle(kayit, false);
+        internal void EkranaEkle(OturumLogu kayit) => Ekle(kayit, true);
+
+        private void Ekle(OturumLogu kayit, bool kartUstCubukta)
         {
             lock (metin)
             {
@@ -286,6 +289,7 @@ namespace KartOnar
                 if (kayit.Teshis == null) return;
                 foreach (var s in kayit.Teshis)
                 {
+                    if (kartUstCubukta && s.KartBekliyor) continue;
                     if (s.KartBekliyor && (ogrenci || portAtlandi))
                     {
                         if (portAtlandi) PortAtlandi(saat);

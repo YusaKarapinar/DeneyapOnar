@@ -9,11 +9,13 @@ namespace KartOnar
 {
     internal sealed partial class AnaPencere
     {
+        internal static readonly Icon UygulamaSimgesi = Icon.ExtractAssociatedIcon(typeof(AnaPencere).Assembly.Location);
         internal static readonly Color Mavi = Color.FromArgb(20, 40, 68);
         private static readonly Color Soluk = Color.FromArgb(82, 101, 123);
         private readonly Label sayac = Etiket("");
         private readonly Label geriBildirim = Etiket("");
         private readonly Label durumBasligi = Etiket("Kontrol ediliyor…");
+        private readonly Label kartDurumu = Etiket(TeshisGorunumu.Baglanti(null));
         private readonly Label destekBilgi = Etiket("Destek denetleniyor…");
         private readonly Label etkinAdim = Etiket("");
         private AnaIslem anaIslem;
@@ -114,7 +116,9 @@ namespace KartOnar
                 ozet.GetPositionFromCharIndex(ozet.TextLength).Y <= ozet.ClientSize.Height;
             var konum = Point.Empty;
             SendMessage(ozet.Handle, EM_GETSCROLLPOS, IntPtr.Zero, ref konum);
-            SendMessage(ozet.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+            // WM_SETREDRAW açıldığında Windows gizli kutuya da WS_VISIBLE ekler.
+            bool gorunur = ozet.Visible;
+            if (gorunur) SendMessage(ozet.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
             try
             {
                 ozet.Clear();
@@ -144,8 +148,11 @@ namespace KartOnar
             }
             finally
             {
-                SendMessage(ozet.Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
-                ozet.Invalidate();
+                if (gorunur)
+                {
+                    SendMessage(ozet.Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+                    ozet.Invalidate();
+                }
             }
         }
 
@@ -269,9 +276,11 @@ namespace KartOnar
                 }
             };
             adres.Anchor = AnchorStyles.Left;
+            kartDurumu.ForeColor = Color.LightSteelBlue;
+            kartDurumu.Margin = new Padding(12, 4, 4, 4);
             marka.ForeColor = adres.ForeColor = destekBilgi.ForeColor = Color.White;
             var ust = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Mavi, Padding = new Padding(16, 10, 16, 10) };
-            ust.Controls.AddRange(new Control[] { marka, adres, destekBilgi, ac, kapat });
+            ust.Controls.AddRange(new Control[] { marka, adres, kartDurumu, destekBilgi, ac, kapat });
             ust.ClientSizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(1, ust.ClientSize.Width / 3), 0);
             ust.Layout += (s, e) =>
             {
@@ -283,9 +292,10 @@ namespace KartOnar
                 int sol = Math.Max(m.Right, kalan + m.Left);
                 if (sol != m.Left) destekBilgi.Margin = new Padding(sol, m.Top, m.Right, m.Bottom);
             };
-            ac.BackColor = kapat.BackColor = Color.FromArgb(41, 67, 102);
-            ac.ForeColor = kapat.ForeColor = Color.White;
-            ac.FlatAppearance.MouseOverBackColor = kapat.FlatAppearance.MouseOverBackColor = Color.SteelBlue;
+            ac.BackColor = kapat.BackColor = Color.FromArgb(240, 247, 255);
+            ac.ForeColor = kapat.ForeColor = Mavi;
+            ac.FlatAppearance.MouseOverBackColor = kapat.FlatAppearance.MouseOverBackColor = Color.FromArgb(210, 232, 255);
+            ac.FlatAppearance.MouseDownBackColor = kapat.FlatAppearance.MouseDownBackColor = Color.FromArgb(166, 207, 250);
             var surum = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Left };
             surum.Controls.AddRange(new Control[] { Etiket("KartOnar v" + Application.ProductVersion.Split('+')[0]), guncelle });
             var alt = Serit(surum, bildir);
@@ -432,9 +442,14 @@ namespace KartOnar
         private void KontroluGoster(TaramaAdimi adim) => IlerlemeGoster(() =>
         {
             var satir = canli.Uygula(adim);
+            if (adim.Kimlik == "port" && !adim.Basladi)
+            {
+                KartDurumunuGoster(adim.Satir);
+                SatirlariYerlestir(canli.Satirlar);
+            }
             sayac.Text = canli.Sayac;
             if (adim.Basladi) bilgi.Text = adim.Ad + " kontrol ediliyor…";
-            if (satir == null) return;
+            if (satir == null || adim.Kimlik == "port") return;
             if (!satirlar.TryGetValue(satir.Kimlik, out var gorunum))
             {
                 SatirlariYerlestir(canli.Satirlar);
@@ -446,8 +461,16 @@ namespace KartOnar
             MetinleriSar();
         });
 
+        private void KartDurumunuGoster(TeshisSatiri port)
+        {
+            kartDurumu.Text = port == null ? "Kart durumu bilinmiyor" : "●  " + TeshisGorunumu.Baglanti(port);
+            kartDurumu.ForeColor = port == null || port.KartBekliyor ? Color.LightSteelBlue :
+                port.Sonuc.SurucuEksik ? Color.Gold : port.Sonuc.Durum == Durum.Tamam ? Color.LightGreen : Color.LightSalmon;
+        }
+
         private void Listele(IReadOnlyList<TeshisSatiri> sonuc)
         {
+            KartDurumunuGoster(sonuc.FirstOrDefault(s => s.Kimlik == "port"));
             var gorunum = new TeshisGorunumu(sonuc);
             // Onarımdaki sonraki tarama bu sonuçların üzerinden ilerler.
             canli = new CanliTeshis(sonuc);
@@ -458,6 +481,7 @@ namespace KartOnar
         // Denetimler yeniden kullanılır; silip baştan kurmak listeyi titretir, odağı ve kaydırmayı bozar.
         private void SatirlariYerlestir(IReadOnlyList<CanliSatir> yeni)
         {
+            yeni = yeni.Where(x => TeshisGorunumu.Listede(x.Kimlik, x.Satir)).ToArray();
             liste.SuspendLayout();
             try
             {
@@ -488,7 +512,8 @@ namespace KartOnar
 
         private sealed class SatirGorunumu
         {
-            public Label Simge, Ad, Mesaj, Rozet;
+            public BilesenSimgesi Simge;
+            public Label Ad, Mesaj, Rozet;
             public Button Onar;
             public TeshisSatiri Satir;
             public Control[] Denetimler => new Control[] { Simge, Ad, Mesaj, Rozet, Onar };
@@ -498,14 +523,12 @@ namespace KartOnar
         {
             var g = new SatirGorunumu
             {
-                Simge = Etiket(x.Kimlik == "port" ? "⚿" : x.Kimlik == "arduino-ide" ? "</>" :
-                    x.Kimlik == "CP210x" || x.Kimlik == "CH340" ? "▣" : x.Kimlik.Contains(":") ? "◫" : "▤"),
+                Simge = new BilesenSimgesi(x.Kimlik),
                 Ad = Etiket(x.Ad),
                 Mesaj = Etiket(""),
                 Rozet = Etiket(""),
                 Onar = new Button { AutoSize = true, Visible = false }
             };
-            g.Simge.Padding = new Padding(7);
             g.Ad.ForeColor = x.Bolum == KontrolBolumu.Sistem ? Mavi : ForeColor;
             g.Ad.Font = satirFontu;
             g.Ad.Margin = new Padding(6, 10, 6, 0);
@@ -533,8 +556,6 @@ namespace KartOnar
         private void SatiriGuncelle(SatirGorunumu g, CanliSatir x)
         {
             g.Satir = x.Satir;
-            g.Simge.ForeColor = x.KartBekliyor ? Color.DarkOrange : Soluk;
-            g.Simge.BackColor = x.KartBekliyor ? Color.OldLace : BackColor;
             g.Mesaj.Text = x.Mesaj;
             g.Rozet.Text = x.Rozet;
             if (x.Hal == SatirHali.KontrolEdiliyor) CalisiyorRengi(g.Rozet);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace KartOnar
@@ -15,14 +16,40 @@ namespace KartOnar
         /// </remarks>
         public static string Surum(IEnumerable<string> satirlar, string[] kimlikler, out bool eslesti)
         {
-            eslesti = false;
+            var bulunan = new bool[1];
+            var surum = InfOku(satirlar, new[] { kimlikler }, bulunan);
+            eslesti = bulunan[0];
+            return eslesti ? surum : null;
+        }
+
+        internal static Dictionary<string, List<string>> Tara(Manifest manifest, IEnumerable<IEnumerable<string>> dosyalar)
+        {
+            var adlar = manifest.packages.Where(p => p.inf != null).Select(p => p.id).ToArray();
+            var kimlikler = adlar.Select(manifest.SurucuKimlikleri).ToArray();
+            var sonuc = adlar.ToDictionary(ad => ad, ad => new List<string>());
+            foreach (var satirlar in dosyalar)
+            {
+                var bulunan = new bool[adlar.Length];
+                var surum = InfOku(satirlar, kimlikler, bulunan);
+                for (int i = 0; i < adlar.Length; i++)
+                    if (bulunan[i]) sonuc[adlar[i]].Add(surum);
+            }
+            return sonuc;
+        }
+
+        private static string InfOku(IEnumerable<string> satirlar, string[][] kimlikler, bool[] bulunan)
+        {
             string surum = null;
             foreach (var satir in satirlar)
             {
-                var icerik = satir.Split(';')[0];
-                if (!eslesti)
-                    foreach (var id in kimlikler)
-                        if (icerik.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0) { eslesti = true; break; }
+                int yorum = satir.IndexOf(';');
+                var icerik = yorum < 0 ? satir : satir.Substring(0, yorum);
+                for (int i = 0; i < kimlikler.Length; i++)
+                {
+                    if (bulunan[i]) continue;
+                    foreach (var id in kimlikler[i])
+                        if (icerik.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0) { bulunan[i] = true; break; }
+                }
                 if (surum == null)
                 {
                     var m = Regex.Match(icerik, @"^\s*DriverVer\s*=\s*[^,]*,\s*([^\s,]+)",
@@ -30,7 +57,7 @@ namespace KartOnar
                     if (m.Success) surum = m.Groups[1].Value;
                 }
             }
-            return eslesti ? surum ?? "Bilinmiyor" : null;
+            return surum ?? "Bilinmiyor";
         }
 
         /// <summary>Açılan CAB içindeki INF yolu. Yalnız manifestteki çıplak dosya adı kabul edilir.</summary>
