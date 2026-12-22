@@ -73,7 +73,7 @@ namespace KartOnar
         private LogSonucu Gonder(byte[] json, IReadOnlyDictionary<string, byte[]> onay)
         {
             var sonuc = new LogKuyrugu(kok).Gonder(oturum.LogYolu, json, aktarici, onay);
-            oturum.Kaydet(sonuc == null ? "Log gönderilemedi, kuyruğa alındı." : GunlukSatiri.LogGonderildi(sonuc.kod));
+            oturum.Kaydet(sonuc == null ? GunlukSatiri.LogKuyrukta : GunlukSatiri.LogGonderildi(sonuc.kod));
             return sonuc;
         }
     }

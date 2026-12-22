@@ -71,6 +71,87 @@ namespace KartOnar
             Assert.Null(log.YeniOzet());
         }
 
+        private static IndirmeDurumu Indirilen(long alinan, int sn, bool son = false) =>
+            new IndirmeDurumu(alinan, 56000000, TimeSpan.FromSeconds(sn), son);
+
+        private static readonly DateTime Baslangic = new DateTime(2026, 1, 1, 10, 20, 0);
+
+        [Fact]
+        public void IndirmeTekSatirdaGuncellenirVeDogrulanincaBiter()
+        {
+            var log = new CanliGunluk();
+            log.Adlandir(Manifest.Oku());
+            var url = Manifest.Oku().Bul("cloudflared").url;
+            log.Ekle("2026-01-01T10:20:00 İndiriliyor " + url);
+            var ham = log.ToString();
+            log.Indirme(Indirilen(14000000, 2), Baslangic.AddSeconds(2));
+            log.Indirme(Indirilen(28000000, 4), Baslangic.AddSeconds(4));
+            Assert.Equal("10:20  ⟳ cloudflared indiriliyor · 28 MB / 56 MB · %50 · 7 MB/sn · ~4 sn kaldı", log.YeniOzet());
+            log.Indirme(Indirilen(56000000, 8, son: true), Baslangic.AddSeconds(8));
+            Assert.Equal("10:20  ✓ cloudflared indirildi  ·  8 sn", log.YeniOzet());
+            Assert.Equal(ham, log.ToString());
+            log.Ekle("2026-01-01T10:20:09 SHA256 doğrulandı " + url);
+            Assert.Equal("10:20  ✓ cloudflared indirildi ve doğrulandı  ·  9 sn", log.YeniOzet());
+
+            // Adı bilinmeyen sonraki indirme biten paketin satırını ezmez.
+            log.Indirme(Indirilen(14000000, 2), Baslangic.AddSeconds(12));
+            Assert.Contains("✓ cloudflared indirildi ve doğrulandı", log.YeniOzet());
+            log.Indirme(Indirilen(28000000, 4), Baslangic.AddSeconds(14));
+            Assert.Contains("⟳ Paket dosyaları indiriliyor · 28 MB", log.YeniOzet());
+        }
+
+        [Theory]
+        [InlineData("Yerel ağ SSH açık · Tünel açılamadı. Uzak sunucu hatası", "⚠ Tünel açılamadı")]
+        [InlineData("Hata: bağlantı kesildi", "✕ İşlem tamamlanamadı")]
+        [InlineData("Uzak destek kapatıldı.", "✓ Uzak destek kapatıldı")]
+        public void YaridaKalanIndirmeAsiliKalmaz(string satir, string beklenen)
+        {
+            var log = new CanliGunluk(Manifest.Oku());
+            log.Ekle("İndiriliyor " + Manifest.Oku().Bul("cloudflared").url);
+            log.Indirme(Indirilen(14000000, 2), Baslangic);
+            log.Ekle(satir);
+            var ozet = log.YeniOzet();
+            Assert.DoesNotContain("⟳", ozet);
+            Assert.Contains("– cloudflared indirmesi sona erdi", ozet);
+            Assert.Contains(beklenen, ozet);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void IptalEdilenIndirmeTeshisleKapanir(bool ozetle)
+        {
+            var log = new CanliGunluk();
+            log.Indirme(Indirilen(14000000, 2), Baslangic);
+            log.Ekle(new OturumLogu("", new TeshisSatiri[0], ozetle));
+            Assert.Equal("10:20  – Paket dosyaları indirmesi sona erdi", log.YeniOzet());
+        }
+
+        [Fact]
+        public void DestekOlaylariVeHerEgitmenBaglantisiAyriGorunur()
+        {
+            var log = new CanliGunluk();
+            log.Ekle("2026-01-01T10:20:00 " + GunlukSatiri.DestekKodu("K7M2QX"));
+            log.Ekle("2026-01-01T10:20:01 " + GunlukSatiri.EgitmenBaglandi);
+            log.Ekle("2026-01-01T10:20:07 " + GunlukSatiri.EgitmenAyrildi);
+            log.Ekle("2026-01-01T10:21:00 " + GunlukSatiri.EgitmenBaglandi);
+            log.Ekle("2026-01-01T10:24:10 " + GunlukSatiri.EgitmenAyrildi);
+            log.Ekle("2026-01-01T10:25:00 " + GunlukSatiri.LogGonderildi("6453JN"));
+            log.Ekle("2026-01-01T10:26:00 " + GunlukSatiri.LogKuyrukta);
+            log.Ekle("2026-01-01T10:27:00 " + GunlukSatiri.DestekKoduYok("Timeout"));
+            Assert.Equal(new[]
+            {
+                "10:20  ✓ Destek kodu alındı: K7M2QX",
+                "10:20  ✓ Eğitmen bağlandı",
+                "10:20  – Eğitmen ayrıldı  ·  6 sn",
+                "10:21  ✓ Eğitmen bağlandı",
+                "10:24  – Eğitmen ayrıldı  ·  3 dk",
+                "10:25  ✓ Log gönderildi: 6453JN",
+                "10:26  ⚠ Log gönderilemedi, kuyruğa alındı.",
+                "10:27  ⚠ Destek kodu alınamadı, tünel adresi kullanılabilir (Timeout)."
+            }, log.YeniOzet().Split(new[] { Environment.NewLine }, StringSplitOptions.None));
+        }
+
         [Fact]
         public void KurulumYalnizDogrulanincaBiter()
         {

@@ -24,9 +24,16 @@ namespace KartOnar
         public CanliGunluk(Manifest manifest = null, bool ogrenci = false)
         {
             this.ogrenci = ogrenci;
+            Adlandir(manifest);
+        }
+
+        /// <summary>İlk taramanın günlüğü manifest okunmadan kurulur; paket adları sonradan eklenir.</summary>
+        public void Adlandir(Manifest manifest)
+        {
             if (manifest == null) return;
-            foreach (var p in manifest.packages)
-                paketler[Dosya(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
+            lock (metin)
+                foreach (var p in manifest.packages)
+                    paketler[Dosya(p.url)] = p.id + (p.inf == null ? "" : " sürücüsü");
         }
 
         private static string Dosya(string yol)
@@ -66,6 +73,52 @@ namespace KartOnar
             degisti = true;
         }
 
+        private sealed class Indirilen
+        {
+            public string Ad, Saat;
+            public bool Bitti;
+        }
+
+        // Adı günlükte geçmeyen indirmeler (arduino-cli'nin kart araçları) bu satırda toplanır.
+        private const string DigerDosyalar = "*";
+        private readonly Dictionary<string, Indirilen> indirilenler = new Dictionary<string, Indirilen>(StringComparer.OrdinalIgnoreCase);
+        private string sonIndirilen;
+        private DateTime? egitmenBaslangici;
+
+        private static string SureEki(TimeSpan sure) =>
+            sure.TotalSeconds < 1 ? "" :
+            sure.TotalSeconds < 60 ? $"  ·  {sure.TotalSeconds:0} sn" : $"  ·  {(int)sure.TotalMinutes} dk";
+
+        /// <summary>Süren indirmenin özet satırını yerinde günceller. Ham günlüğe yazmaz.</summary>
+        public void Indirme(IndirmeDurumu durum, DateTime simdi)
+        {
+            lock (metin)
+            {
+                zaman = simdi;
+                var anahtar = sonIndirilen ?? DigerDosyalar;
+                if (!indirilenler.TryGetValue(anahtar, out var x))
+                    indirilenler[anahtar] = x = new Indirilen { Ad = "Paket dosyaları", Saat = $"{simdi:HH:mm}  " };
+                x.Bitti = durum.Son;
+                // Anahtar etkin kalır; SHA256 satırı aynı satırı "indirildi ve doğrulandı" yapar.
+                Adim(x.Saat + (durum.Son ? "✓ " + x.Ad + " indirildi" + SureEki(durum.Gecen)
+                    : "⟳ " + x.Ad + " indiriliyor · " + durum.Ayrinti), anahtar);
+                if (durum.Son) sonIndirilen = null;
+            }
+        }
+
+        // Hata, iptal veya işlem sonunda "indiriliyor" satırı asılı kalmasın.
+        private void IndirmeleriKapat()
+        {
+            foreach (var x in indirilenler)
+            {
+                if (!x.Value.Bitti && etkin.ContainsKey(x.Key))
+                    Adim(x.Value.Saat + "– " + x.Value.Ad + " indirmesi sona erdi", x.Key);
+                etkin.Remove(x.Key);
+            }
+            indirilenler.Clear();
+            sonIndirilen = null;
+        }
+
         private void PortAtlandi(string saat)
         {
             portAtlandi = true;
@@ -94,6 +147,27 @@ namespace KartOnar
                     : "Kurulum teşhisinde ilgili satırı kontrol edip yeniden deneyin.";
                 Adim(saat + (hata ? "✕ " : "⚠ ") + sonuc[0] + "  " + sonuc[2] + "  " + oneri);
             }
+            else if (satir == GunlukSatiri.EgitmenBaglandi)
+            {
+                egitmenBaslangici = zaman == default ? (DateTime?)null : zaman;
+                Adim(saat + "✓ " + satir);
+            }
+            else if (satir == GunlukSatiri.EgitmenAyrildi)
+            {
+                Adim(saat + "– " + satir + (egitmenBaslangici.HasValue ? SureEki(zaman - egitmenBaslangici.Value) : ""));
+                egitmenBaslangici = null;
+            }
+            else if (satir.StartsWith(GunlukSatiri.DestekKodu("")) || satir.StartsWith(GunlukSatiri.LogGonderildi("")))
+                Adim(saat + "✓ " + satir);
+            else if (satir.StartsWith(GunlukSatiri.DestekKoduYokBasi) || satir == GunlukSatiri.LogKuyrukta)
+                Adim(saat + "⚠ " + satir);
+            else if (satir.StartsWith(GunlukSatiri.TunelAcilamadi))
+            {
+                // Aynı kaydın devamındaki PowerShell hata ayrıntısı yeniden özetlenmesin.
+                hataYazildi = true;
+                IndirmeleriKapat();
+                Adim(saat + "⚠ Tünel açılamadı. Yerel ağdan bağlanılabilir.");
+            }
             else if (satir == GunlukSatiri.Bilgi(PortKontrol.KartYok))
                 PortAtlandi(saat);
             else if (satir.StartsWith("Bilgi: ") && satir.IndexOf("atlandı", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -108,6 +182,16 @@ namespace KartOnar
                 if (ad.EndsWith(" sürücüsü")) surucu = ad;
                 string durum = indir ? " indiriliyor…" : etkin.ContainsKey(dosya) ? " indirildi ve doğrulandı" : " doğrulandı";
                 Adim(saat + (indir ? "⟳ " : "✓ ") + ad + durum, dosya, !indir);
+                if (indir)
+                {
+                    indirilenler[dosya] = new Indirilen { Ad = ad, Saat = saat };
+                    sonIndirilen = dosya;
+                }
+                else
+                {
+                    indirilenler.Remove(dosya);
+                    if (string.Equals(sonIndirilen, dosya, StringComparison.OrdinalIgnoreCase)) sonIndirilen = null;
+                }
             }
             else if (satir.EndsWith(" sürücüsü kuruluyor") || Regex.IsMatch(satir, @"(^|[\\/])expand(\.exe)? ", RegexOptions.IgnoreCase))
             {
@@ -119,7 +203,10 @@ namespace KartOnar
             else if (satir.Contains(" sürücüsü ") && satir.EndsWith(" kuruldu."))
                 Adim(saat + "✓ " + satir.Split(' ')[0] + " sürücüsü kuruldu", "kurulum", true);
             else if (satir.StartsWith("Uzak destek açıldı") || satir.StartsWith("Uzak destek kapatıldı"))
+            {
+                IndirmeleriKapat();
                 Adim(saat + "✓ " + satir, "destek", true);
+            }
             else if (satir.StartsWith("Uzak destek açılıyor") || satir.StartsWith("Uzak destek kapatılıyor"))
                 Adim(saat + "⟳ " + satir, "destek");
             else if (satir == "Ports=[]")
@@ -131,6 +218,7 @@ namespace KartOnar
             else if (satir.StartsWith("Hata") || satir.Contains("başarısız") || satir.Contains("tamamlanamadı") ||
                 satir.Contains("Exception:") || satir == UzakDestek.BekleyenKurulum || onarimHatasi)
             {
+                IndirmeleriKapat();
                 if (hataYazildi) return;
                 hataYazildi = true;
                 var oneri = YenidenBaslatma(satir) ? "Bilgisayarı yeniden başlatın."
@@ -156,6 +244,8 @@ namespace KartOnar
             {
                 var satir = kayit.Satir;
                 if (!kayit.YalnizOzet) metin.AppendLine(satir);
+                // Onarım adımı teşhisle biter; iptal günlüğe ayrı satır yazmaz.
+                if (kayit.Teshis != null) IndirmeleriKapat();
                 if (!kayit.Ozetle) return;
                 zaman = default;
                 string saat = "";

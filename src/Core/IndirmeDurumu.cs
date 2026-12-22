@@ -36,11 +36,13 @@ namespace KartOnar
             ? bayt.ToString("0", CultureInfo.InvariantCulture) + " bayt"
             : (bayt / MB).ToString("0.##", CultureInfo.GetCultureInfo("tr-TR")) + " MB";
 
-        public string Metin
+        public string Metin => "İndirme • " + Ayrinti;
+
+        internal string Ayrinti
         {
             get
             {
-                var metin = "İndirme • " + Miktar(Alinan);
+                var metin = Miktar(Alinan);
                 if (Toplam.HasValue) metin += $" / {Miktar(Toplam.Value)} · %{Yuzde}";
                 if (Hiz.HasValue) metin += $" · {Miktar(Hiz.Value)}/sn";
                 if (KalanSn.HasValue)

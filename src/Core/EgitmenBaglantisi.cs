@@ -23,7 +23,7 @@ namespace KartOnar
 
             if (bagli == Bagli) return;
             Bagli = bagli;
-            kaydet(bagli ? "Eğitmen bağlandı" : "Eğitmen ayrıldı");
+            kaydet(bagli ? GunlukSatiri.EgitmenBaglandi : GunlukSatiri.EgitmenAyrildi);
         }
     }
 }

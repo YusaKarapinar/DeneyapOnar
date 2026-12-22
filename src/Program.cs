@@ -45,7 +45,7 @@ namespace KartOnar
         {
             oturum = new Oturum(new WindowsOturumOrtami(), GunlugeYaz);
             void Kaydet(string mesaj) => oturum.Kaydet(mesaj);
-            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
+            uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla, DestekIndirmesi), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
                 () => WindowsIdentity.GetCurrent().Name, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"));
             uzakDestek.GorunumDegisti += DestekGoster;
@@ -129,6 +129,7 @@ namespace KartOnar
                 "Kodu yalnızca eğitmeninle paylaş." :
                 "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
             DurumuUygula();
+            log.Adlandir(oturum.SonTeshis?.Manifest);
             destekMesaji = baslat ? "Tünel hazırlanıyor…" : "Kapatılıyor…";
             if (baslat) BaglantiyiGoster();
             DestekGoster();
@@ -160,6 +161,7 @@ namespace KartOnar
                 ekran.Bitir();
                 if (!IsDisposed)
                 {
+                    ilerleme.Style = ProgressBarStyle.Marquee;
                     DestekGoster();
                     if (!baslat && uzakDestek.Durum?.Acik != false) bilgi.Text = "Kapatma doğrulanamadı. Erişim açık olabilir.";
                     DurumuUygula();
@@ -224,7 +226,7 @@ namespace KartOnar
                                 Onariliyor(adim.Ad);
                             }),
                             adim: AdimiGoster,
-                            indirme: IndirmeyiGoster,
+                            indirme: OnarimIndirmesi,
                             kalpAtisi: sure => AdimiGoster(IlerlemeHesabi.GecenMetni(sure)),
                             teshisGuncellendi: s => Arayuzde(() => Listele(s.Satirlar)));
                         lock (bildirim) bildirim.AddRange(sonuc.Bildirimler);
