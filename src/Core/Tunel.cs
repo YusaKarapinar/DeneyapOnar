@@ -3,12 +3,31 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace KartOnar
 {
     internal static class Tunel
     {
         internal const string Alan = @"(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com";
+
+        /// <summary>cloudflared dosyasını doğrulanmış olarak hazırlar ve yolunu döndürür.</summary>
+        internal static string ProgramiHazirla(IOnarimOrtami ortam, Manifest manifest, Action<string> log,
+            Action<IndirmeDurumu> indirme, CancellationToken iptal)
+        {
+            // Satırlar SSH adımları bitince yazılır; gerçek saatler süre satırının metnindedir.
+            PaketDeposu depo = null;
+            depo = new PaketKaynagi(manifest, ortam, log, durum =>
+            {
+                // Flaştan kopyalama indirme gibi gösterilmez.
+                if (depo.Cevrimdisi) return;
+                if (indirme == null || durum.Son) log(durum.Metin);
+                indirme?.Invoke(durum);
+            }, sureSatiri: GunlukSatiri.IndirmeSaatleri).Depo(iptal);
+            var exe = depo.Al(manifest.Bul("cloudflared"));
+            if (indirme != null) log(GunlukSatiri.Dogrulandi(exe));
+            return exe;
+        }
 
         public static string TunelUrlAyristir(string logMetni)
         {
@@ -18,6 +37,13 @@ namespace KartOnar
 
         public static bool Gecerli(string adres) =>
             Regex.IsMatch(adres ?? "", @"\Ahttps://" + Alan + @"\z");
+
+        /// <summary>
+        /// Kayıtlı adresi yalnız dosya makul boydaysa ve tünel çalışıyorsa verir, yoksa null.
+        /// v0.11.0 ve öncesinde tünel hizmet değil, zamanlanmış görevdi; hizmet çalışmıyorsa göreve bakılır.
+        /// </summary>
+        public static string KayitliAdres(long boyut, Func<bool> hizmetCalisiyor, Func<bool> eskiGorevCalisiyor, Func<string> oku) =>
+            boyut > 0 && boyut <= 100 && (hizmetCalisiyor() || eskiGorevCalisiyor()) ? oku() : null;
 
         public static string SshKomutu(string hostname, string kullanici)
         {

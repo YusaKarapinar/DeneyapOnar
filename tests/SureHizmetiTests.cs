@@ -26,7 +26,7 @@ Start-Sleep -Seconds 3
         var basladi = Path.Combine(dizin, "basladi.txt");
         var gunluk = Path.Combine(dizin, "logs", "destek-hizmeti.log");
         string Gunluk() => File.Exists(gunluk) ? File.ReadAllText(gunluk) : "günlük yok";
-        var sure = new SureHizmeti(ad);
+        var sure = GercekSure(ad, dizin);
         var hizmet = new WindowsHizmeti(ad, TimeSpan.FromMinutes(1));
         try
         {
@@ -46,7 +46,8 @@ Start-Sleep -Seconds 3
 
             // Süreç ölürse hizmet yöneticisi yeniden başlatır; süre korunur ve destek erken kapanmaz.
             DestekTests.PowerShell($"Stop-Process -Id {surec} -Force");
-            Bekle(() => hizmet.CalisiyorMu() && HizmetSureci(ad) != surec, 60, Gunluk);
+            // Duran hizmetin süreç numarası 0'dır; yeni süreç sayılmaz. Durum, yeni süreç görüldükten sonra okunur.
+            Bekle(() => HizmetSureci(ad) is var yeniSurec && yeniSurec != "0" && yeniSurec != surec && hizmet.CalisiyorMu(), 60, Gunluk);
             Assert.Equal(yeni.LocalDateTime, sure.BitisOku());
             System.Threading.Thread.Sleep(3000);
             Assert.False(File.Exists(gunluk));

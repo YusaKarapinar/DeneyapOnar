@@ -306,10 +306,10 @@ public class DestekTests
         Assert.Contains(".LocalDateTime.AddMinutes(2)", betik);
         var aciklama = System.Text.RegularExpressions.Regex.Match(betik, "-Description '([^']+)'").Groups[1].Value;
         var tetik = bitis.LocalDateTime.AddMinutes(2);
-        Assert.Equal(bitis.LocalDateTime, WindowsSshOrtami.GorevBitisi(aciklama, tetik));
+        Assert.Equal(bitis.LocalDateTime, new SureGorevi(aciklama, tetik).Bitis);
         // Eski sürümün ve pilotun görevinde açıklama yoktur; tetikleme anı bitiştir.
-        Assert.Equal(tetik, WindowsSshOrtami.GorevBitisi(null, tetik));
-        Assert.Equal(tetik, WindowsSshOrtami.GorevBitisi("", tetik));
+        Assert.Equal(tetik, new SureGorevi(null, tetik).Bitis);
+        Assert.Equal(tetik, new SureGorevi("", tetik).Bitis);
     }
 
     [Theory]
@@ -321,8 +321,8 @@ public class DestekTests
         var acilis = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
         var bitis = acilis.AddHours(2);
         const long acilisTik = 1000000;
-        Assert.Equal(acilis.AddMinutes(beklenen).ToLocalTime(), SureHizmeti.Bitis(bitis.Ticks,
-            acilisTik + 7200000, acilis.AddMinutes(saatFarki), acilisTik));
+        Assert.Equal(acilis.AddMinutes(beklenen).ToLocalTime(), DestekSuresi.YerelBitis(
+            new BitisKaydi(bitis.Ticks, acilisTik + 7200000), acilis.AddMinutes(saatFarki), acilisTik));
     }
 
     [Fact]
