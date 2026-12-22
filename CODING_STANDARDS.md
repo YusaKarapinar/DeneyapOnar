@@ -5,3 +5,4 @@
 - Değişen her sözleşme golden’ını **Davranış farkları** bölümünde gerekçelendirin.
 - `CanliGunluk` tarafından ayrıştırılan her satırı üreticinin sabiti veya biçimlendirme yardımcısıyla oluşturun.
 - Kullanıcıya görünen metinleri Türkçe yazın ve uygulamadaki terimleri koruyun.
+- Arayüzdeki sakin durum gösterimini (ör. takılı olmayan kart) CLI çıkış kodu ve JSON sözleşmesinden ayrı tutun. Arayüz değişikliği bu sözleşmeyi değiştirmesin.
