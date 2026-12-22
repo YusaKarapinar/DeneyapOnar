@@ -249,7 +249,7 @@ def main():
             return 0
         while True:
             for i, g in enumerate(liste, 1):
-                print(f"{i:3}) {g.zaman}  {(g.kimlik or "-")[:8]:8}  {max(1, g.boyut // 1024):5} KB  {g.kaynak}")
+                print(f"{i:3}) {g.zaman}  {(g.kimlik or '-')[:8]:8}  {max(1, g.boyut // 1024):5} KB  {g.kaynak}")
             yanit = baglan.sor(f"Hangisi? (1-{len(liste)}, çıkmak için Enter): ")
             if not yanit:
                 return 0
