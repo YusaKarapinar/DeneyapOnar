@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace KartOnar
@@ -31,12 +32,33 @@ $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatterie
 $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
 ";
 
+        private const string bitisBasi = "Destek bitisi: ";
+
+        /// <summary>Süre görevindeki gerçek bitiş, yerel saatle. Görev yoksa null.</summary>
+        internal static DateTime? GorevBitisi(dynamic zamanlayici)
+        {
+            try
+            {
+                var gorev = zamanlayici.GetFolder(@"\").GetTask("KartOnar-SSH-Sure");
+                return GorevBitisi((string)gorev.Definition.RegistrationInfo.Description, (DateTime)gorev.NextRunTime);
+            }
+            catch (COMException) { return null; }
+            catch (FileNotFoundException) { return null; }
+        }
+
+        // Eski sürüm ve pilot görevi açıklama yazmaz ve tam bitişte tetiklenir.
+        internal static DateTime? GorevBitisi(string aciklama, DateTime tetik) =>
+            aciklama != null && aciklama.StartsWith(bitisBasi, StringComparison.Ordinal) &&
+            DateTime.TryParse(aciklama.Substring(bitisBasi.Length), CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var bitis) ? bitis.ToLocalTime() : tetik;
+
+        // Süre görevi yedektir. Hizmetle aynı anda çalışmasın diye gerçek bitişten iki dakika sonra tetiklenir.
         internal static string KapanisGorevleriBetigi(string betik, DateTimeOffset bitis)
         {
             string zaman = bitis.UtcDateTime.ToString("o", CultureInfo.InvariantCulture);
-            return @"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime
+            return @"$son = [DateTimeOffset]::Parse('" + zaman + @"',[CultureInfo]::InvariantCulture).LocalDateTime.AddMinutes(2)
 " + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null";
+Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force -Description '" + bitisBasi + zaman + "' | Out-Null";
         }
 
         internal static string GecisBetigi(string betik)

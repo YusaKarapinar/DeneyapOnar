@@ -278,6 +278,70 @@ public class DestekTests
         Assert.Contains("KartOnar-SSH-Sure", gorev);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SureYenilenemezseDestekKapatilirVeIlkHataBildirilir(bool kapatmaHatasi)
+    {
+        var ortam = new SahteSsh();
+        var log = new List<string>();
+        var destek = new UzakDestek(ortam, log.Add);
+        destek.Ac();
+        ortam.Anlik.HizmetAcik = true;
+        ortam.Anlik.Bitis = DateTime.Now.AddMinutes(10);
+        ortam.Sira.Clear();
+        ortam.GorevHatasi = true;
+        ortam.KapatmaHatasi = kapatmaHatasi;
+        var hata = Assert.Throws<InvalidOperationException>(destek.Ac);
+        Assert.Contains("hizmet kurulamadı", hata.Message);
+        Assert.Equal("betik görev betik kapat", string.Join(" ", ortam.Sira));
+        Assert.Equal(kapatmaHatasi, log.Exists(s => s.StartsWith(GunlukSatiri.KapatmaHatasi(""))));
+    }
+
+    [Fact]
+    public void GorevdekiYedekPayiGercekBitiseEklenmez()
+    {
+        var bitis = new DateTimeOffset(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
+        var betik = WindowsSshOrtami.KapanisGorevleriBetigi("kapat.ps1", bitis);
+        Assert.Contains(".LocalDateTime.AddMinutes(2)", betik);
+        var aciklama = System.Text.RegularExpressions.Regex.Match(betik, "-Description '([^']+)'").Groups[1].Value;
+        var tetik = bitis.LocalDateTime.AddMinutes(2);
+        Assert.Equal(bitis.LocalDateTime, WindowsSshOrtami.GorevBitisi(aciklama, tetik));
+        // Eski sürümün ve pilotun görevinde açıklama yoktur; tetikleme anı bitiştir.
+        Assert.Equal(tetik, WindowsSshOrtami.GorevBitisi(null, tetik));
+        Assert.Equal(tetik, WindowsSshOrtami.GorevBitisi("", tetik));
+    }
+
+    [Theory]
+    [InlineData(0, 120)]
+    [InlineData(-300, -180)] // Saat beş saat geri alındı; sayaç iki saatin dolduğu anı korur.
+    [InlineData(60, 120)] // Saat ileri alındı; duvar saati önce dolar.
+    public void SaatGeriAlinincaDestekUzamaz(int saatFarki, int beklenen)
+    {
+        var acilis = new DateTime(2026, 12, 22, 12, 0, 0, DateTimeKind.Utc);
+        var bitis = acilis.AddHours(2);
+        const long acilisTik = 1000000;
+        Assert.Equal(acilis.AddMinutes(beklenen).ToLocalTime(), SureHizmeti.Bitis(bitis.Ticks,
+            acilisTik + 7200000, acilis.AddMinutes(saatFarki), acilisTik));
+    }
+
+    [Fact]
+    public async Task SurenKapatmaBeklenirBitmezseHataVerilir()
+    {
+        var yol = Path.GetTempFileName();
+        try
+        {
+            var kilit = new FileStream(yol, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.Throws<TimeoutException>(() => KapatmaKilidi.Bekle(yol, TimeSpan.FromMilliseconds(300)));
+            var bekleyen = Task.Run(() => KapatmaKilidi.Bekle(yol, TimeSpan.FromSeconds(10)));
+            await Task.Delay(300);
+            Assert.False(bekleyen.IsCompleted);
+            kilit.Dispose();
+            await bekleyen.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally { File.Delete(yol); }
+    }
+
     private sealed class Baglanti : TcpConnectionInformation
     {
         public override IPEndPoint LocalEndPoint => new(IPAddress.Any, 22);
@@ -520,6 +584,7 @@ public class DestekTests
         public bool DuvarKapali;
         public bool KapatmaHatasi;
         public bool KokGuvenilmez;
+        public bool GorevHatasi;
         public bool GecisHatasi;
         public int MsiKodu;
         public bool AyarVar { get; private set; }
@@ -574,6 +639,7 @@ public class DestekTests
         public void KapanisGorevleriniKaydet(string betik, DateTimeOffset bitis)
         {
             Sira.Add("görev");
+            if (GorevHatasi) throw new InvalidOperationException("hizmet kurulamadı");
             Gorevler.Add((betik, bitis));
         }
 

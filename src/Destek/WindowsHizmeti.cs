@@ -14,10 +14,11 @@ namespace KartOnar
     /// </summary>
     internal sealed class WindowsHizmeti
     {
-        private const uint YoneticiBaglan = 0x1;
+        private const uint YoneticiBaglan = 0x1, HizmetOlustur = 0x2, Silme = 0x10000;
         private const uint AyarOku = 0x1, AyarDegistir = 0x2, DurumOku = 0x4, BagimliOku = 0x8, Baslatma = 0x10, Durdurma = 0x20;
         private const uint Durdu = 1, Basliyor = 2, Duruyor = 3, Calisiyor = 4;
-        private const uint Degismez = 0xFFFFFFFF, ElleBaslat = 3;
+        private const uint Degismez = 0xFFFFFFFF, OtomatikBaslat = 2, ElleBaslat = 3;
+        private const uint AyriSurec = 0x10, OlagandisiHata = 1, HataEylemleri = 2, YenidenBaslatEylemi = 1;
         private const int HizmetYok = 1060, ZatenCalisiyor = 1056, ZatenDurdu = 1062, Siliniyor = 1072;
         private const int KucukTampon = 122, DahaFazlaVeri = 234;
         private static readonly TimeSpan BagimliSiniri = TimeSpan.FromSeconds(30);
@@ -39,6 +40,96 @@ namespace KartOnar
             var kod = AyarOkuma(out var yol);
             if (kod != 0) throw Hata("yolu okunamadı", kod);
             return yol;
+        }
+
+        public bool CalisiyorMu()
+        {
+            using (var hizmet = Ac(DurumOku, out var kod))
+            {
+                if (kod == HizmetYok) return false;
+                if (kod != 0) throw Hata("açılamadı", kod);
+                return Oku(hizmet).Durum == Calisiyor;
+            }
+        }
+
+        /// <summary>LocalSystem hesabıyla çalışan hizmeti kaydeder. Aynı adlı silinen hizmet kaybolana kadar bekler.</summary>
+        /// <param name="komut">Tırnaklı exe yolu ve argümanlar.</param>
+        /// <param name="cokunceBaslat">Süreç durduruldu bildirmeden ölürse hizmet yöneticisi beş saniye sonra yeniden başlatır.</param>
+        public void Kur(string komut, bool otomatik, bool cokunceBaslat)
+        {
+            var saat = Stopwatch.StartNew();
+            using (var yonetici = OpenSCManager(null, null, YoneticiBaglan | HizmetOlustur))
+            {
+                if (yonetici.IsInvalid) throw Hata("kurulamadı", Marshal.GetLastWin32Error());
+                while (true)
+                {
+                    // Yeniden başlatma eylemi için Baslatma yetkisi de gerekir.
+                    using (var hizmet = CreateService(yonetici, ad, ad, AyarDegistir | Baslatma, AyriSurec,
+                        otomatik ? OtomatikBaslat : ElleBaslat, OlagandisiHata, komut, null, IntPtr.Zero, null, null, null))
+                    {
+                        var kod = hizmet.IsInvalid ? Marshal.GetLastWin32Error() : 0;
+                        if (kod == 0)
+                        {
+                            if (cokunceBaslat) CokunceBaslat(hizmet);
+                            return;
+                        }
+                        // Buradaki 1072 OpenSSH kurulumuyla ilgili değildir; Hata() iletisi kullanılmaz.
+                        if (kod != Siliniyor || saat.Elapsed.TotalSeconds >= 10)
+                            throw new InvalidOperationException(ad + " hizmeti kurulamadı. " +
+                                new Win32Exception(kod).Message + " (kod " + kod + ")" + (kod == Siliniyor
+                                    ? " Hizmetler veya Görev Yöneticisi penceresi açıksa kapatıp yeniden deneyin." : ""),
+                                new Win32Exception(kod));
+                    }
+                    Thread.Sleep(100);
+                }
+            }
+        }
+
+        private void CokunceBaslat(HizmetTutamaci hizmet)
+        {
+            var eylem = Marshal.AllocHGlobal(8);
+            try
+            {
+                Marshal.WriteInt32(eylem, (int)YenidenBaslatEylemi);
+                Marshal.WriteInt32(eylem, 4, 5000);
+                var eylemler = new HataEylemi { SifirlamaSuresi = 86400, Adet = 1, Eylemler = eylem };
+                if (!ChangeServiceConfig2(hizmet, HataEylemleri, ref eylemler))
+                    throw Hata("yeniden başlatma ayarı yazılamadı", Marshal.GetLastWin32Error());
+            }
+            finally { Marshal.FreeHGlobal(eylem); }
+        }
+
+        /// <summary>Hizmeti durdurup siler. Yoksa bir şey yapmaz.</summary>
+        /// <param name="sureciBekle">Durdu bildiren hizmetin süreci sürüyorsa çıkmasını da bekler.</param>
+        public void Kaldir(bool sureciBekle = false)
+        {
+            using (var hizmet = Ac(DurumOku | Durdurma | Silme, out var kod))
+            {
+                if (kod == HizmetYok) return;
+                if (kod != 0) throw Hata("açılamadı", kod);
+                using (var surec = sureciBekle ? Surec(hizmet) : null)
+                {
+                    if (Oku(hizmet).Durum != Durdu) DurdurVeBekle(hizmet);
+                    if (!DeleteService(hizmet))
+                    {
+                        kod = Marshal.GetLastWin32Error();
+                        if (kod != Siliniyor) throw Hata("kaldırılamadı", kod);
+                    }
+                    if (surec != null && !surec.WaitForExit((int)sinir.TotalMilliseconds))
+                        throw new TimeoutException(ad + " hizmetinin süreci " + KomutPolitikasi.SureMetni(sinir) +
+                            " içinde bitmedi. Biraz sonra yeniden deneyin.");
+                }
+            }
+        }
+
+        // Durmuş hizmetin süreç kimliği 0'dır.
+        private Process Surec(HizmetTutamaci hizmet)
+        {
+            if (!QueryServiceStatusEx(hizmet, 0, out var durum, (uint)Marshal.SizeOf<HizmetSureci>(), out _))
+                throw Hata("süreci okunamadı", Marshal.GetLastWin32Error());
+            if (durum.SurecNo == 0) return null;
+            try { return Process.GetProcessById((int)durum.SurecNo); }
+            catch (ArgumentException) { return null; }
         }
 
         /// <summary>Çalışmıyorsa veya yoksa bir şey yapmaz. Bağımlı hizmetleri de durdurur (Stop-Service -Force).</summary>
@@ -226,6 +317,13 @@ namespace KartOnar
             public uint Tur, Durum, Denetimler, CikisKodu, OzelKod, Asama, Ipucu;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HizmetSureci
+        {
+            public HizmetDurumu Durum;
+            public uint SurecNo, Bayraklar;
+        }
+
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct BagimliHizmet
         {
@@ -244,6 +342,26 @@ namespace KartOnar
             public IntPtr Bagimliliklar, Hesap, GorunenAd;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HataEylemi
+        {
+            public uint SifirlamaSuresi;
+            public IntPtr Ileti, Komut;
+            public uint Adet;
+            public IntPtr Eylemler;
+        }
+
+        [DllImport("advapi32.dll", EntryPoint = "CreateServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern HizmetTutamaci CreateService(HizmetTutamaci yonetici, string ad, string gorunenAd, uint yetki,
+            uint tur, uint baslangic, uint hataDenetimi, string yol, string grup, IntPtr etiket, string bagimliliklar,
+            string hesap, string parola);
+
+        [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfig2W", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool ChangeServiceConfig2(HizmetTutamaci hizmet, uint tur, ref HataEylemi bilgi);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool DeleteService(HizmetTutamaci hizmet);
+
         [DllImport("advapi32.dll", EntryPoint = "OpenSCManagerW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern HizmetTutamaci OpenSCManager(string makine, string veritabani, uint yetki);
 
@@ -255,6 +373,10 @@ namespace KartOnar
 
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool QueryServiceStatus(HizmetTutamaci hizmet, out HizmetDurumu durum);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool QueryServiceStatusEx(HizmetTutamaci hizmet, uint duzey, out HizmetSureci durum, uint boyut,
+            out uint gereken);
 
         [DllImport("advapi32.dll", EntryPoint = "QueryServiceConfigW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool QueryServiceConfig(HizmetTutamaci hizmet, IntPtr tampon, uint boyut, out uint gereken);

@@ -17,7 +17,6 @@
     <Reference Include="System.ServiceProcess" />
     <EmbeddedResource Include="Destek/OpenSSH.msi" LogicalName="OpenSSH.msi" />
     <EmbeddedResource Include="Destek/yerel.ps1" LogicalName="yerel.ps1" />
-    <EmbeddedResource Include="Destek/tunel.ps1" LogicalName="tunel.ps1" />
     <EmbeddedResource Include="Destek/kapat.ps1" LogicalName="kapat.ps1" />
     <EmbeddedResource Include="Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
     <Reference Include="System.IO.Compression" />
@@ -25,6 +24,8 @@
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Runtime.Serialization" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
+    <!-- Hizmet exe'si önce derlenir, sonra kaynak olarak gömülür. -->
+    <ProjectReference Include="../hizmet/KartOnar.Hizmet.csproj" ReferenceOutputAssembly="false" OutputItemType="EmbeddedResource" LogicalName="KartOnar-Destek.exe" />
   </ItemGroup>
   <Target Name="OpenSshDogrula" BeforeTargets="PrepareForBuild">
     <PropertyGroup>

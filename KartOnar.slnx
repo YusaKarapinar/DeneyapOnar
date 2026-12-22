@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="hizmet/KartOnar.Hizmet.csproj" />
     <Project Path="src/KartOnar.csproj" />
   </Folder>
   <Folder Name="/tests/">

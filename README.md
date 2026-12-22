@@ -114,7 +114,7 @@ Eğitmen bilgisayarına `cloudflared` kurun. Çıktıdaki adresin `https://` son
 ssh -o ProxyCommand="cloudflared access ssh --hostname ornek.trycloudflare.com" hesap@ornek.trycloudflare.com
 ~~~
 
-Çalışan tünelde süre yenileme adresi ve bağlantıyı korur. Tünel görevi ilk başlatmadan en geç altı saat sonra durur. Yeni tünel için varsayılan protokol `auto` olur. Pilot ağda karşılaştırmak için desteği kapatıp `--uzak-destek ac --protokol http2` kullanın. Farklı Wi-Fi ağları arasında canlı doğrulama henüz yapılmadı.
+Çalışan tünelde süre yenileme adresi ve bağlantıyı korur. Tünel, destek süresi dolunca SSH ile birlikte kapanır. Yeni tünel için varsayılan protokol `auto` olur. Pilot ağda karşılaştırmak için desteği kapatıp `--uzak-destek ac --protokol http2` kullanın. Farklı Wi-Fi ağları arasında canlı doğrulama henüz yapılmadı.
 
 Arayüz, açık bir tüneli ilk gördüğünde ve tünel adresi değişince bilgisayar adını, Windows hesap adını, tünel adresini, atölye numarasını, kurulum kimliğini ve kapanış zamanını log kutusuna gönderir. Kayıt `scripts/tunel-kod.ps1` biçimindedir; numara, kimlik ve kapanış zamanı ek alanlardır. Dönen altı karakterli kod “Uzak destek” penceresinde görünür. Eğitmen kodu bu pencereden veya log kutusunun `/liste` ucundan alır ve `python3 -I scripts/baglan.py <KOD>` ile bağlanır. Süre yenileme yeni kayıt oluşturmaz. Kodu bilen herkes bu bilgileri 7 gün okuyabilir. Gönderim başarısız olursa destek açık kalır, pencerede “Kod alınamadı, adresi kullan.” yazar ve uygulama aynı adres için yeniden denemez. Destek kapanınca kod pencereden silinir, ancak kayıt `/liste` sonucunda kalır. Bir bilgisayar için en yeni kaydı kullanın. Komut satırındaki `--uzak-destek` kayıt göndermez ve kod yazdırmaz.
 
@@ -190,4 +190,4 @@ Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve in
 
 Onarım öncesinde profil ve sistem sürücülerinin boş alanı seçilen hedeflerin tahmini ihtiyacıyla karşılaştırılır. Yetersiz alan onarımı durdurur. Gereken alanın 1,3 katından az yer kaldığında uyarıyla devam edilir. Loglar ProgramData\KartOnar\logs altındadır.
 
-Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Flaş belleği çıkardıktan sonra da iki görevin çalıştığını doğrulayın.
+Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Enerji tasarrufu açıkken tünelin açıldığını ve sürenin sonunda desteğin kapandığını doğrulayın. Flaş belleği çıkardıktan sonra da `KartOnar-SSH-Destek` hizmetinin ve iki yedek görevin çalıştığını doğrulayın.
