@@ -69,7 +69,7 @@ namespace KartOnar
                 var adaylar = oturum.SonTeshis?.Satirlar.Where(x => x.TopluUygun).Select(x => x.Ad).ToArray();
                 if (adaylar != null && adaylar.Length > 0) await Calistir(OnarimHedefi.Tumu(), adaylar);
             };
-            numaraDugmesi.Click += (s, e) => NumarayiDegistir();
+            numaraDugmesi.Click += (s, e) => NumarayiGir();
             iptal.Click += (s, e) =>
             {
                 ekran.IptalEt();

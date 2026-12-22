@@ -48,7 +48,7 @@ namespace KartOnar
             Assert.Equal(beklenen, AtolyeBilgisi.NumaraCoz(metin));
 
         [Fact]
-        public void KimlikBirKezUretilirVeNumaraDegisinceKorunur()
+        public void KimlikVeNumaraBirKezYazilir()
         {
             Assert.Null(Dosya().Oku().Kimlik);
             var ilk = Dosya().KimlikHazirla();
@@ -57,10 +57,11 @@ namespace KartOnar
             Assert.Equal(ilk.Kimlik, Dosya().KimlikHazirla().Kimlik);
 
             Dosya().NumaraYaz(12);
-            Dosya().NumaraYaz(13);
+            Assert.Throws<InvalidOperationException>(() => Dosya().NumaraYaz(13));
+            Assert.Throws<InvalidOperationException>(() => Dosya().NumaraYaz(12));
             var son = Dosya().KimlikHazirla();
-            Assert.Equal((13, ilk.Kimlik), (son.Numara, son.Kimlik));
-            Assert.Equal("PC 13 · Kimlik " + ilk.Kimlik.Substring(0, 8), son.Metin);
+            Assert.Equal((12, ilk.Kimlik), (son.Numara, son.Kimlik));
+            Assert.Equal("PC 12 · Kimlik " + ilk.Kimlik.Substring(0, 8), son.Metin);
             Assert.Equal(new[] { yol }, Directory.GetFiles(dizin));
             Assert.Throws<ArgumentOutOfRangeException>(() => Dosya().NumaraYaz(1000));
         }
