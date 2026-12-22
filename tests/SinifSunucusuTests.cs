@@ -232,6 +232,94 @@ public sealed class SinifSunucusuTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*", SearchOption.AllDirectories));
     }
 
+    private static string TunelHazirla(OnarimOrtami o, Action<IndirmeDurumu> indirme, CancellationToken iptal = default) =>
+        Tunel.ProgramiHazirla(o, o.Liste, s => o.Log(s), indirme, iptal);
+
+    [Fact]
+    public void TunelProgramiSiniftanAlinirIlerlemeVeSureYazilir()
+    {
+        using var o = new OnarimOrtami();
+        var paket = o.Liste.Bul("cloudflared");
+        var veri = o.Dosyalar[new Uri(paket.url)];
+        Sun(paket.sha256, veri);
+        o.Sinif = Sunucu();
+        o.Indirmede = _ => Assert.Fail("Sınıftan alınan dosya internetten istendi.");
+        var durumlar = new List<IndirmeDurumu>();
+        var exe = TunelHazirla(o, durumlar.Add);
+        Assert.Equal(veri, File.ReadAllBytes(exe));
+        Assert.True(Assert.Single(durumlar).Son);
+        Assert.Collection(o.Gunluk,
+            s => Assert.Equal(GunlukSatiri.SiniftanIndiriliyor("cloudflared-windows-amd64.exe"), s),
+            s => Assert.Equal(durumlar[0].Metin, s),
+            s => Assert.StartsWith(GunlukSatiri.SureBasi + "Tünel programı • yerel ağ, ", s),
+            s => Assert.Equal(GunlukSatiri.Dogrulandi(exe), s));
+        var gunluk = new CanliGunluk(o.Liste);
+        o.Gunluk.ForEach(s => gunluk.Ekle(s));
+        Assert.Equal("✓ cloudflared sınıf sunucusundan indirildi ve doğrulandı", gunluk.YeniOzet());
+
+        // Hazır dosya için ağ yeniden aranmaz.
+        Assert.Equal(exe, TunelHazirla(o, durumlar.Add));
+        Assert.Equal(1, arama);
+    }
+
+    [Fact]
+    public void TunelProgramiBozukAktarimdaNedeniYazipInterneteDoner()
+    {
+        using var o = new OnarimOrtami();
+        var paket = o.Liste.Bul("cloudflared");
+        Sun(paket.sha256, [9, 9]);
+        o.Sinif = Sunucu();
+        var exe = TunelHazirla(o, _ => { });
+        Assert.Equal(o.Dosyalar[new Uri(paket.url)], File.ReadAllBytes(exe));
+        Assert.Equal(exe, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(exe))));
+        Assert.Collection(o.Gunluk,
+            s => Assert.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi, s),
+            s => Assert.StartsWith("İndirme • ", s),
+            s => Assert.Equal(GunlukSatiri.SiniftanAlinamadi("cloudflared-windows-amd64.exe", "SHA256 uyuşmuyor."), s),
+            s => Assert.StartsWith(GunlukSatiri.SureBasi + "Tünel programı • yerel ağ, ", s),
+            s => Assert.Equal(GunlukSatiri.Indiriliyor(new Uri(paket.url)), s),
+            s => Assert.StartsWith("İndirme • ", s),
+            s => Assert.StartsWith(GunlukSatiri.SureBasi + "Tünel programı • internet, ", s),
+            s => Assert.Equal(GunlukSatiri.Dogrulandi(exe), s));
+        var gunluk = new CanliGunluk(o.Liste);
+        o.Gunluk.ForEach(s => gunluk.Ekle(s));
+        Assert.Equal("✓ cloudflared indirildi ve doğrulandı", gunluk.YeniOzet());
+    }
+
+    [Fact]
+    public void TunelProgramiIptalindeYarimDosyaSilinirInternetDenenmez()
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        var paket = o.Liste.Bul("cloudflared");
+        Sun(paket.sha256, o.Dosyalar[new Uri(paket.url)], Tur.Durgun);
+        o.Sinif = Sunucu(60000);
+        o.Indirmede = _ => Assert.Fail("İptalden sonra internet denendi.");
+        o.Log = s =>
+        {
+            o.Gunluk.Add(s);
+            if (s.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi)) iptal.CancelAfter(200);
+        };
+        var saat = Stopwatch.StartNew();
+        Assert.Throws<OperationCanceledException>(() => TunelHazirla(o, _ => { }, iptal.Token));
+        Assert.True(saat.Elapsed < TimeSpan.FromSeconds(30));
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*", SearchOption.AllDirectories));
+        Assert.DoesNotContain(o.Gunluk, s => s.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi));
+    }
+
+    [Fact]
+    public void TunelProgramiFlastaAgiAramazIndirmeGostermez()
+    {
+        using var o = new OnarimOrtami();
+        var paket = o.Liste.Bul("cloudflared");
+        Directory.CreateDirectory(o.PayloadDizini);
+        File.WriteAllBytes(Path.Combine(o.PayloadDizini, Path.GetFileName(new Uri(paket.url).AbsolutePath)), o.Dosyalar[new Uri(paket.url)]);
+        o.Sinif = Sunucu();
+        var exe = TunelHazirla(o, _ => Assert.Fail("Flaştan kopyalama indirme gibi gösterildi."));
+        Assert.Equal(0, arama);
+        Assert.Equal(new[] { GunlukSatiri.Dogrulandi(exe) }, o.Gunluk);
+    }
+
     [Fact]
     public void AraclarStagingeKonurKuruluVeHazirOlanIstenmez()
     {
