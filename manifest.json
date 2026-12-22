@@ -87,35 +87,40 @@
       "version": "5.8-arduino12",
       "url": "https://downloads.arduino.cc/tools/ctags/ctags-5.8-arduino12-windows_amd64.tar.gz",
       "archiveFileName": "ctags-5.8-arduino12-windows_amd64.tar.gz",
-      "sha256": "c0ea4b3d5ed57ef91762ee0b80dc2e77add2e6161db9a219c35386660e4c2934"
+      "sha256": "c0ea4b3d5ed57ef91762ee0b80dc2e77add2e6161db9a219c35386660e4c2934",
+      "size": 150760
     },
     {
       "name": "dfu-discovery",
       "version": "0.1.2",
       "url": "https://downloads.arduino.cc/discovery/dfu-discovery/dfu-discovery_v0.1.2_Windows_64bit.zip",
       "archiveFileName": "dfu-discovery_v0.1.2_Windows_64bit.zip",
-      "sha256": "5ef334c4d566b0033c229c28b2b401bc98bad70d5c25e3027c038aa3cde0d10f"
+      "sha256": "5ef334c4d566b0033c229c28b2b401bc98bad70d5c25e3027c038aa3cde0d10f",
+      "size": 2282491
     },
     {
       "name": "mdns-discovery",
       "version": "1.1.0",
       "url": "https://downloads.arduino.cc/discovery/mdns-discovery/mdns-discovery_v1.1.0_Windows_64bit.zip",
       "archiveFileName": "mdns-discovery_v1.1.0_Windows_64bit.zip",
-      "sha256": "20a96d21dbc711710a23bc36ec86f906df172f66b0f8d23d9e4f72ebea44a24d"
+      "sha256": "20a96d21dbc711710a23bc36ec86f906df172f66b0f8d23d9e4f72ebea44a24d",
+      "size": 3322320
     },
     {
       "name": "serial-discovery",
       "version": "1.5.2",
       "url": "https://downloads.arduino.cc/discovery/serial-discovery/serial-discovery_v1.5.2_Windows_64bit.zip",
       "archiveFileName": "serial-discovery_v1.5.2_Windows_64bit.zip",
-      "sha256": "53173e898c3bb1b548e1dd6fae663771c9d0b68c91eee9ea8b75f395048c0511"
+      "sha256": "53173e898c3bb1b548e1dd6fae663771c9d0b68c91eee9ea8b75f395048c0511",
+      "size": 2302288
     },
     {
       "name": "serial-monitor",
       "version": "0.15.0",
       "url": "https://downloads.arduino.cc/monitor/serial-monitor/serial-monitor_v0.15.0_Windows_64bit.zip",
       "archiveFileName": "serial-monitor_v0.15.0_Windows_64bit.zip",
-      "sha256": "005202ade1bcc5fd4b3c721a4b865f8608eef4d58518a82d43c67abfc52cdf4f"
+      "sha256": "005202ade1bcc5fd4b3c721a4b865f8608eef4d58518a82d43c67abfc52cdf4f",
+      "size": 2564561
     }
   ],
   "otherCandidates": [

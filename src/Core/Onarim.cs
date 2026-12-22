@@ -37,6 +37,8 @@ namespace KartOnar
         private readonly Action<TimeSpan> kalpAtisi;
         private readonly Action<IndirmeDurumu> indirme;
         public bool YenidenBaslat { get; private set; }
+        // Yalnız test: üst dizinler kilitlenip denetlendikten sonra, hedef açılmadan hemen önce çağrılır.
+        internal Action<string> KopyaOncesi { get; set; }
 
         public OnarimMotoru(Profil profil, Manifest manifest, ISistem sistem, IKomut komut,
             IOnarimOrtami ortam, Func<string, bool> sor, Action<string> log, bool etkilesimli,
@@ -189,14 +191,18 @@ namespace KartOnar
         {
             Yollar.BaglantiEngelle(kaynak);
             Yollar.Yazilabilir(profil, hedef);
-            PaketDeposu.Dogrula(kaynak, sha);
-            if (File.Exists(hedef))
+            // Öğrenci denetimden sonra üst dizini bağlantıya çeviremesin.
+            using (new HedefKilidi(hedef))
             {
-                try { PaketDeposu.Dogrula(hedef, sha); return; }
-                catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
+                PaketDeposu.Dogrula(kaynak, sha);
+                if (File.Exists(hedef))
+                {
+                    try { PaketDeposu.Dogrula(hedef, sha); return; }
+                    catch (InvalidDataException) { islem.Al(hedef, Path.Combine(YedekKoku(), Path.GetFileName(hedef))); }
+                }
+                HedefKilidi.Kopyala(kaynak, hedef, KopyaOncesi);
+                PaketDeposu.Dogrula(hedef, sha);
             }
-            File.Copy(kaynak, hedef);
-            PaketDeposu.Dogrula(hedef, sha);
         }
 
         private void CevrimdisiHazirla(string staging, YedekIslemi islem, CancellationToken iptal)
@@ -278,7 +284,7 @@ namespace KartOnar
             if (paket.id != "deneyap:esp32") return null;
             var yol = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "package_index.json"));
             if (!File.Exists(yol)) return null;
-            using (var akim = File.OpenRead(yol)) return KartDizini.Oku(akim);
+            using (var akim = File.OpenRead(yol)) return KartDizini.Oku(akim, manifest.Bul("arduino:avr"));
         }
 
         // arduino-cli staging'de özeti tutan arşivi yeniden indirmez, tutmayanı silip indirir
@@ -288,6 +294,7 @@ namespace KartOnar
             if (!ortam.Sinif.Var(iptal)) return;
             try
             {
+                if (!kart.Guvenilir) log(GunlukSatiri.SiniftanAlinamadi("kart araçları", "Kart dizini manifestteki özetle uyuşmuyor."));
                 foreach (var arac in kart.GerekenAraclar(AnaDizin(paket), manifest.builtinTools))
                 {
                     iptal.ThrowIfCancellationRequested();

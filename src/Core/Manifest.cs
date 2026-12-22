@@ -13,6 +13,13 @@ namespace KartOnar
         public string[] usb;
     }
 
+    /// <summary>arduino-cli'nin kendiliğinden kurduğu aracın sabitlenmiş Windows arşivi.</summary>
+    public sealed class YerlesikArac
+    {
+        public string name, version, archiveFileName, sha256;
+        public long? size;
+    }
+
     public sealed class Kart
     {
         public string name, chip;
@@ -24,7 +31,7 @@ namespace KartOnar
         public string logUrl;
         public string[] kutuphaneler;
         public Paket[] packages;
-        public KartDizini.Arac[] builtinTools;
+        public YerlesikArac[] builtinTools;
         public Kart[] boards, otherCandidates;
         private Kart[] Adaylar => boards.Concat(otherCandidates ?? Array.Empty<Kart>()).ToArray();
 
@@ -50,6 +57,11 @@ namespace KartOnar
                     (p.inf != null && (!Regex.IsMatch(p.inf, @"\A[A-Za-z0-9_.-]+\.inf\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
                         p.usb == null || p.usb.Length == 0 || p.usb.Any(x => !UsbGecerli(x)))))
                     throw new InvalidDataException("Geçersiz paket: " + p.id);
+
+            foreach (var a in m.builtinTools ?? Array.Empty<YerlesikArac>())
+                if (!new[] { a.name, a.version, a.archiveFileName }.All(KartDizini.SadeAd) ||
+                    !Regex.IsMatch(a.sha256 ?? "", @"\A[0-9a-fA-F]{64}\z") || a.size <= 0)
+                    throw new InvalidDataException("Geçersiz yerleşik araç: " + a.name);
 
             foreach (var b in m.Adaylar)
             {

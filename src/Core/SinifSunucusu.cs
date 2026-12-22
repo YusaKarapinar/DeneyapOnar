@@ -17,23 +17,30 @@ namespace KartOnar
         internal const string Soru = "KartOnar/1?", Yanit = "KartOnar/1!";
         private const int AramaMs = 2000;
         private const long BoyutSiniri = 1L << 30;
-        // Her durgunluk süresinde en az bu kadar veri gelmezse aktarım durmuş sayılır.
-        private const long EnAzBayt = 256 * 1024;
+        // Okulun yavaş kablosuz ağı yaklaşık 1 MB/sn verir. Anlık hız bunun dörtte birine, ortalama yarısına inebilir.
+        // En büyük paket (706 MB) 1 MB/sn'de yaklaşık 12 dakika sürer, sınırı yaklaşık 23 dakikadır.
+        private const long EnAzAnlikHiz = 256 * 1024, EnAzOrtalamaHiz = 512 * 1024;
+        private const int BaslangicPayiSn = 30;
         private const int HataSiniri = 2;
 
         private readonly Func<CancellationToken, IPEndPoint> ara;
         private readonly int durgunlukMs;
+        private readonly Func<long, TimeSpan> sureSiniri;
         private IPEndPoint uc;
         private bool arandi;
         private int hataSayisi;
 
         public SinifSunucusu() : this(iptal => Ara(new IPEndPoint(IPAddress.Broadcast, Port), GecerliYanit, iptal)) { }
 
-        internal SinifSunucusu(Func<CancellationToken, IPEndPoint> ara, int durgunlukMs = 20000)
+        internal SinifSunucusu(Func<CancellationToken, IPEndPoint> ara, int durgunlukMs = 20000,
+            Func<long, TimeSpan> sureSiniri = null)
         {
+            this.sureSiniri = sureSiniri ?? SureSiniri;
             this.ara = ara;
             this.durgunlukMs = durgunlukMs;
         }
+
+        internal static TimeSpan SureSiniri(long bayt) => TimeSpan.FromSeconds(BaslangicPayiSn + (double)bayt / EnAzOrtalamaHiz);
 
         internal bool Var(CancellationToken iptal)
         {
@@ -96,6 +103,12 @@ namespace KartOnar
                 hata.Response.Dispose();
                 throw new FileNotFoundException("Dosya sunucuda hazır değil.");
             }
+            catch (TimeoutException)
+            {
+                // Yavaş sunucu her dosyada aynı süreyi yeniden kaybettirir.
+                hataSayisi = HataSiniri;
+                throw;
+            }
             catch (Exception)
             {
                 hataSayisi++;
@@ -111,8 +124,11 @@ namespace KartOnar
             istek.Proxy = null;
             istek.AllowAutoRedirect = false;
             istek.KeepAlive = false;
-            istek.Timeout = durgunlukMs;
-            istek.ReadWriteTimeout = durgunlukMs;
+            // Süreyi aşağıdaki kesici yönetir; bunlar yalnız yedektir.
+            istek.Timeout = durgunlukMs * 2;
+            istek.ReadWriteTimeout = durgunlukMs * 2;
+            var enAzBayt = EnAzAnlikHiz * durgunlukMs / 1000;
+            var saat = Stopwatch.StartNew();
             HttpWebResponse yanit = null;
             using (var kesici = CancellationTokenSource.CreateLinkedTokenSource(iptal))
             // Bekleyen okuma her çatıda çözülsün diye istekle birlikte yanıt da kapatılır.
@@ -126,18 +142,26 @@ namespace KartOnar
                     if (yanit.StatusCode != HttpStatusCode.OK || toplam <= 0 || toplam > (boyut ?? BoyutSiniri))
                         throw new InvalidDataException("Yanıt veya dosya boyutu geçersiz.");
                     long onceki = 0;
+                    var sinir = sureSiniri(toplam);
+                    // Her pencerede yeterli veri gelmeli ve aktarım toplam sınırı aşmamalı; hangisi önce dolarsa keser.
+                    void PencereAc()
+                    {
+                        var kalan = Math.Min((sinir - saat.Elapsed).TotalMilliseconds, durgunlukMs);
+                        kesici.CancelAfter((int)Math.Max(kalan, 0));
+                    }
+                    PencereAc();
                     using (var kaynak = yanit.GetResponseStream())
                         IndirmeDurumu.Kopyala(kaynak, hedef, toplam, iptal, bildir, (alinan, son) =>
                         {
                             if (alinan > toplam || (son && alinan != toplam)) throw new EndOfStreamException("Aktarım yarıda kaldı.");
-                            if (alinan < toplam && alinan - onceki < EnAzBayt) return;
+                            if (alinan < toplam && alinan - onceki < enAzBayt) return;
                             onceki = alinan;
-                            kesici.CancelAfter(durgunlukMs);
+                            PencereAc();
                         });
                 }
                 catch (Exception) when (kesici.IsCancellationRequested && !iptal.IsCancellationRequested)
                 {
-                    throw new IOException("Veri akışı durdu.");
+                    throw new TimeoutException("Aktarım durdu veya çok yavaş.");
                 }
                 finally
                 {
