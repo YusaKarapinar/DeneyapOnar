@@ -42,6 +42,8 @@ namespace KartOnar
             var istek = (HttpWebRequest)WebRequest.Create(url);
             istek.UserAgent = "KartOnar/" + MevcutSurum;
             istek.AllowAutoRedirect = false;
+            // Sürüm listesi sıkıştırılınca yaklaşık onda birine iner; exe boyutu ilerleme için olduğu gibi kalır.
+            if (url.Host == "api.github.com") istek.AutomaticDecompression = DecompressionMethods.GZip;
             istek.Timeout = istek.ReadWriteTimeout = 10000;
             try
             {
