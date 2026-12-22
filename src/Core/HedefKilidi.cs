@@ -89,7 +89,10 @@ namespace KartOnar
         {
             using (var kilit = new HedefKilidi(dosya))
             {
-                if (File.Exists(kilit.yol)) OgeSil(kilit.yol, kilit.gercekDizin, null);
+                if (!File.Exists(kilit.yol)) return;
+                try { OgeSil(kilit.yol, kilit.gercekDizin, null); }
+                // Denetimden sonra başka süreç silmiş olabilir.
+                catch (IOException) when (!File.Exists(kilit.yol)) { }
             }
         }
 
@@ -214,6 +217,10 @@ namespace KartOnar
 
         private static void Sil(SafeFileHandle oge, string yol)
         {
+            // DELETE | POSIX_SEMANTICS: başka süreç öğeyi açık tutsa da ad hemen kalkar, üst dizin silinebilir.
+            uint bayrak = 3;
+            if (SetFileInformationByHandle(oge, 21, ref bayrak, 4)) return;
+            // Eski Windows ve FAT desteklemez.
             byte sil = 1;
             if (!SetFileInformationByHandle(oge, 4, ref sil, 1)) throw Hata(yol);
         }
@@ -239,6 +246,10 @@ namespace KartOnar
         // FileDispositionInfo (4): tek baytlık BOOLEAN.
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetFileInformationByHandle(SafeFileHandle dosya, int sinif, ref byte bilgi, uint boyut);
+
+        // FileDispositionInfoEx (21): bayraklar.
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetFileInformationByHandle(SafeFileHandle dosya, int sinif, ref uint bilgi, uint boyut);
 
         // FileBasicInfo (0): dört zaman, öznitelik ve dolgu.
         [DllImport("kernel32.dll", SetLastError = true)]

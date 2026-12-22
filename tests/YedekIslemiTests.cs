@@ -216,16 +216,38 @@ public sealed class YedekIslemiTests : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
         var dis = Directory.CreateDirectory(Path.Combine(kok, "dış")).FullName;
+        var tek = Directory.CreateDirectory(Path.Combine(Kaynak, "tek")).FullName;
+        File.WriteAllText(Path.Combine(tek, "belge"), "tek");
         int deneme = 0;
         new YedekIslemi(Profil, s => Assert.DoesNotContain("temizlenemedi", s), true, (ad, yeni) =>
         {
-            Assert.False(SinifSunucusuTests.Cevir(Path.GetDirectoryName(yeni), dis));
-            deneme++;
+            var dizin = Path.GetDirectoryName(yeni);
+            if (Path.GetFileName(dizin) == "tek")
+            {
+                // İlk öğe daha yazılmadı; dizinin boş kalmasını yalnız tutucu dosya önler.
+                Assert.StartsWith(".kilit-", Path.GetFileName(Assert.Single(Directory.GetFileSystemEntries(dizin))));
+                Assert.False(SinifSunucusuTests.Cevir(dizin, dis));
+                deneme++;
+            }
             File.Copy(ad, yeni);
         }).Al(Kaynak, Hedef);
-        Assert.Equal(2, deneme);
+        Assert.Equal(1, deneme);
         Tam(Hedef);
+        Assert.Equal("tek", File.ReadAllText(Path.Combine(Hedef, "tek", "belge")));
         Assert.Empty(Directory.GetFileSystemEntries(dis));
+    }
+
+    [Fact]
+    public void BaskaSurecteAcikDosyaDizininSilinmesiniEngellemez()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var dizin = Directory.CreateDirectory(Path.Combine(kok, "açık")).FullName;
+        var dosya = Path.Combine(dizin, "belge");
+        File.WriteAllText(dosya, "x");
+        using var ust = HedefKilidi.Sabitle(kok);
+        using (new FileStream(dosya, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            HedefKilidi.OgeSil(dizin, ust.GercekDizin, gercek => HedefKilidi.OgeSil(dosya, gercek, null));
+        Assert.False(Directory.Exists(dizin));
     }
 
     [Fact]
