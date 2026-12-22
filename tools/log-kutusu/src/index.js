@@ -110,7 +110,7 @@ async function yukle(request, env, origin) {
     });
     if (izin.status === 409) continue;
     if (izin.status !== 201) return hata(izin.status);
-    const { bilgisayar, surum, teshis = [] } = paket;
+    const { bilgisayar, surum, numara, kimlik, teshis = [] } = paket;
     const metadata = {
       kod,
       bilgisayar,
@@ -118,6 +118,8 @@ async function yukle(request, env, origin) {
       zaman: new Date().toISOString(),
       boyut,
       hataSayisi: teshis.filter((s) => s.durum === "Hata").length,
+      ...(numara != null && { numara }),
+      ...(kimlik != null && { kimlik }),
     };
     await env.LOGS.put("log:" + kod, json, { expirationTtl: hafta, metadata });
     return Response.json(

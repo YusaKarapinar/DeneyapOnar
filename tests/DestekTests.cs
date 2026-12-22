@@ -507,7 +507,7 @@ public class DestekTests
         Assert.Equal(GunlukSatiri.DestekBitti(false), log[^1]);
     }
 
-    private sealed class SahteSsh : ISshOrtami
+    internal sealed class SahteSsh : ISshOrtami
     {
         public readonly List<string> Sira = new();
         public readonly List<(string Betik, DateTimeOffset Bitis)> Gorevler = new();
@@ -613,9 +613,12 @@ public class DestekTests
 
         public void SshDizininiSertlestir(Action durdur) => Sira.Add("izin");
 
+        public string YazilanAyar { get; private set; }
+
         public void AyarVeAnahtarYaz(Func<string, string, string> ayarla, string anahtar, Func<string> hizmetYolu)
         {
-            Assert.Contains("PasswordAuthentication no", ayarla(Ayar, "yöneticiler"));
+            YazilanAyar = ayarla(Ayar, "yöneticiler");
+            Assert.Contains("PasswordAuthentication no", YazilanAyar);
             Assert.Equal(UzakDestek.Anahtar, anahtar);
             Assert.Equal(Path.GetFullPath("sshd.exe"), hizmetYolu());
             Sira.Add("ayar");

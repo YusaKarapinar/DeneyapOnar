@@ -14,6 +14,8 @@ namespace KartOnar
         private readonly string kodDosyasi;
         private readonly Action<string> etkinAdim;
         private readonly Action<IndirmeDurumu> indirme;
+        private readonly Func<AtolyeBilgisi> atolye;
+        private readonly Func<DateTimeOffset, string> duyuru;
         private readonly EgitmenBaglantisi egitmen;
         private readonly TunelKoduDurumu kod = new TunelKoduDurumu();
         private int okumaSirasi;
@@ -25,8 +27,11 @@ namespace KartOnar
         public UzakDestekOturumu(Func<Action<string>, ISshOrtami> ortamOlustur, Action<string> kaydet,
             Func<TcpConnectionInformation[]> baglantilar,
             Func<ILogAktarici> aktarici, Func<string> kimlik, string kodDosyasi,
-            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null)
+            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null,
+            Func<AtolyeBilgisi> atolye = null, Func<DateTimeOffset, string> duyuru = null)
         {
+            this.atolye = atolye;
+            this.duyuru = duyuru;
             this.etkinAdim = etkinAdim;
             this.indirme = indirme;
             this.ortamOlustur = ortamOlustur;
@@ -55,7 +60,7 @@ namespace KartOnar
 
         public bool Degistir(bool baslat)
         {
-            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme);
+            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru);
             if (baslat) islem.Ac(); else islem.Kapat();
             kaydet(GunlukSatiri.DestekBitti(baslat));
             return islem.YenidenBaslat;
@@ -91,7 +96,7 @@ namespace KartOnar
                 if (!yeni.Acik) egitmen.Guncelle(false, kaydet);
                 var istek = kod.Guncelle(yeni.Acik, yeni.TunelAdresi, kodDosyasi);
                 // HTTP yanıtını beklemek sonraki SSH okumasını veya kapatmayı geciktirmesin.
-                if (istek.HasValue) KodIslemi = KodAl(yeni.TunelAdresi, istek.Value);
+                if (istek.HasValue) KodIslemi = KodAl(yeni.TunelAdresi, yeni.Bitis, istek.Value);
             }
             catch (Exception hata)
             {
@@ -106,14 +111,14 @@ namespace KartOnar
             GorunumDegisti?.Invoke();
         }
 
-        private async Task KodAl(string adres, int sira)
+        private async Task KodAl(string adres, DateTime? bitis, int sira)
         {
             string sonuc = null;
             string mesaj;
             try
             {
                 sonuc = await Task.Run(() => Tunel.KodAl(aktarici(),
-                    Tunel.Olustur(Environment.MachineName, adres, kimlik())));
+                    Tunel.Olustur(Environment.MachineName, adres, kimlik(), atolye?.Invoke(), bitis)));
                 mesaj = GunlukSatiri.DestekKodu(sonuc);
             }
             catch (Exception hata) { mesaj = GunlukSatiri.DestekKoduYok(Tunel.Neden(hata)); }

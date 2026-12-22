@@ -11,7 +11,7 @@
 Bu görüntü yerleşim ve görsel dil için esas alınır. Ağ bilgileri, saatler ve disk alanı örnektir. Sürümler çalışma anındaki verilerden okunur. İlk taslaktaki 760 × 580 pencere, büyük simgeye ayrılmış renkli sütun ve gizlenen teşhis listesi kaldırıldı. Kullanıcı mevcut işlevlerin aynı anda görünmesini seçti.
 
 - Standart Windows başlık çubuğu korunur. Başlangıçta 96 DPI'da 1120 × 732 piksel pencere hedeflenir. Görselde içerik 1120 × 700 pikseldir. Gerçek çerçeve ölçüleri Windows'tan alınır. Pencere yeniden boyutlandırılabilir.
-- Lacivert üst şeritte solda devre kartı simgesi ve KartOnar yazısı, ortada bilgisayar adı, Wi-Fi ve IPv4 bilgileri, sağda destek durumu ve işlemleri bulunur. Okunamayan ağ bilgisi “Bilinmiyor” olarak gösterilir.
+- Lacivert üst şeritte solda devre kartı simgesi ve KartOnar yazısı, ortada bilgisayar adı, Wi-Fi ve IPv4 bilgileri, sağda destek durumu ve işlemleri bulunur. Okunamayan ağ bilgisi “Bilinmiyor” olarak gösterilir. Markanın yanında “Numara gir” veya “PC 12” düğmesi bulunur (issue #93).
 - Sol panel kullanılabilir genişliğin %60'ını, sağdaki işlem günlüğü %40'ını alır. Daralınca günlük kendiliğinden alta geçer. “Alta al” ve “Yana al” seçenekleri yoktur.
 - Alt şeritte solda uygulama sürümü, sağda “Sorun bildir” bulunur. Güncelleme varsa sürümün yanında “Güncelle” görünür.
 - Açık gri zemin (#F1F5FA), beyaz paneller, ince ayırıcılar ve koyu lacivert (#142844) ana düğme kullanılır. Düğme köşeleri 10 piksel yuvarlatılır. Ana düğmenin solunda işlem simgesi bulunur. Yazı tipi Inter'dir. Onaylanan yoğun düzende ana başlık yaklaşık 23, satır adları 14–15, ikincil bilgiler 13 pikseldir.

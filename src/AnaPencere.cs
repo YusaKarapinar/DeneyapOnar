@@ -253,7 +253,9 @@ namespace KartOnar
             MinimumSize = new Size(640, 580);
             ClientSize = new Size(1120, 700);
 
-            foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir }) Bicim(b);
+            foreach (var b in new[] { ac, kapat, guncelle, gonder, kopyala, iptal, bildir, numaraDugmesi }) Bicim(b);
+            numaraDugmesi.Font = Yazi(13);
+            numaraDugmesi.Anchor = AnchorStyles.Left;
             Bicim(hepsi, true);
             iptal.ForeColor = Color.Firebrick;
             var marka = Etiket("KartOnar");
@@ -280,7 +282,7 @@ namespace KartOnar
             kartDurumu.Margin = new Padding(12, 4, 4, 4);
             marka.ForeColor = adres.ForeColor = destekBilgi.ForeColor = Color.White;
             var ust = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Mavi, Padding = new Padding(16, 10, 16, 10) };
-            ust.Controls.AddRange(new Control[] { marka, adres, kartDurumu, destekBilgi, ac, kapat });
+            ust.Controls.AddRange(new Control[] { marka, numaraDugmesi, adres, kartDurumu, destekBilgi, ac, kapat });
             ust.ClientSizeChanged += (s, e) => adres.MaximumSize = new Size(Math.Max(1, ust.ClientSize.Width / 3), 0);
             ust.Layout += (s, e) =>
             {
@@ -405,7 +407,7 @@ namespace KartOnar
         private void DurumuUygula()
         {
             bool etkin = ekran.AnaDugmelerEtkin;
-            ac.Enabled = kapat.Enabled = bildir.Enabled = etkin;
+            ac.Enabled = kapat.Enabled = bildir.Enabled = numaraDugmesi.Enabled = etkin;
             hepsi.Enabled = ekran.HepsiEtkin;
             guncelle.Enabled = ekran.GuncelleEtkin;
             guncelle.Text = ekran.GuncelleMetni;

@@ -20,6 +20,13 @@ export function gecerli(p) {
     metin(p.log) &&
     (p.windows == null || metin(p.windows)) &&
     (p.commit == null || metin(p.commit)) &&
+    // Eski sürümler bu üç alanı göndermez.
+    (p.numara == null ||
+      (Number.isInteger(p.numara) && p.numara >= 1 && p.numara <= 999)) &&
+    (p.kimlik == null ||
+      (metin(p.kimlik) && /^[0-9a-f]{32}$/.test(p.kimlik))) &&
+    (p.bitis == null ||
+      (Number.isInteger(p.bitis) && p.bitis > 0 && p.bitis < 1e12)) &&
     (!("teshis" in p) ||
       (Array.isArray(p.teshis) &&
         p.teshis.every(

@@ -69,6 +69,10 @@
   </section>
   <script>
     const eleman = (id) => document.getElementById(id);
+    const etiket = (p) =>
+      (p.numara ? "PC " + p.numara + " • " : "") +
+      p.bilgisayar +
+      (p.kimlik ? " • " + p.kimlik.slice(0, 8) : "");
     const hata = (e) => (eleman("durum").textContent = e.message);
     async function oku(url, headers) {
       const r = await fetch(url, { headers });
@@ -91,7 +95,7 @@
       if (location.pathname !== "/") {
         const p = await (await oku("?format=json")).json();
         eleman("detay").hidden = false;
-        eleman("baslik").textContent = p.bilgisayar + " • " + p.surum;
+        eleman("baslik").textContent = etiket(p) + " • " + p.surum;
         eleman("log").textContent = p.log;
         eleman("kopyala").onclick = () =>
           navigator.clipboard.writeText(p.log).catch(hata);
@@ -116,7 +120,7 @@
             const li = document.createElement("li"),
               a = document.createElement("a");
             a.href = "/log/" + p.kod;
-            a.textContent = p.bilgisayar + " • " + p.kod;
+            a.textContent = etiket(p) + " • " + p.kod;
             li.append(
               a,
               new Date(p.zaman).toLocaleString("tr") +

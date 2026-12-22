@@ -201,13 +201,16 @@ namespace KartOnar
         private readonly Func<DateTimeOffset> saat;
         private readonly Action<string> etkinAdim;
         private readonly Action<IndirmeDurumu> indirme;
+        private readonly Func<DateTimeOffset, string> duyuru;
         public bool YenidenBaslat { get; private set; }
 
         /// <param name="etkinAdim">Yapılan adımın ekranda gösterilecek adını alır. Günlüğe yazılmaz.</param>
         /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
+        /// <param name="duyuru">Kapanış zamanı için sshd sürüm satırına eklenecek metni verir. Null ise eklenmez.</param>
         public UzakDestek(ISshOrtami ortam, Action<string> log, Func<DateTimeOffset> saat = null,
-            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null)
+            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null, Func<DateTimeOffset, string> duyuru = null)
         {
+            this.duyuru = duyuru;
             this.etkinAdim = etkinAdim ?? (_ => { });
             this.indirme = indirme;
             this.ortam = ortam;
@@ -395,7 +398,8 @@ namespace KartOnar
                     ortam.HizmetiBaslat();
                     if (!ortam.AyarVar) throw new FileNotFoundException("sshd başlatıldı ancak sshd_config oluşmadı.");
                 });
-                Adim("Anahtar, ACL ve sshd_config denetimi", ayarAdimi, () => ortam.AyarVeAnahtarYaz(Ayarla, Anahtar, HizmetYolu));
+                Adim("Anahtar, ACL ve sshd_config denetimi", ayarAdimi, () => ortam.AyarVeAnahtarYaz(
+                    (metin, grup) => AtolyeDuyurusu.Ekle(Ayarla(metin, grup), duyuru?.Invoke(Bitis(saat()))), Anahtar, HizmetYolu));
                 Adim("TCP 22 erişimini yerel ağla sınırla", duvarAdimi, ortam.YerelAgKuraliniAyarla);
                 Adim("Açılış ve süre görevlerini kaydet", "Kapanış görevleri kaydediliyor…", () => Gorevler(betik));
                 Adim("SSH hizmetini yeniden başlat", "SSH hizmeti yeniden başlatılıyor…", ortam.HizmetiYenidenBaslat);

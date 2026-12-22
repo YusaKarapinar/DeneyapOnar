@@ -133,6 +133,14 @@ Açılışta cloudflared dosyası SSH adımlarıyla aynı anda hazırlanır. Tü
 
 sshd hizmeti `WindowsHizmeti` ile doğrudan hizmet yöneticisinden sorgulanır, başlatılır ve durdurulur. Bekleme ve bağımlı hizmet kuralları `Start-Service`, `Stop-Service` ve `Restart-Service` ile aynıdır. `kapat.ps1` güvenlik duvarı kurallarını tek sorguda okur. Tünel, kural ve sshd bölümleri birbirinin hatasından etkilenmez. Bunlardan biri hata verirse TCP 22 engeli ve kapanış görevleri yerinde kalır, böylece kapatma yeniden denenebilir. Adın bulunamaması dışındaki sorgu hataları da kapatma hatası sayılır. Adım süreleri `Kapatma sureleri` ve `Tunel sureleri` satırlarında görünür.
 
+Atölye numarası ve bağlanma (issue #93) aşağıdaki kurallara uyar.
+
+- Numara ve rastgele kurulum kimliği korumalı kökteki `atolye.txt` dosyasındadır. Güvenilmeyen veya bozuk içerik yok sayılır, geçici okuma hatası dosyayı ezmez.
+- Öğrenci bilgisayarında yeni dinleyici açılmaz. Destek açılırken `sshd_config` başına `VersionAddendum KartOnar/1 …` satırı yazılır. sshd bu metni bağlantının ilk satırında gönderir. Görünürlük mevcut SSH kuralıyla aynıdır: yalnız destek açıkken ve yalnız LocalSubnet.
+- Süre yenileme sshd’yi yeniden başlatmaz, bu nedenle duyurudaki kapanış zamanı alt sınırdır.
+- Ağdan gelen numara, ad, hesap ve kimlik güvenilmezdir. `scripts/baglan.py` bunları biçimle denetler ve SSH’ı argüman listesiyle çalıştırır. Duyuru taklit edilebilir. Kimliğe bağlı `HostKeyAlias`, ilk onaydan sonra farklı anahtarlı bir sunucuyu reddeder.
+- Numara ve kimlik ham günlüğe yazılmaz, yalnız gönderilen paketin alanlarıdır. Bu nedenle GitHub bildirimine girmez.
+
 ### 6.1 Ön koşul
 
 Kod yazmadan önce eğitmen laptopundan, aynı Wi-Fi'daki bir atölye PC'sine `ping` atılmalıdır. Ping gitmiyorsa modemde AP isolation veya misafir ağı açıktır ve SSH planı değişir.

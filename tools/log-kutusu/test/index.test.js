@@ -77,6 +77,37 @@ it("isteğe bağlı alanlar null olabilir", async () => {
   );
   expect(yanit.status).toBe(201);
 });
+it("numara ve kimlik listede ve kayıtta görünür", async () => {
+  const kimlik = "0123456789abcdef".repeat(2);
+  const kayit = { ...paket, numara: 12, kimlik, bitis: 1798000000 };
+  const { kod } = await (await post(JSON.stringify(kayit))).json();
+  expect(await (await get("/log/" + kod + "?format=json")).json()).toEqual(
+    kayit,
+  );
+  const eski = await (await post(JSON.stringify(paket))).json();
+  const yanit = await get("/liste", { Authorization: "Bearer test" });
+  const liste = await yanit.json();
+  expect(liste.find((k) => k.kod === kod)).toMatchObject({
+    numara: 12,
+    kimlik,
+  });
+  expect(liste.find((k) => k.kod === eski.kod)).not.toHaveProperty("numara");
+  const bos = { ...paket, numara: null, kimlik: null, bitis: null };
+  expect((await post(JSON.stringify(bos))).status).toBe(201);
+});
+it.each([
+  { numara: 0 },
+  { numara: 1000 },
+  { numara: "12" },
+  { numara: 1.5 },
+  { kimlik: "x" },
+  { kimlik: 1 },
+  { bitis: 0 },
+  { bitis: 1e12 },
+  { bitis: "1798000000" },
+])("geçersiz atölye alanı %j", async (alan) => {
+  expect((await post(JSON.stringify({ ...paket, ...alan }))).status).toBe(400);
+});
 it("boyut", async () =>
   expect((await post("x".repeat(1048577))).status).toBe(413));
 it("kod doğrulaması", async () => {

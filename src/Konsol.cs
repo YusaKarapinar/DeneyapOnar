@@ -49,7 +49,7 @@ namespace KartOnar
                 oturum.Kaydet($"{Environment.MachineName} " + string.Join(" ", args));
                 if (secim.Islem == "--uzak-destek")
                 {
-                    var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz);
+                    var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz, duyuru: WindowsAtolye.Duyuru);
                     return destek.KomutCalistir(secim.Hedef, secim.Protokol);
                 }
 

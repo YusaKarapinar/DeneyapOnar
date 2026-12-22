@@ -13,6 +13,11 @@ namespace KartOnar
     {
         public string bilgisayar, surum, commit, windows, log;
         public Satir[] teshis;
+        /// <summary>Atölye numarası ve kurulum kimliği. Eski sürümlerde ve numara girilmemişse yoktur.</summary>
+        public int? numara;
+        public string kimlik;
+        /// <summary>Yalnız tünel kaydında: desteğin kapanacağı Unix zamanı.</summary>
+        public long? bitis;
         public sealed class Satir { public string ad, durum, mesaj; }
     }
 
@@ -48,7 +53,7 @@ namespace KartOnar
         {
             var json = Yaz(p);
             if (json.Length <= Sinir) return json;
-            var kopya = new LogPaketi { bilgisayar = p.bilgisayar, surum = p.surum, commit = p.commit, windows = p.windows, teshis = p.teshis };
+            var kopya = new LogPaketi { bilgisayar = p.bilgisayar, surum = p.surum, commit = p.commit, windows = p.windows, teshis = p.teshis, numara = p.numara, kimlik = p.kimlik, bitis = p.bitis };
             int alt = Math.Max(0, p.log.Length - Sinir), ust = p.log.Length;
             byte[] uygun = null;
             while (alt <= ust)

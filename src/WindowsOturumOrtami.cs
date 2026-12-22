@@ -15,7 +15,7 @@ namespace KartOnar
 
         internal static LogAktarimi LogAktarimiOlustur(Oturum oturum) =>
             new LogAktarimi(oturum, new HttpLogAktarici(oturum.SonTeshis?.Manifest?.logUrl),
-                KorumaliDizin.Kok, WindowsSistem.WindowsOku);
+                KorumaliDizin.Kok, WindowsSistem.WindowsOku, WindowsAtolye.Dosya.Oku());
 
         public List<string> CalismaDiziniHazirla(Action<string> adim)
         {
@@ -26,6 +26,8 @@ namespace KartOnar
                     adim?.Invoke(Oturum.SshTasiniyor);
                     return new UzakDestek(new WindowsSshOrtami(hazirlik.Add), hazirlik.Add).EskiAdlariGecir();
                 }, hazirlik.Add);
+            try { WindowsAtolye.Dosya.KimlikHazirla(); }
+            catch (Exception hata) { hazirlik.Add("Kurulum kimliği hazırlanamadı: " + hata.Message); }
             Yollar.BaglantiEngelle(LogDizini);
             Directory.CreateDirectory(LogDizini);
             try { LogKuyrugu.Temizle(LogDizini); }
