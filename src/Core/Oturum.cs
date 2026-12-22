@@ -120,13 +120,7 @@ namespace KartOnar
         {
             Giris = giris;
             Teshis = teshis;
-            var metin = new StringBuilder(giris);
-            foreach (var satir in teshis)
-                // Boş port teşhisi geçmişte hata sayılmasın. CLI kendi durum kodunu korur.
-                metin.AppendLine(satir.KartBekliyor && satir.Sonuc.PortAdlari?.Length == 0
-                    ? $"{satir.Ad} | Bilgi | {satir.Sonuc.Mesaj}"
-                    : GunlukSatiri.Teshis(satir.Ad, satir.Sonuc));
-            Satir = metin.ToString().TrimEnd('\r', '\n');
+            Satir = GunlukKaydi.Tarama(giris, teshis);
         }
 
         internal OturumLogu OzeteAl() => new OturumLogu(this);
@@ -215,7 +209,7 @@ namespace KartOnar
 
         public string Kaydet(string mesaj, bool onarimHatasi = false, bool ozetle = true)
         {
-            var kayit = new OturumLogu($"{ortam.Simdi():s} {mesaj}", onarimHatasi, ozetle);
+            var kayit = new OturumLogu(GunlukKaydi.Damgala(ortam.Simdi(), mesaj, onarimHatasi), onarimHatasi, ozetle);
             Kaydet(kayit);
             return kayit.Satir;
         }
@@ -272,7 +266,7 @@ namespace KartOnar
                 if (yeniLogDosyasi) yol = Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()));
                 lock (bellekLog) logYolu = yol;
                 if (hazirlik != null)
-                    foreach (var x in hazirlik) Kaydet(new OturumLogu($"{x.Zaman:s} {x.Satir}"));
+                    foreach (var x in hazirlik) Kaydet(new OturumLogu(GunlukKaydi.Damgala(x.Zaman, x.Satir)));
                 return true;
             }
             catch (Exception hata) when (!(hata is OperationCanceledException))
@@ -299,7 +293,7 @@ namespace KartOnar
 
         private OturumLogu TeshisKaydet((TeshisSonucu Teshis, string Giris) sonuc, bool ozetle)
         {
-            var kayit = new OturumLogu($"{ortam.Simdi():s} {sonuc.Giris}", sonuc.Teshis.Satirlar, ozetle);
+            var kayit = new OturumLogu(GunlukKaydi.Damgala(ortam.Simdi(), sonuc.Giris), sonuc.Teshis.Satirlar, ozetle);
             Kaydet(kayit);
             return kayit;
         }
@@ -329,10 +323,10 @@ namespace KartOnar
             }
             try
             {
-                metin.AppendLine($"{ortam.MakineAdi} KartOnar {ortam.UygulamaSurumu}");
+                metin.AppendLine(GunlukSatiri.TaramaBasligi(ortam.MakineAdi, ortam.UygulamaSurumu));
                 profil = ortam.ProfilBul(mesaj => metin.AppendLine(mesaj));
                 Olc("profil");
-                metin.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
+                metin.AppendLine(GunlukSatiri.HedefKullanici(profil.Ad, profil.Kok));
                 if (profil.YoneticiyeDonuldu)
                     SatirEkle(new TeshisSatiri("Profil", new Sonuc(Durum.Uyari,
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
@@ -385,7 +379,7 @@ namespace KartOnar
             if (SonTeshis.Manifest == null || SonTeshis.Profil == null)
                 return new OnarimOturumSonucu(SonTeshis, true, false, false, bildirimler);
 
-            Kaydet($"KartOnar {ortam.UygulamaSurumu} {ortam.MakineAdi} {SonTeshis.Profil.Ad} {SonTeshis.Profil.Kok}");
+            Kaydet(GunlukSatiri.OnarimBasligi(ortam.UygulamaSurumu, ortam.MakineAdi, SonTeshis.Profil.Ad, SonTeshis.Profil.Kok));
 
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();

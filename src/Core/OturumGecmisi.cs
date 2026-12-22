@@ -87,52 +87,41 @@ namespace KartOnar
         public static GecmisOturumu Ozetle(string yol, string icerik, DateTime dosyaZamani)
         {
             DateTime? ilk = null, son = null;
-            int ilkSorun = 0, sonSorun = 0, sonUyari = 0;
-            bool ilkTeshisBitti = false, teshisIci = false, destekAcildi = false, onarimYapildi = false;
-            int anlikSorun = 0, anlikUyari = 0;
+            int ilkSorun = 0, sonSorun = 0, sonUyari = 0, tarama = 0;
+            bool taramaIci = false, destekAcildi = false, onarimYapildi = false;
 
-            foreach (var ham in (icerik ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
+            foreach (var k in GunlukKaydi.Oku(icerik))
             {
-                if (string.IsNullOrWhiteSpace(ham)) continue;
-                TeknikGunluk.ZamanAyir(ham, out var zaman, out var satir);
-                if (zaman.HasValue)
+                if (!ilk.HasValue) ilk = k.Zaman;
+                son = k.Zaman ?? son;
+                if (k.Tur == KayitTuru.Teshis)
                 {
-                    if (!ilk.HasValue) ilk = zaman;
-                    son = zaman;
-                }
-
-                var parca = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
-                if (parca.Length == 3 && parca[0] == "COM portu" && parca[1] == "Bilgi") continue;
-                if (parca.Length == 3 && (parca[1] == "Tamam" || parca[1] == "Uyari" || parca[1] == "Hata"))
-                {
-                    if (!teshisIci) { teshisIci = true; anlikSorun = anlikUyari = 0; }
-                    if (parca[1] == "Hata") anlikSorun++;
-                    else if (parca[1] == "Uyari") anlikUyari++;
+                    if (!taramaIci)
+                    {
+                        taramaIci = true;
+                        tarama++;
+                        sonSorun = sonUyari = 0;
+                    }
+                    if (k.Onem == KayitOnemi.Hata) sonSorun++;
+                    else if (k.Onem == KayitOnemi.Uyari) sonUyari++;
+                    if (tarama == 1) ilkSorun = sonSorun;
                     continue;
                 }
+                // Tarama tek kayıttır; onu ancak damgalı bir satır bitirir.
+                if (k.Damgali) taramaIci = false;
 
-                if (teshisIci)
+                switch (k.Tur)
                 {
-                    if (!ilkTeshisBitti) { ilkSorun = anlikSorun; ilkTeshisBitti = true; }
-                    sonSorun = anlikSorun;
-                    sonUyari = anlikUyari;
-                    teshisIci = false;
+                    case KayitTuru.DestekAcildi:
+                    case KayitTuru.TunelAcilamadi:
+                        destekAcildi = true;
+                        break;
+                    case KayitTuru.Indiriliyor:
+                    case KayitTuru.SiniftanIndiriliyor:
+                    case KayitTuru.SurucuKuruldu:
+                        onarimYapildi = true;
+                        break;
                 }
-
-                if (satir.StartsWith("Uzak destek açıldı", StringComparison.Ordinal) ||
-                    satir.StartsWith(GunlukSatiri.TunelAcilamadi, StringComparison.Ordinal))
-                    destekAcildi = true;
-                if (satir.StartsWith("İndiriliyor ", StringComparison.Ordinal) ||
-                    satir.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi, StringComparison.Ordinal) ||
-                    satir.Contains(" sürücüsü ") && satir.EndsWith(" kuruldu.", StringComparison.Ordinal))
-                    onarimYapildi = true;
-            }
-
-            if (teshisIci)
-            {
-                if (!ilkTeshisBitti) { ilkSorun = anlikSorun; ilkTeshisBitti = true; }
-                sonSorun = anlikSorun;
-                sonUyari = anlikUyari;
             }
 
             var baslangic = ilk ?? dosyaZamani;
@@ -170,8 +159,7 @@ namespace KartOnar
         public static string OzetMetni(string icerik, Manifest manifest = null)
         {
             var canli = new CanliGunluk(manifest, ogrenci: true);
-            foreach (var satir in (icerik ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
-                if (!string.IsNullOrWhiteSpace(satir)) canli.Ekle(satir);
+            canli.OzeteEkle(GunlukKaydi.Oku(icerik));
             return canli.YeniOzet() ?? "";
         }
     }

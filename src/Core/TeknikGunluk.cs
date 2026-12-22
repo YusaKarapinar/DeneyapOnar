@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace KartOnar
 {
@@ -107,24 +106,6 @@ namespace KartOnar
 
     public static class TeknikGunluk
     {
-        private static readonly Regex CikisKalibi = new Regex(
-            @"^(?<ad>.+?)(?:\s+•\s+|\s+)çıkış\s+(?<kod>-?\d+|alınamadı)\s+•\s+(?<ms>\d+)\s+ms$",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-        private static readonly Regex BetikAdiKalibi = new Regex(
-            @"(?<ad>[A-Za-z0-9._-]+\.ps1)\b",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-        private static readonly Regex KomutBasiKalibi = new Regex(
-            @"^(?:""[^""]+""|\S+)(?:\.exe)?(?:\s|$)",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-        private static readonly string[] KomutAraclari =
-        {
-            "powershell", "pwsh", "pnputil", "expand", "msiexec", "arduino-cli",
-            "netsh", "takeown", "icacls", "sc.exe", "cloudflared", "cmd.exe", "schtasks"
-        };
-
         private sealed class Taslak
         {
             public string Baslik;
@@ -134,6 +115,7 @@ namespace KartOnar
             public long? SureMs;
             public int TeshisSayisi;
             public bool TeshisGrubu;
+            public bool KonsolGrubu;
             public bool KomutGrubu;
             public readonly List<TeknikSatir> Detaylar = new List<TeknikSatir>();
             public readonly StringBuilder Ham = new StringBuilder();
@@ -155,146 +137,85 @@ namespace KartOnar
         public static IReadOnlyList<TeknikAdim> Ayristir(string hamMetin)
         {
             if (string.IsNullOrWhiteSpace(hamMetin)) return Array.Empty<TeknikAdim>();
-            var satirlar = hamMetin.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             var taslaklar = new List<Taslak>();
             Taslak aktif = null;
 
-            foreach (var hamSatir in satirlar)
+            foreach (var k in GunlukKaydi.Oku(hamMetin))
             {
-                if (string.IsNullOrWhiteSpace(hamSatir)) continue;
-                var zamanli = ZamanAyir(hamSatir, out var zaman, out var icerik);
+                if (k.Tur == KayitTuru.Teshis || k.Tur == KayitTuru.KonsolTeshisi)
+                {
+                    // CLI'nin yinelediği sonuç ayrı durur ve sorunları ikinci kez saymaz.
+                    bool konsol = k.Tur == KayitTuru.KonsolTeshisi;
+                    if (aktif == null || !aktif.TeshisGrubu || aktif.KonsolGrubu != konsol)
+                    {
+                        aktif = YeniTaslak(taslaklar, "", konsol ? AdimDurumu.Bilgi : AdimDurumu.Tamam, k.Zaman);
+                        aktif.TeshisGrubu = true;
+                        aktif.KonsolGrubu = konsol;
+                    }
+                    aktif.Bitis = k.Zaman;
+                    aktif.TeshisSayisi++;
+                    aktif.Baslik = $"{(konsol ? "Konsol sonucu" : "Teşhis")} · {aktif.TeshisSayisi} kontrol";
+                    aktif.HamEkle(k.Ham);
+                    if (!konsol) aktif.DurumYukselt(AdimDurumuVer(k.Onem));
+                    EkleSatir(aktif, konsol ? GunlukEtiketi.Cikti : EtiketVer(k.Onem, GunlukEtiketi.Teshis),
+                        k.Konu + " — " + k.TeshisMesaji);
+                    continue;
+                }
 
                 // Zaman damgasız devam satırları (ör. uzun PowerShell betik gövdesi veya CLIXML çıktısı)
-                if (!zamanli)
+                if (!k.Damgali)
                 {
                     if (aktif == null)
                         aktif = YeniTaslak(taslaklar, "Günlük kaydı", AdimDurumu.Bilgi, null);
-                    aktif.HamEkle(hamSatir);
-                    var temiz = ClixmlAyikla(hamSatir);
-                    if (aktif.KomutGrubu && BetikGovdesiMi(hamSatir)) continue;
-                    if (!string.IsNullOrWhiteSpace(temiz))
-                    {
-                        var etiket = HataSatiriMi(temiz) ? GunlukEtiketi.Hata
-                            : UyariSatiriMi(temiz) ? GunlukEtiketi.Uyari : GunlukEtiketi.Cikti;
-                        if (etiket == GunlukEtiketi.Hata) aktif.DurumYukselt(AdimDurumu.Hata);
-                        else if (etiket == GunlukEtiketi.Uyari) aktif.DurumYukselt(AdimDurumu.Uyari);
-                        EkleSatir(aktif, etiket, KisaltCikti(temiz, etiket == GunlukEtiketi.Hata));
-                    }
+                    aktif.HamEkle(k.Ham);
+                    if (aktif.KomutGrubu && k.Tur == KayitTuru.BetikGovdesi) continue;
+                    CiktiEkle(aktif, k);
                     continue;
                 }
 
-                // 1. Teşhis satırları: "Ad | Durum | Mesaj"
-                var teshis = icerik.Split(new[] { " | " }, 3, StringSplitOptions.None);
-                if (teshis.Length == 3 && (teshis[1] == "Tamam" || teshis[1] == "Uyari" || teshis[1] == "Hata"))
+                if (k.Tur == KayitTuru.KomutSonu)
                 {
-                    if (aktif == null || !aktif.TeshisGrubu)
-                    {
-                        aktif = YeniTaslak(taslaklar, "Teşhis", AdimDurumu.Tamam, zaman);
-                        aktif.TeshisGrubu = true;
-                    }
-                    aktif.Bitis = zaman;
-                    aktif.TeshisSayisi++;
-                    aktif.Baslik = $"Teşhis · {aktif.TeshisSayisi} kontrol";
-                    aktif.HamEkle(hamSatir);
-                    var satirDurum = teshis[1] == "Hata" ? AdimDurumu.Hata
-                        : teshis[1] == "Uyari" ? AdimDurumu.Uyari : AdimDurumu.Tamam;
-                    aktif.DurumYukselt(satirDurum);
-                    var etiket = satirDurum == AdimDurumu.Hata ? GunlukEtiketi.Hata
-                        : satirDurum == AdimDurumu.Uyari ? GunlukEtiketi.Uyari : GunlukEtiketi.Teshis;
-                    EkleSatir(aktif, etiket, teshis[0] + " — " + teshis[2]);
-                    continue;
-                }
-
-                // 2. Komut bitiş satırı: "ad çıkış 0 • 123 ms"
-                var cikis = CikisKalibi.Match(icerik);
-                if (cikis.Success)
-                {
-                    var ad = cikis.Groups["ad"].Value.Trim();
-                    var kodMetin = cikis.Groups["kod"].Value;
-                    int.TryParse(kodMetin, NumberStyles.Integer, CultureInfo.InvariantCulture, out int kod);
-                    long.TryParse(cikis.Groups["ms"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long ms);
-                    bool basarisiz = kodMetin == "alınamadı" || (kod != 0 && kod != 259 && kod != 3010 && kod != 1641);
-
                     if (aktif == null || !aktif.KomutGrubu)
                     {
-                        aktif = YeniTaslak(taslaklar, ad, AdimDurumu.Tamam, zaman);
+                        aktif = YeniTaslak(taslaklar, k.Konu, AdimDurumu.Tamam, k.Zaman);
                         aktif.KomutGrubu = true;
                     }
-                    aktif.Bitis = zaman;
-                    aktif.SureMs = ms;
-                    aktif.HamEkle(hamSatir);
-                    if (basarisiz) aktif.DurumYukselt(AdimDurumu.Hata);
-                    var zamanAraligi = aktif.Baslangic.HasValue && zaman.HasValue
-                        ? $" · {aktif.Baslangic.Value:HH:mm:ss} – {zaman.Value:HH:mm:ss}" : "";
-                    EkleSatir(aktif, basarisiz ? GunlukEtiketi.Hata : GunlukEtiketi.Cikti,
-                        $"çıkış {kodMetin} · {TeknikAdim.SureBicimle(TimeSpan.FromMilliseconds(ms))}{zamanAraligi}");
+                    aktif.Bitis = k.Zaman;
+                    aktif.SureMs = k.SureMs;
+                    aktif.HamEkle(k.Ham);
+                    if (k.KomutBasarisiz) aktif.DurumYukselt(AdimDurumu.Hata);
+                    var zamanAraligi = aktif.Baslangic.HasValue
+                        ? $" · {aktif.Baslangic.Value:HH:mm:ss} – {k.Zaman.Value:HH:mm:ss}" : "";
+                    EkleSatir(aktif, k.KomutBasarisiz ? GunlukEtiketi.Hata : GunlukEtiketi.Cikti,
+                        $"çıkış {k.CikisKodu} · {TeknikAdim.SureBicimle(TimeSpan.FromMilliseconds(k.SureMs))}{zamanAraligi}");
                     aktif = null;
                     continue;
                 }
 
-                // 3. Komut başlangıcı
-                if (KomutSatiriMi(icerik))
+                if (k.Tur == KayitTuru.Komut)
                 {
-                    var kisaKomut = KomutuSadelestir(icerik);
-                    aktif = YeniTaslak(taslaklar, kisaKomut, AdimDurumu.Tamam, zaman);
+                    var kisaKomut = KomutuSadelestir(k.Metin);
+                    aktif = YeniTaslak(taslaklar, kisaKomut, AdimDurumu.Tamam, k.Zaman);
                     aktif.KomutGrubu = true;
-                    aktif.HamEkle(hamSatir);
+                    aktif.HamEkle(k.Ham);
                     EkleSatir(aktif, GunlukEtiketi.Komut, kisaKomut, monospace: true);
                     continue;
                 }
 
-                // 4. CLIXML veya açık hata satırı aktif komuta bağlıysa ekle
-                var temizIcerik = ClixmlAyikla(icerik);
-                if (aktif != null && aktif.KomutGrubu &&
-                    (icerik.Contains("#< CLIXML") || icerik.StartsWith("Komut çıktı akışı", StringComparison.Ordinal)))
+                if (k.Tur == KayitTuru.KomutCiktisi && aktif != null && aktif.KomutGrubu)
                 {
-                    aktif.Bitis = zaman;
-                    aktif.HamEkle(hamSatir);
-                    var etiket = HataSatiriMi(temizIcerik) ? GunlukEtiketi.Hata : GunlukEtiketi.Cikti;
-                    if (etiket == GunlukEtiketi.Hata) aktif.DurumYukselt(AdimDurumu.Hata);
-                    EkleSatir(aktif, etiket, KisaltCikti(temizIcerik, etiket == GunlukEtiketi.Hata));
+                    aktif.Bitis = k.Zaman;
+                    aktif.HamEkle(k.Ham);
+                    CiktiEkle(aktif, k);
                     continue;
                 }
 
-                aktif = null;
-
-                // 5. İndirme / SHA256 doğrulama
-                if (icerik.StartsWith("İndiriliyor ", StringComparison.Ordinal) ||
-                    icerik.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi, StringComparison.Ordinal) ||
-                    icerik.StartsWith("SHA256 doğrulandı ", StringComparison.Ordinal) ||
-                    icerik.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi, StringComparison.Ordinal))
-                {
-                    var uyari = icerik.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi, StringComparison.Ordinal);
-                    var baslik = IndirmeBasligi(icerik);
-                    var t = YeniTaslak(taslaklar, baslik, uyari ? AdimDurumu.Uyari : AdimDurumu.Tamam, zaman);
-                    t.HamEkle(hamSatir);
-                    EkleSatir(t, uyari ? GunlukEtiketi.Uyari : GunlukEtiketi.Indirme, icerik);
-                    continue;
-                }
-
-                // 6. Uzak destek ve eğitmen bağlantısı (teknik detayda her biri ayrı kalır)
-                if (DestekSatiriMi(icerik))
-                {
-                    var durum = icerik.StartsWith(GunlukSatiri.TunelAcilamadi, StringComparison.Ordinal) ||
-                                icerik.StartsWith(GunlukSatiri.DestekKoduYokBasi, StringComparison.Ordinal)
-                        ? AdimDurumu.Uyari
-                        : HataSatiriMi(temizIcerik) ? AdimDurumu.Hata : AdimDurumu.Tamam;
-                    var t = YeniTaslak(taslaklar, KisaBaslik(temizIcerik), durum, zaman);
-                    t.HamEkle(hamSatir);
-                    var etiket = durum == AdimDurumu.Hata ? GunlukEtiketi.Hata
-                        : durum == AdimDurumu.Uyari ? GunlukEtiketi.Uyari : GunlukEtiketi.Destek;
-                    EkleSatir(t, etiket, temizIcerik);
-                    continue;
-                }
-
-                // 7. Genel hata / uyarı / adım satırı
-                var genelEtiket = HataSatiriMi(temizIcerik) ? GunlukEtiketi.Hata
-                    : UyariSatiriMi(temizIcerik) ? GunlukEtiketi.Uyari : GunlukEtiketi.Adim;
-                var genelDurum = genelEtiket == GunlukEtiketi.Hata ? AdimDurumu.Hata
-                    : genelEtiket == GunlukEtiketi.Uyari ? AdimDurumu.Uyari : AdimDurumu.Tamam;
-                var adim = YeniTaslak(taslaklar, KisaBaslik(temizIcerik), genelDurum, zaman);
-                adim.HamEkle(hamSatir);
-                EkleSatir(adim, genelEtiket, temizIcerik);
+                var gorunum = Gorunum(k);
+                var adim = YeniTaslak(taslaklar, gorunum.Baslik, AdimDurumuVer(k.Onem), k.Zaman);
+                adim.HamEkle(k.Ham);
+                EkleSatir(adim, EtiketVer(k.Onem, gorunum.Etiket), k.Temiz);
+                // Çok satırlı onarım hatasının ayrıntısı hatanın yanında kalır.
+                aktif = k.Tur == KayitTuru.OnarimHatasi ? adim : null;
             }
 
             var sonuc = new List<TeknikAdim>(taslaklar.Count);
@@ -307,28 +228,52 @@ namespace KartOnar
             return sonuc;
         }
 
-        public static string ClixmlAyikla(string metin)
+        private static (string Baslik, GunlukEtiketi Etiket) Gorunum(GunlukKaydi k)
         {
-            if (string.IsNullOrEmpty(metin)) return "";
-            int indeks = metin.IndexOf("#< CLIXML", StringComparison.Ordinal);
-            if (indeks < 0) return metin.Trim();
-            var onek = metin.Substring(0, indeks).Trim();
-            var xml = metin.Substring(indeks);
-            var ayiklanan = KomutPolitikasi.PowerShellHatasi(xml);
-            if (ayiklanan == xml)
+            switch (k.Tur)
             {
-                if (xml.Contains("<PR ") || xml.Contains("S=\"progress\"")) return onek;
-                return metin.Trim();
+                case KayitTuru.Indiriliyor:
+                case KayitTuru.SiniftanIndiriliyor:
+                    return (k.Dosya + " indiriliyor", GunlukEtiketi.Indirme);
+                case KayitTuru.Dogrulandi:
+                    return (k.Dosya + " doğrulandı", GunlukEtiketi.Indirme);
+                case KayitTuru.SiniftanAlinamadi:
+                    return (k.Dosya + " sınıftan alınamadı", GunlukEtiketi.Indirme);
+                case KayitTuru.DestekSuruyor:
+                case KayitTuru.DestekAcildi:
+                case KayitTuru.DestekKapatildi:
+                case KayitTuru.UzakDestek:
+                case KayitTuru.Tunel:
+                case KayitTuru.TunelAcilamadi:
+                case KayitTuru.DestekKodu:
+                case KayitTuru.DestekKoduYok:
+                case KayitTuru.EgitmenBaglandi:
+                case KayitTuru.EgitmenAyrildi:
+                    return (KisaBaslik(k.Temiz), GunlukEtiketi.Destek);
+                default:
+                    return (KisaBaslik(k.Temiz), GunlukEtiketi.Adim);
             }
-            return string.IsNullOrEmpty(onek) ? ayiklanan.Trim() : onek + " " + ayiklanan.Trim();
+        }
+
+        private static AdimDurumu AdimDurumuVer(KayitOnemi onem) =>
+            onem == KayitOnemi.Hata ? AdimDurumu.Hata : onem == KayitOnemi.Uyari ? AdimDurumu.Uyari : AdimDurumu.Tamam;
+
+        private static GunlukEtiketi EtiketVer(KayitOnemi onem, GunlukEtiketi normal) =>
+            onem == KayitOnemi.Hata ? GunlukEtiketi.Hata : onem == KayitOnemi.Uyari ? GunlukEtiketi.Uyari : normal;
+
+        private static void CiktiEkle(Taslak taslak, GunlukKaydi k)
+        {
+            if (string.IsNullOrWhiteSpace(k.Temiz)) return;
+            if (k.Onem != KayitOnemi.Normal) taslak.DurumYukselt(AdimDurumuVer(k.Onem));
+            EkleSatir(taslak, EtiketVer(k.Onem, GunlukEtiketi.Cikti), KisaltCikti(k));
         }
 
         public static string KomutuSadelestir(string satir)
         {
             if (string.IsNullOrWhiteSpace(satir)) return "";
             var temiz = satir.Trim();
-            var betik = BetikAdiKalibi.Match(temiz);
-            if (betik.Success) return betik.Groups["ad"].Value;
+            var betik = GunlukKaydi.BetikAdi(temiz);
+            if (betik != null) return betik;
 
             if (temiz.IndexOf("powershell", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 temiz.IndexOf("pwsh", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -340,21 +285,6 @@ namespace KartOnar
             }
 
             return temiz.Length <= 120 ? temiz : temiz.Substring(0, 117) + "…";
-        }
-
-        internal static bool ZamanAyir(string satir, out DateTime? zaman, out string icerik)
-        {
-            if (satir.Length >= 20 && satir[10] == 'T' && satir[19] == ' ' &&
-                DateTime.TryParseExact(satir.Substring(0, 19), "s", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var parsed))
-            {
-                zaman = parsed;
-                icerik = satir.Substring(20);
-                return true;
-            }
-            zaman = null;
-            icerik = satir;
-            return false;
         }
 
         private static Taslak YeniTaslak(List<Taslak> liste, string baslik, AdimDurumu durum, DateTime? zaman)
@@ -370,97 +300,16 @@ namespace KartOnar
             taslak.Detaylar.Add(new TeknikSatir(etiket, metin.Trim(), monospace));
         }
 
-        private static bool KomutSatiriMi(string icerik)
-        {
-            if (!KomutBasiKalibi.IsMatch(icerik)) return false;
-            var ilk = icerik.TrimStart();
-            if (ilk.StartsWith("\"", StringComparison.Ordinal))
-            {
-                int son = ilk.IndexOf('"', 1);
-                if (son > 1) ilk = ilk.Substring(1, son - 1);
-            }
-            else
-            {
-                int bosluk = ilk.IndexOf(' ');
-                if (bosluk > 0) ilk = ilk.Substring(0, bosluk);
-            }
-            var dosya = ilk.Substring(Math.Max(ilk.LastIndexOf('/'), ilk.LastIndexOf('\\')) + 1);
-            foreach (var arac in KomutAraclari)
-                if (dosya.IndexOf(arac, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return true;
-            return BetikAdiKalibi.IsMatch(icerik) &&
-                   !icerik.StartsWith("Hata", StringComparison.Ordinal) &&
-                   !icerik.StartsWith("Uyarı", StringComparison.Ordinal);
-        }
-
-        private static bool BetikGovdesiMi(string satir)
-        {
-            var t = satir.TrimStart();
-            return t.StartsWith("$", StringComparison.Ordinal) ||
-                   t.StartsWith("param(", StringComparison.OrdinalIgnoreCase) ||
-                   t.StartsWith("function ", StringComparison.OrdinalIgnoreCase) ||
-                   t.StartsWith("try {", StringComparison.OrdinalIgnoreCase) ||
-                   t.StartsWith("catch", StringComparison.OrdinalIgnoreCase) ||
-                   t == "{" || t == "}";
-        }
-
-        private static bool DestekSatiriMi(string icerik) =>
-            icerik.StartsWith("Uzak destek", StringComparison.Ordinal) ||
-            icerik.StartsWith("Cloudflare tüneli", StringComparison.Ordinal) ||
-            icerik.StartsWith(GunlukSatiri.TunelAcilamadi, StringComparison.Ordinal) ||
-            icerik.StartsWith(GunlukSatiri.DestekKodu(""), StringComparison.Ordinal) ||
-            icerik.StartsWith(GunlukSatiri.DestekKoduYokBasi, StringComparison.Ordinal) ||
-            icerik == GunlukSatiri.EgitmenBaglandi ||
-            icerik == GunlukSatiri.EgitmenAyrildi ||
-            icerik.StartsWith("Tünel ", StringComparison.Ordinal) ||
-            icerik.StartsWith("Tunel ", StringComparison.Ordinal);
-
-        private static bool SureSatiriMi(string icerik) =>
-            icerik.StartsWith(GunlukSatiri.SureBasi, StringComparison.Ordinal);
-
-        private static bool HataSatiriMi(string icerik) => !SureSatiriMi(icerik) && (
-            icerik.StartsWith("Hata", StringComparison.OrdinalIgnoreCase) ||
-            icerik.IndexOf("başarısız", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            icerik.IndexOf("tamamlanamadı", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            icerik.IndexOf("Exception:", StringComparison.OrdinalIgnoreCase) >= 0 ||
-            icerik.StartsWith("Acil kapatma başarısız", StringComparison.Ordinal));
-
-        private static bool UyariSatiriMi(string icerik) =>
-            icerik.StartsWith("Uyarı", StringComparison.OrdinalIgnoreCase) ||
-            icerik.StartsWith("Log yazılamadı", StringComparison.Ordinal) ||
-            icerik == GunlukSatiri.Durduruldu ||
-            icerik == GunlukSatiri.LogKuyrukta ||
-            icerik.StartsWith(GunlukSatiri.TunelAcilamadi, StringComparison.Ordinal);
-
-        private static string IndirmeBasligi(string icerik)
-        {
-            string yol = icerik;
-            if (icerik.StartsWith(GunlukSatiri.SiniftanIndiriliyorBasi, StringComparison.Ordinal))
-                yol = icerik.Substring(GunlukSatiri.SiniftanIndiriliyorBasi.Length);
-            else if (icerik.StartsWith("İndiriliyor ", StringComparison.Ordinal))
-                yol = icerik.Substring("İndiriliyor ".Length);
-            else if (icerik.StartsWith("SHA256 doğrulandı ", StringComparison.Ordinal))
-                yol = icerik.Substring("SHA256 doğrulandı ".Length);
-            else if (icerik.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi, StringComparison.Ordinal))
-                yol = icerik.Substring(GunlukSatiri.SiniftanAlinamadiBasi.Length)
-                    .Split(new[] { GunlukSatiri.NedenAyraci }, 2, StringSplitOptions.None)[0];
-            yol = yol.Split('?', '#')[0].Trim('"');
-            var ad = yol.Substring(Math.Max(yol.LastIndexOf('/'), yol.LastIndexOf('\\')) + 1);
-            if (icerik.StartsWith("SHA256 doğrulandı ", StringComparison.Ordinal)) return ad + " doğrulandı";
-            if (icerik.StartsWith(GunlukSatiri.SiniftanAlinamadiBasi, StringComparison.Ordinal)) return ad + " sınıftan alınamadı";
-            return ad + " indiriliyor";
-        }
-
         private static string KisaBaslik(string metin)
         {
             var ilkSatir = (metin ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             return ilkSatir.Length <= 80 ? ilkSatir : ilkSatir.Substring(0, 77) + "…";
         }
 
-        private static string KisaltCikti(string metin, bool hata)
+        private static string KisaltCikti(GunlukKaydi k)
         {
-            var temiz = (metin ?? "").Trim();
-            if (hata || SureSatiriMi(temiz) || temiz.Length <= 240) return temiz;
+            var temiz = k.Temiz;
+            if (k.Onem == KayitOnemi.Hata || k.Tur == KayitTuru.Sure || temiz.Length <= 240) return temiz;
             return temiz.Substring(0, 237) + "…";
         }
     }

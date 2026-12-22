@@ -207,34 +207,26 @@ namespace KartOnar
         /// <summary>Sorunsuz ve işlemsiz tarama gönderilmez; kutunun kotası sorunlu bilgisayarlara kalır.</summary>
         internal static bool Degerli(string metin)
         {
-            foreach (var satir in Satirlar(metin))
-            {
-                var teshis = Teshis(satir);
-                if (teshis != null ? teshis.durum == Durum.Hata.ToString() || teshis.durum == Durum.Uyari.ToString()
-                    : satir.StartsWith("KartOnar ", StringComparison.Ordinal) || // Onarımın ilk satırı
-                      satir.StartsWith("Uzak destek ", StringComparison.Ordinal) ||
-                      satir == GunlukSatiri.EgitmenBaglandi ||
-                      satir.IndexOf(" başarısız", StringComparison.Ordinal) >= 0)
-                    return true;
-            }
+            foreach (var k in GunlukKaydi.Oku(metin))
+                switch (k.Tur)
+                {
+                    case KayitTuru.Teshis:
+                        if (k.Onem != KayitOnemi.Normal) return true;
+                        break;
+                    case KayitTuru.KonsolTeshisi:
+                        break;
+                    case KayitTuru.OnarimBasladi:
+                    case KayitTuru.DestekSuruyor:
+                    case KayitTuru.DestekAcildi:
+                    case KayitTuru.DestekKapatildi:
+                    case KayitTuru.UzakDestek:
+                    case KayitTuru.EgitmenBaglandi:
+                        return true;
+                    default:
+                        if (k.AdimBasarisiz) return true;
+                        break;
+                }
             return false;
-        }
-
-        private static IEnumerable<string> Satirlar(string metin)
-        {
-            foreach (var ham in metin.Split('\r', '\n'))
-            {
-                if (ham.Length == 0) continue;
-                TeknikGunluk.ZamanAyir(ham, out _, out var satir);
-                yield return satir;
-            }
-        }
-
-        private static LogPaketi.Satir Teshis(string satir)
-        {
-            var p = satir.Split(new[] { " | " }, 3, StringSplitOptions.None);
-            return p.Length == 3 && Enum.GetNames(typeof(Durum)).Contains(p[1])
-                ? new LogPaketi.Satir { ad = p[0], durum = p[1], mesaj = p[2] } : null;
         }
 
         private byte[] Hazirla(List<KeyValuePair<string, string>> bekleyen, out string[] alinan)
@@ -266,7 +258,8 @@ namespace KartOnar
                 var metin = OtomatikGizleme.Gizle(b.Value, gizli).TrimEnd();
                 paket.log += "--- Oturum " + b.Key + " ---\n" + metin + "\n";
                 // Teşhis de gizlenmiş metinden okunur; ham metinden pakete hiçbir şey girmez.
-                paket.teshis = Satirlar(metin).Select(Teshis).Where(s => s != null).GroupBy(s => s.ad).Select(g => g.Last()).ToArray();
+                paket.teshis = GunlukKaydi.Oku(metin).Where(k => k.Tur == KayitTuru.Teshis).GroupBy(k => k.Konu).Select(g => g.Last())
+                    .Select(k => new LogPaketi.Satir { ad = k.Konu, durum = k.TeshisDurumu.ToString(), mesaj = k.TeshisMesaji }).ToArray();
                 var aday = LogGonderimi.Yaz(paket);
                 if (aday.Length > LogGonderimi.Sinir)
                 {

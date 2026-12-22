@@ -29,9 +29,11 @@ namespace KartOnar
         { "deneyap", "arduino", "kartonar", "windows", "esp32", "kullanici", "bilgisayar", "profil" };
 
         private static readonly Regex HedefSatiri = new Regex(
-            @"Hedef kullanıcı: (?<hesap>[^\r\n]*?) \| Profil: (?<profil>[^\r\n]*)", RegexOptions.CultureInvariant);
+            Regex.Escape(GunlukSatiri.HedefBasi) + @"(?<hesap>[^\r\n]*?)" + Regex.Escape(GunlukSatiri.ProfilIci) + @"(?<profil>[^\r\n]*)",
+            RegexOptions.CultureInvariant);
         private static readonly Regex BaslikSatiri = new Regex(
-            @"^(?:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d )?(?<pc>\S+) KartOnar \d", RegexOptions.CultureInvariant | RegexOptions.Multiline);
+            "^(?:" + GunlukKaydi.ZamanDeseni + @" )?(?<pc>\S+)" + Regex.Escape(GunlukSatiri.UygulamaIci) + @"\d",
+            RegexOptions.CultureInvariant | RegexOptions.Multiline);
         private static readonly Regex KullaniciDizini = new Regex(
             @"(?<=[\\/](?:Users|Kullan[iıİ]c[iıİ]lar|Documents and Settings)[\\/]+)[^\\/\r\n|•""'<>:*?]+", Secenek);
         private static readonly Regex Wifi = new Regex(@"(?<=Wi-Fi )[^\r\n]+", RegexOptions.CultureInvariant);
@@ -76,7 +78,7 @@ namespace KartOnar
             foreach (var h in hesaplar.Where(h => h.IndexOf('\\') > 0)) pcler.Add(h.Substring(0, h.IndexOf('\\')));
             pcler.RemoveWhere(p => string.IsNullOrWhiteSpace(p) || p.Length < 2);
 
-            metin = HedefSatiri.Replace(metin, "Hedef kullanıcı: " + SorunBildirimi.GizliAd + " | Profil: <profil>");
+            metin = HedefSatiri.Replace(metin, GunlukSatiri.HedefKullanici(SorunBildirimi.GizliAd, "<profil>"));
             // Bilgisayar adı aşağıda sonraki parçayla birlikte silinir; \\PC\Users\ad yolunda önce ad çıkarılır.
             metin = KullaniciDizini.Replace(metin, SorunBildirimi.GizliAd);
             metin = Kurum.Replace(metin, "<kurum>");

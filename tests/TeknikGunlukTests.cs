@@ -56,11 +56,11 @@ public class TeknikGunlukTests
             "<S S=\"Error\">60 saniyede tunel adresi alinamadi._x000D__x000A_</S>" +
             "<S S=\"Error\">+ CategoryInfo : OperationStopped_x000D__x000A_</S></Objs>";
 
-        var ayiklanan = TeknikGunluk.ClixmlAyikla(clixml);
+        var ayiklanan = GunlukKaydi.ClixmlAyikla(clixml);
         Assert.Equal("60 saniyede tunel adresi alinamadi.", ayiklanan);
 
         var yalnizIlerleme = "#< CLIXML<Objs><Obj S=\"progress\"><PR N=\"Activity\">Indiriliyor</PR></Obj></Objs>";
-        Assert.Equal("", TeknikGunluk.ClixmlAyikla(yalnizIlerleme));
+        Assert.Equal("", GunlukKaydi.ClixmlAyikla(yalnizIlerleme));
     }
 
     [Fact]
