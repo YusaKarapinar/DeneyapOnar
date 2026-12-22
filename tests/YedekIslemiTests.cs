@@ -266,6 +266,7 @@ public sealed class YedekIslemiTests : IDisposable
             var yol = Path.Combine(bag, "belge");
             Assert.Throws<InvalidDataException>(() => HedefKilidi.OgeSil(yol, gercek, null));
             Assert.Throws<InvalidDataException>(() => HedefKilidi.DosyaSil(yol));
+            Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinOku(yol));
             Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinYaz(Path.Combine(bag, "yeni"), "x"));
             Assert.Equal("koru", File.ReadAllText(belge));
             Assert.Single(Directory.GetFileSystemEntries(dis));
@@ -280,9 +281,44 @@ public sealed class YedekIslemiTests : IDisposable
         HedefKilidi.MetinYaz(yol, "ö");
         Assert.Equal(System.Text.Encoding.UTF8.GetBytes("ö"), File.ReadAllBytes(yol));
         Assert.Throws<IOException>(() => HedefKilidi.MetinYaz(yol, "x"));
-        Assert.Equal("ö", File.ReadAllText(yol));
+        Assert.Equal("ö", HedefKilidi.MetinOku(yol));
+        // Windows PowerShell çıktısı BOM ile başlayabilir.
+        File.WriteAllText(yol, "ğ", new System.Text.UTF8Encoding(true));
+        Assert.Equal("ğ", HedefKilidi.MetinOku(yol));
         HedefKilidi.DosyaSil(yol);
         HedefKilidi.DosyaSil(yol);
         Assert.False(File.Exists(yol));
+        Assert.Throws<FileNotFoundException>(() => HedefKilidi.MetinOku(yol));
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, EntryPoint = "CreateHardLinkW",
+        CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool CreateHardLink(string yeni, string varOlan, IntPtr guvenlik);
+
+    [Fact]
+    public void SabitBaglantiOkunmazTasinmazYalnizAdiSilinir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var gizli = Path.Combine(kok, "gizli");
+        File.WriteAllText(gizli, "koru");
+        var bag = Path.Combine(kok, "bağ.err");
+        var hedef = Path.Combine(kok, "hedef");
+        Assert.True(CreateHardLink(bag, gizli, IntPtr.Zero));
+        Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinOku(bag));
+        Assert.Throws<InvalidDataException>(() => HedefKilidi.Tasi(bag, hedef));
+        Assert.False(File.Exists(hedef));
+        HedefKilidi.DosyaSil(bag);
+        Assert.False(File.Exists(bag));
+        Assert.Equal("koru", HedefKilidi.MetinOku(gizli));
+    }
+
+    [Fact]
+    public void DosyaBaglantisiOkunmaz()
+    {
+        var gizli = Path.Combine(kok, "gizli");
+        File.WriteAllText(gizli, "koru");
+        var bag = Path.Combine(kok, "bağ.out");
+        File.CreateSymbolicLink(bag, gizli);
+        Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinOku(bag));
     }
 }

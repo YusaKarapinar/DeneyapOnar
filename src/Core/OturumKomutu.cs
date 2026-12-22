@@ -13,7 +13,7 @@ namespace KartOnar
 
         public static int KodOku(string yol)
         {
-            if (!int.TryParse(File.ReadAllText(yol), System.Globalization.NumberStyles.Integer,
+            if (!int.TryParse(HedefKilidi.MetinOku(yol), System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out int kod))
                 throw new InvalidDataException("CLI çıkış kodu geçersiz.");
             return kod;
