@@ -11,7 +11,7 @@ namespace KartOnar
     {
         private static readonly Color Mavi = Color.FromArgb(20, 40, 68);
         private static readonly Color Soluk = Color.FromArgb(82, 101, 123);
-        private readonly Label sayac = Etiket("Taranıyor…");
+        private readonly Label sayac = Etiket("");
         private readonly Label geriBildirim = Etiket("");
         private readonly Label durumBasligi = Etiket("Kontrol ediliyor…");
         private readonly Label destekBilgi = Etiket("Destek denetleniyor…");
@@ -32,7 +32,8 @@ namespace KartOnar
             ScrollBars = RichTextBoxScrollBars.Vertical
         };
         private readonly Timer akit = new Timer { Interval = 75 };
-        private readonly Dictionary<string, Label> rozetler = new Dictionary<string, Label>();
+        private readonly Dictionary<string, SatirGorunumu> satirlar = new Dictionary<string, SatirGorunumu>();
+        private CanliTeshis canli = new CanliTeshis();
         private bool sarmaBekliyor;
 
         private void Arayuzde(Action islem)
@@ -437,76 +438,152 @@ namespace KartOnar
 
         private void Onariliyor(string ad)
         {
-            if (!rozetler.TryGetValue(ad, out var rozet)) return;
+            var rozet = satirlar.Values.FirstOrDefault(s => s.Ad.Text == ad)?.Rozet;
+            if (rozet == null) return;
             rozet.Text = "↻ Onarılıyor";
-            rozet.ForeColor = Mavi;
-            rozet.BackColor = Color.FromArgb(228, 240, 255);
+            CalisiyorRengi(rozet);
             MetinleriSar();
             liste.ScrollControlIntoView(rozet);
         }
 
+        private static void CalisiyorRengi(Label rozet)
+        {
+            rozet.ForeColor = Mavi;
+            rozet.BackColor = Color.FromArgb(228, 240, 255);
+        }
+
+        private void TaramaSatirlariniGoster()
+        {
+            canli = new CanliTeshis(oturum.SonTeshis?.Satirlar);
+            SatirlariYerlestir(canli.Satirlar);
+            sayac.Text = canli.Sayac;
+        }
+
+        private void KontroluGoster(TaramaAdimi adim) => IlerlemeGoster(() =>
+        {
+            var satir = canli.Uygula(adim);
+            sayac.Text = canli.Sayac;
+            if (adim.Basladi) bilgi.Text = adim.Ad + " kontrol ediliyor…";
+            if (satir == null) return;
+            if (!satirlar.TryGetValue(satir.Kimlik, out var gorunum))
+            {
+                SatirlariYerlestir(canli.Satirlar);
+                return;
+            }
+            liste.SuspendLayout();
+            try { SatiriGuncelle(gorunum, satir); }
+            finally { liste.ResumeLayout(true); }
+            MetinleriSar();
+        });
+
         private void Listele(IReadOnlyList<TeshisSatiri> sonuc)
         {
             var gorunum = new TeshisGorunumu(sonuc);
+            // Onarımdaki sonraki tarama bu sonuçların üzerinden ilerler.
+            canli = new CanliTeshis(sonuc);
+            SatirlariYerlestir(gorunum.Satirlar.Select(x => new CanliSatir(x)).ToArray());
             sayac.Text = gorunum.Ozet;
+        }
+
+        // Denetimler yeniden kullanılır; silip baştan kurmak listeyi titretir, odağı ve kaydırmayı bozar.
+        private void SatirlariYerlestir(IReadOnlyList<CanliSatir> yeni)
+        {
             liste.SuspendLayout();
             try
             {
-                rozetler.Clear();
-                while (liste.Controls.Count > 0) liste.Controls[0].Dispose();
-                liste.RowStyles.Clear();
-                liste.RowCount = 0;
-                foreach (var x in gorunum.Satirlar)
+                foreach (var kimlik in satirlar.Keys.Except(yeni.Select(x => x.Kimlik)).ToArray())
                 {
-                    int i = liste.RowCount++;
-                    liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    var ad = Etiket(x.Ad);
-                    ad.ForeColor = x.Bolum == KontrolBolumu.Sistem ? Mavi : ForeColor;
-                    ad.Font = satirFontu;
-                    ad.Margin = new Padding(6, 10, 6, 0);
-                    liste.Controls.Add(ad, 1, i);
-                    bool bekle = TeshisGorunumu.Bekliyor(x);
-                    var simge = Etiket(x.Kimlik == "port" ? "⚿" : x.Kimlik == "arduino-ide" ? "</>" : x.Kontrol is SurucuKontrol ? "▣" : x.Kontrol is PaketKontrol ? "◫" : "▤");
-                    simge.Padding = new Padding(7);
-                    simge.ForeColor = bekle ? Color.DarkOrange : Soluk;
-                    simge.BackColor = bekle ? Color.OldLace : BackColor;
-                    liste.Controls.Add(simge, 0, i);
-
-                    var mesaj = Etiket(bekle ? "Kartını USB kablosuyla bağla." : x.Sonuc.Mesaj);
-                    mesaj.Margin = new Padding(6, 2, 6, 10);
-                    liste.RowCount++;
-                    liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                    liste.Controls.Add(mesaj, 1, i + 1);
-                    liste.SetRowSpan(simge, 2);
-                    var d = bekle ? Durum.Uyari : x.Sonuc.Durum;
-                    var rozet = Etiket(bekle ? "◷ Kart bekleniyor" : d == Durum.Tamam ? "✓ Tamam" : d == Durum.Hata ? "× Hata" : "! Uyarı");
-                    rozet.Padding = new Padding(6, 3, 6, 3);
-                    rozet.ForeColor = d == Durum.Bilgi ? Mavi : d == Durum.Tamam ? Color.DarkGreen : d == Durum.Hata ? Color.Firebrick : Color.SaddleBrown;
-                    rozet.BackColor = d == Durum.Bilgi ? Color.AliceBlue : d == Durum.Tamam ? Color.Honeydew : d == Durum.Hata ? Color.MistyRose : Color.Cornsilk;
-                    rozetler[x.Ad] = rozet;
-                    liste.Controls.Add(rozet, 2, i);
-                    liste.SetRowSpan(rozet, 2);
-                    if (bekle || x.Kontrol?.Onarilabilir != true) continue;
-                    var onar = new Button { AutoSize = true, Text = "Onar", AccessibleName = x.Ad + " için Onar" };
-                    Bicim(onar);
-                    onar.Enabled = ekran.AnaDugmelerEtkin;
-                    async void TekOnar(object sender, EventArgs args) => await Calistir(OnarimHedefi.Tek(x.Kimlik), new[] { x.Ad });
-                    if (d == Durum.Tamam)
-                    {
-                        onar.Text = "•••";
-                        onar.AccessibleName = x.Ad + " işlemleri";
-                        var menu = new ContextMenuStrip();
-                        menu.Items.Add("Onar", null, TekOnar);
-                        onar.Click += (s, e) => menu.Show(onar, 0, onar.Height);
-                        onar.Disposed += (s, e) => menu.Dispose();
-                    }
-                    else onar.Click += TekOnar;
-                    liste.Controls.Add(onar, 3, i);
-                    liste.SetRowSpan(onar, 2);
+                    foreach (var c in satirlar[kimlik].Denetimler) c.Dispose();
+                    satirlar.Remove(kimlik);
+                }
+                liste.RowCount = yeni.Count * 2;
+                while (liste.RowStyles.Count > liste.RowCount) liste.RowStyles.RemoveAt(liste.RowStyles.Count - 1);
+                while (liste.RowStyles.Count < liste.RowCount) liste.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                for (int i = 0; i < yeni.Count; i++)
+                {
+                    if (!satirlar.TryGetValue(yeni[i].Kimlik, out var g))
+                        satirlar[yeni[i].Kimlik] = g = SatirOlustur(yeni[i]);
+                    SatiriGuncelle(g, yeni[i]);
+                    liste.SetCellPosition(g.Simge, new TableLayoutPanelCellPosition(0, i * 2));
+                    liste.SetCellPosition(g.Ad, new TableLayoutPanelCellPosition(1, i * 2));
+                    liste.SetCellPosition(g.Mesaj, new TableLayoutPanelCellPosition(1, i * 2 + 1));
+                    liste.SetCellPosition(g.Rozet, new TableLayoutPanelCellPosition(2, i * 2));
+                    liste.SetCellPosition(g.Onar, new TableLayoutPanelCellPosition(3, i * 2));
+                    g.Onar.TabIndex = i;
                 }
             }
             finally { liste.ResumeLayout(true); }
             MetinleriSar();
+        }
+
+        private sealed class SatirGorunumu
+        {
+            public Label Simge, Ad, Mesaj, Rozet;
+            public Button Onar;
+            public TeshisSatiri Satir;
+            public Control[] Denetimler => new Control[] { Simge, Ad, Mesaj, Rozet, Onar };
+        }
+
+        private SatirGorunumu SatirOlustur(CanliSatir x)
+        {
+            var g = new SatirGorunumu
+            {
+                Simge = Etiket(x.Kimlik == "port" ? "⚿" : x.Kimlik == "arduino-ide" ? "</>" :
+                    x.Kimlik == "CP210x" || x.Kimlik == "CH340" ? "▣" : x.Kimlik.Contains(":") ? "◫" : "▤"),
+                Ad = Etiket(x.Ad),
+                Mesaj = Etiket(""),
+                Rozet = Etiket(""),
+                Onar = new Button { AutoSize = true, Visible = false }
+            };
+            g.Simge.Padding = new Padding(7);
+            g.Ad.ForeColor = x.Bolum == KontrolBolumu.Sistem ? Mavi : ForeColor;
+            g.Ad.Font = satirFontu;
+            g.Ad.Margin = new Padding(6, 10, 6, 0);
+            g.Mesaj.Margin = new Padding(6, 2, 6, 10);
+            g.Rozet.Padding = new Padding(6, 3, 6, 3);
+            Bicim(g.Onar);
+            async void TekOnar(object sender, EventArgs args)
+            {
+                var satir = g.Satir;
+                if (satir != null) await Calistir(OnarimHedefi.Tek(satir.Kimlik), new[] { satir.Ad });
+            }
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Onar", null, TekOnar);
+            g.Onar.Click += (s, e) =>
+            {
+                if (g.Satir?.Sonuc.Durum == Durum.Tamam) menu.Show(g.Onar, 0, g.Onar.Height);
+                else TekOnar(s, e);
+            };
+            g.Onar.Disposed += (s, e) => menu.Dispose();
+            liste.Controls.AddRange(g.Denetimler);
+            foreach (var c in new Control[] { g.Simge, g.Rozet, g.Onar }) liste.SetRowSpan(c, 2);
+            return g;
+        }
+
+        private void SatiriGuncelle(SatirGorunumu g, CanliSatir x)
+        {
+            g.Satir = x.Satir;
+            g.Simge.ForeColor = x.KartBekliyor ? Color.DarkOrange : Soluk;
+            g.Simge.BackColor = x.KartBekliyor ? Color.OldLace : BackColor;
+            g.Mesaj.Text = x.Mesaj;
+            g.Rozet.Text = x.Rozet;
+            if (x.Hal == SatirHali.KontrolEdiliyor) CalisiyorRengi(g.Rozet);
+            else if (x.Hal == SatirHali.Bekliyor)
+            {
+                g.Rozet.ForeColor = Soluk;
+                g.Rozet.BackColor = BackColor;
+            }
+            else
+            {
+                var d = x.KartBekliyor ? Durum.Uyari : x.Satir.Sonuc.Durum;
+                g.Rozet.ForeColor = d == Durum.Bilgi ? Mavi : d == Durum.Tamam ? Color.DarkGreen : d == Durum.Hata ? Color.Firebrick : Color.SaddleBrown;
+                g.Rozet.BackColor = d == Durum.Bilgi ? Color.AliceBlue : d == Durum.Tamam ? Color.Honeydew : d == Durum.Hata ? Color.MistyRose : Color.Cornsilk;
+            }
+            bool tamam = x.Satir?.Sonuc.Durum == Durum.Tamam;
+            g.Onar.Text = tamam ? "•••" : "Onar";
+            g.Onar.AccessibleName = x.Ad + (tamam ? " işlemleri" : " için Onar");
+            g.Onar.Enabled = ekran.AnaDugmelerEtkin;
+            g.Onar.Visible = x.OnarGorunur;
         }
     }
 }

@@ -152,7 +152,8 @@ namespace KartOnar
         string UygulamaSurumu { get; }
         string LogDizini { get; }
         DateTime Simdi();
-        List<string> CalismaDiziniHazirla();
+        /// <summary>adim, uzun sürebilen hazırlık adımını ekrana bildirir; günlüğe yazılmaz.</summary>
+        List<string> CalismaDiziniHazirla(Action<string> adim);
         Profil ProfilBul(Action<string> log);
         Manifest ManifestOku();
         KutuphaneKontrol Kutuphaneler(Profil profil, Manifest manifest, ISistem sistem);
@@ -176,6 +177,8 @@ namespace KartOnar
                 && Guid.TryParseExact(ad.Substring(n + 1, 32), "N", out _);
         }
 
+        internal const string DizinHazirlaniyor = "Çalışma klasörü hazırlanıyor…";
+        internal const string SshTasiniyor = "Eski uzak destek ayarları taşınıyor. Bir dakika kadar sürebilir…";
         internal const string ProfilDegisti = "Konsol kullanıcısı değişti.";
         internal const string ManifestOkunamadi = "Manifest okunamadı; onarım durduruldu.";
 
@@ -249,7 +252,8 @@ namespace KartOnar
         /// Güvenli çalışma dizini hazırlığı: yazan=true fail-closed, yazan=false uyarıyla logsuz sürer.
         /// OperationCanceledException yutulmaz.
         /// </summary>
-        public bool CalismaDiziniHazirla(bool yazan, bool yeniLogDosyasi = true, Action<string> uyari = null)
+        public bool CalismaDiziniHazirla(bool yazan, bool yeniLogDosyasi = true, Action<string> uyari = null,
+            Action<string> adim = null)
         {
             try
             {
@@ -260,7 +264,8 @@ namespace KartOnar
                     logYolu = null;
                 }
                 // Hazırlık uzun sürebilir; kilit altında çalışırsa kayıt yazan arayüzü dondurur.
-                var hazirlik = ortam.CalismaDiziniHazirla();
+                adim?.Invoke(DizinHazirlaniyor);
+                var hazirlik = ortam.CalismaDiziniHazirla(adim);
                 if (yeniLogDosyasi) yol = Path.Combine(ortam.LogDizini, LogAdi(ortam.Simdi()));
                 lock (bellekLog) logYolu = yol;
                 if (hazirlik != null)
@@ -279,9 +284,10 @@ namespace KartOnar
             }
         }
 
-        public TeshisSonucu Tara(Action<string> adim = null, bool ozetle = true, Action<TeshisSonucu> guncellendi = null)
+        public TeshisSonucu Tara(Action<string> adim = null, bool ozetle = true, Action<TeshisSonucu> guncellendi = null,
+            Action<TaramaAdimi> kontrolDegisti = null)
         {
-            var sonuc = TaraIc(adim);
+            var sonuc = TaraIc(adim, kontrolDegisti);
             SonTeshis = sonuc.Teshis;
             TeshisKaydet(sonuc, ozetle);
             guncellendi?.Invoke(sonuc.Teshis);
@@ -295,7 +301,7 @@ namespace KartOnar
             return kayit;
         }
 
-        private (TeshisSonucu Teshis, string Giris) TaraIc(Action<string> adim)
+        private (TeshisSonucu Teshis, string Giris) TaraIc(Action<string> adim, Action<TaramaAdimi> kontrolDegisti)
         {
             adim?.Invoke("Kurulum denetleniyor…");
             var metin = new StringBuilder();
@@ -303,26 +309,35 @@ namespace KartOnar
             Profil profil = null;
             Manifest manifest = null;
             SistemBilgisi bilgi = null;
+            void Basladi(string kimlik, string ad) => kontrolDegisti?.Invoke(new TaramaAdimi(kimlik, ad));
+            void SatirEkle(TeshisSatiri satir)
+            {
+                satirlar.Add(satir);
+                kontrolDegisti?.Invoke(new TaramaAdimi(satir));
+            }
             try
             {
                 metin.AppendLine($"{ortam.MakineAdi} KartOnar {ortam.UygulamaSurumu}");
                 profil = ortam.ProfilBul(mesaj => metin.AppendLine(mesaj));
                 metin.AppendLine($"Hedef kullanıcı: {profil.Ad} | Profil: {profil.Kok}");
                 if (profil.YoneticiyeDonuldu)
-                    satirlar.Add(new TeshisSatiri("Profil", new Sonuc(Durum.Uyari,
+                    SatirEkle(new TeshisSatiri("Profil", new Sonuc(Durum.Uyari,
                         $"Konsol kullanıcısı belirlenemedi. Yönetici profili kullanılıyor: {profil.Ad} • {profil.Kok}")));
                 manifest = ortam.ManifestOku();
                 var sistem = ortam.SistemOlustur(manifest, profil);
                 var kontroller = Kontroller.Olustur(sistem, manifest, ortam.Kutuphaneler(profil, manifest, sistem));
                 void Ekle(IKontrol kontrol)
                 {
-                    try { satirlar.Add(new TeshisSatiri(kontrol.Ad, kontrol.Calistir(), kontrol)); }
-                    catch (Exception hata)
-                    { satirlar.Add(new TeshisSatiri(kontrol.Ad, new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message), kontrol)); }
+                    Basladi(kontrol.Kimlik, kontrol.Ad);
+                    Sonuc sonuc;
+                    try { sonuc = kontrol.Calistir(); }
+                    catch (Exception hata) { sonuc = new Sonuc(Durum.Uyari, "Okunamadı: " + hata.Message); }
+                    SatirEkle(new TeshisSatiri(kontrol.Ad, sonuc, kontrol));
                 }
                 foreach (var kontrol in kontroller) Ekle(kontrol);
+                Basladi("sistem", "Sistem");
                 bilgi = sistem.SistemBilgisiOku();
-                satirlar.Add(new TeshisSatiri("Sistem", new Sonuc(Durum.Bilgi, bilgi.Ozet), kimlik: "sistem"));
+                SatirEkle(new TeshisSatiri("Sistem", new Sonuc(Durum.Bilgi, bilgi.Ozet), kimlik: "sistem"));
                 Ekle(new DiskKontrol(bilgi.Diskler, satirlar.Where(s => s.TopluUygun).Select(s => s.Kimlik)));
                 Ekle(new CakisimKontrol(sistem));
             }
@@ -343,10 +358,11 @@ namespace KartOnar
             Action<string> mesaj = null,
             Action<TeshisSonucu> teshisGuncellendi = null,
             bool iptaliYay = false,
-            Action<IndirmeDurumu> indirme = null, Action<TimeSpan> kalpAtisi = null)
+            Action<IndirmeDurumu> indirme = null, Action<TimeSpan> kalpAtisi = null,
+            Action<TaramaAdimi> kontrolDegisti = null)
         {
             if (hedef == null) throw new ArgumentNullException(nameof(hedef));
-            if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi);
+            if (SonTeshis == null) Tara(adim, ozetle: false, guncellendi: teshisGuncellendi, kontrolDegisti: kontrolDegisti);
             var bildirimler = new List<string>();
             if (SonTeshis.Manifest == null || SonTeshis.Profil == null)
                 return new OnarimOturumSonucu(SonTeshis, true, false, false, bildirimler);
@@ -446,7 +462,7 @@ namespace KartOnar
                     bildirimler.Add(hataMetni);
                 }
 
-                var sonraki = TaraIc(adim);
+                var sonraki = TaraIc(adim, kontrolDegisti);
                 SonTeshis = sonraki.Teshis;
                 yenidenBaslat = motor.YenidenBaslat;
                 bool profilDegisti = sidUyusmadi || sonraki.Teshis.Profil?.Sid != sid;
