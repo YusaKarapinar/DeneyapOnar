@@ -24,8 +24,12 @@ namespace KartOnar
         private static readonly TimeSpan SureSiniri = TimeSpan.FromMinutes(10);
         private readonly Action<string> log;
         private readonly IKomut komut;
-        public WindowsSshOrtami(Action<string> log = null)
+        private readonly Action<IndirmeDurumu> indirme;
+
+        /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
+        public WindowsSshOrtami(Action<string> log = null, Action<IndirmeDurumu> indirme = null)
         {
+            this.indirme = indirme;
             this.log = log ?? (_ => { });
             komut = new Komut(this.log);
         }
@@ -219,7 +223,15 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
             var paket = Manifest.Oku().Bul("cloudflared");
             var windows = new WindowsOnarimOrtami();
             var depo = new PaketDeposu(windows.PayloadDizini, Path.Combine(kok, "cache"),
-                (url, hedef) => windows.Indir(url, hedef, default, d => log(d.Metin), paket.size));
+                (url, hedef) =>
+                {
+                    if (indirme != null) log(GunlukSatiri.Indiriliyor(url));
+                    windows.Indir(url, hedef, default, d =>
+                    {
+                        if (indirme == null || d.Son) log(d.Metin);
+                        indirme?.Invoke(d);
+                    }, paket.size);
+                });
             var exe = depo.Al(paket, hedef =>
             {
                 try
@@ -234,6 +246,7 @@ $LASTEXITCODE"), CultureInfo.InvariantCulture);
                     return false;
                 }
             });
+            if (indirme != null) log(GunlukSatiri.Dogrulandi(exe));
             KorumaliDizin.Dogrula(exe);
             Yollar.BaglantiEngelle(Path.Combine(KorumaliDizin.LogDizini, "tunel.log"));
             return Ps("& {\n" + Encoding.UTF8.GetString(Kaynak("tunel.ps1")) +

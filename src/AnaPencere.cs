@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace KartOnar
@@ -57,6 +58,18 @@ namespace KartOnar
             ilerleme.Value = durum.Yuzde ?? 0;
         });
 
+        private void OnarimIndirmesi(IndirmeDurumu durum)
+        {
+            log.Indirme(durum, DateTime.Now);
+            IndirmeyiGoster(durum);
+        }
+
+        private void DestekIndirmesi(IndirmeDurumu durum)
+        {
+            OnarimIndirmesi(durum);
+            if (durum.Son) AdimiGoster("Tünel hazırlanıyor…");
+        }
+
         private void AdimiGoster(string ad) => IlerlemeGoster(() =>
         {
             ilerleme.Style = ProgressBarStyle.Marquee;
@@ -66,7 +79,33 @@ namespace KartOnar
         private void GunluguAkit()
         {
             var yeni = log.YeniOzet();
-            if (yeni != null)
+            if (yeni != null) OzetiYaz(yeni);
+            var parca = log.Sonraki(8192);
+            if (parca.Length == 0) return;
+            gunluk.AppendText(parca);
+            gunluk.Select(gunluk.TextLength, 0);
+            gunluk.ScrollToCaret();
+            kopyala.Enabled = true;
+        }
+
+        private const int WM_SETREDRAW = 0x000B, EM_GETSCROLLPOS = 0x04DD, EM_SETSCROLLPOS = 0x04DE;
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr pencere, int ileti, IntPtr w, IntPtr l);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr pencere, int ileti, IntPtr w, ref Point l);
+
+        // İndirme satırı saniyede iki kez değişir; okuyanın seçimi ve konumu korunur.
+        private void OzetiYaz(string yeni)
+        {
+            int secim = ozet.SelectionStart, uzunluk = ozet.SelectionLength;
+            bool altta = uzunluk == 0 &&
+                ozet.GetPositionFromCharIndex(ozet.TextLength).Y <= ozet.ClientSize.Height;
+            var konum = Point.Empty;
+            SendMessage(ozet.Handle, EM_GETSCROLLPOS, IntPtr.Zero, ref konum);
+            SendMessage(ozet.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+            try
             {
                 ozet.Clear();
                 foreach (var satir in yeni.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries))
@@ -81,15 +120,23 @@ namespace KartOnar
                     ozet.SelectionColor = Mavi;
                     ozet.AppendText(" " + satir.Substring(bas + 1) + "\n\n");
                 }
-                ozet.Select(ozet.TextLength, 0);
-                ozet.ScrollToCaret();
+                if (altta)
+                {
+                    ozet.Select(ozet.TextLength, 0);
+                    ozet.ScrollToCaret();
+                }
+                else
+                {
+                    secim = Math.Min(secim, ozet.TextLength);
+                    ozet.Select(secim, Math.Min(uzunluk, ozet.TextLength - secim));
+                    SendMessage(ozet.Handle, EM_SETSCROLLPOS, IntPtr.Zero, ref konum);
+                }
             }
-            var parca = log.Sonraki(8192);
-            if (parca.Length == 0) return;
-            gunluk.AppendText(parca);
-            gunluk.Select(gunluk.TextLength, 0);
-            gunluk.ScrollToCaret();
-            kopyala.Enabled = true;
+            finally
+            {
+                SendMessage(ozet.Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+                ozet.Invalidate();
+            }
         }
 
         private static Label Etiket(string metin) => new Label

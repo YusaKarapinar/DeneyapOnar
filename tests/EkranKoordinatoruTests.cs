@@ -115,6 +115,22 @@ namespace KartOnar
         }
 
         [Fact]
+        public void DestekIlerlemesiYalnizIslemSurerkenGosterilir()
+        {
+            int sayi = 0;
+            ekran.Baslat(EkranIslemi.Destek);
+            var goster = ekran.Ilerleme(() => sayi++);
+            goster();
+            Assert.Equal(1, sayi);
+            ekran.Bitir();
+            goster();
+            ekran.Baslat(EkranIslemi.Destek);
+            goster();
+            Assert.Equal(1, sayi);
+            ekran.Bitir();
+        }
+
+        [Fact]
         public void AygitSonBildirimdenIkiSaniyeSonraBirKezTaranir()
         {
             ekran.AygitDegisti(simdi);

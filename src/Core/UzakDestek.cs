@@ -366,7 +366,7 @@ namespace KartOnar
             }
             catch (Exception hata)
             {
-                log("Yerel ağ SSH açık · Tünel açılamadı. " + hata.Message);
+                log(GunlukSatiri.TunelAcilamadi + " " + hata.Message);
                 try
                 {
                     ortam.TunelDurdur();

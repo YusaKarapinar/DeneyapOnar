@@ -11,6 +11,7 @@ namespace KartOnar
     {
         private EkranIslemi? islem;
         private volatile CancellationTokenSource dur;
+        private volatile object islemKimligi;
         private volatile bool sonucGosteriliyor;
         private bool onayAcik, teshisBitti;
         private DateTime? taramaZamani;
@@ -44,6 +45,7 @@ namespace KartOnar
                 OnarimGunlugu = yeni == EkranIslemi.Onar || GunluguSurdur;
             }
             islem = yeni;
+            islemKimligi = new object();
             if (yeni == EkranIslemi.Tara || yeni == EkranIslemi.Onar || yeni == EkranIslemi.Guncelle) dur = new CancellationTokenSource();
             return true;
         }
@@ -76,15 +78,16 @@ namespace KartOnar
             dur = null;
             eski?.Dispose();
             sonucGosteriliyor = false;
+            islemKimligi = null;
             islem = null;
         }
 
         public Action Ilerleme(Action goster)
         {
-            var kaynak = sonucGosteriliyor ? null : dur;
+            var kimlik = sonucGosteriliyor ? null : islemKimligi;
             return () =>
             {
-                if (!sonucGosteriliyor && kaynak != null && ReferenceEquals(kaynak, dur) && !kaynak.IsCancellationRequested)
+                if (!sonucGosteriliyor && kimlik != null && ReferenceEquals(kimlik, islemKimligi) && !Token.IsCancellationRequested)
                     goster();
             };
         }
