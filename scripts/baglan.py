@@ -242,7 +242,8 @@ def tunel_acik(host):
         return True
 
 
-def tunelleri_bul(anahtar, uyar):
+def kutu_okuyucu(anahtar):
+    """Eğitmen anahtarıyla log kutusundan JSON okuyan işlevi verir."""
     if not re.fullmatch(r"[\x21-\x7e]+", anahtar):
         raise ValueError("Eğitmen anahtarı boş veya geçersiz karakter içeriyor.")
     # Anahtar başka bir adrese yönlendirilmez.
@@ -252,6 +253,19 @@ def tunelleri_bul(anahtar, uyar):
         istek = urllib.request.Request(SUNUCU + yol, headers={**ISTEMCI, "Authorization": "Bearer " + anahtar})
         with istemci.open(istek, timeout=8) as yanit:
             return json.loads(yanit.read(YANIT_SINIRI))
+    return oku
+
+
+def kutu_listesi(oku):
+    liste = oku("/liste?tumu=1")
+    if not (isinstance(liste, list) and all(isinstance(k, dict) for k in liste)):
+        raise ValueError("Liste yanıtı geçersiz.")
+    # Liste yeniden eskiye sıralıdır.
+    return [k for k in liste if isinstance(k.get("kod"), str) and re.fullmatch(KOD, k["kod"])]
+
+
+def tunelleri_bul(anahtar, uyar):
+    oku = kutu_okuyucu(anahtar)
 
     def kayit(kod):
         try:
@@ -260,12 +274,7 @@ def tunelleri_bul(anahtar, uyar):
         except (OSError, ValueError, RecursionError, http.client.HTTPException):
             return None  # Tek bozuk veya silinmiş kayıt listeyi durdurmaz.
 
-    liste = oku("/liste?tumu=1")
-    if not (isinstance(liste, list) and all(isinstance(k, dict) for k in liste)):
-        raise ValueError("Liste yanıtı geçersiz.")
-    # Liste yeniden eskiye sıralıdır.
-    kodlar = [k["kod"] for k in liste if k.get("surum") == "tunel-kod"
-              and isinstance(k.get("kod"), str) and re.fullmatch(KOD, k["kod"])]
+    kodlar = [k["kod"] for k in kutu_listesi(oku) if k.get("surum") == "tunel-kod"]
     if len(kodlar) > KAYIT_SINIRI:
         uyar(f"{len(kodlar)} tünel kaydının yalnız son {KAYIT_SINIRI} tanesi okundu. Aradığınız bilgisayar yoksa"
              " destek kodunu kullanın.")
@@ -314,8 +323,8 @@ def tablo(liste, simdi, sirali=False):
         yield bas + "  ".join(h.ljust(en) for h, en in zip(satir, enler)).rstrip()
 
 
-def bul(args, uyar):
-    anahtar = os.environ.get("EGITMEN_ANAHTARI")
+def bul(args, uyar, anahtar=None):
+    anahtar = anahtar or os.environ.get("EGITMEN_ANAHTARI")
     if args.tunel and not anahtar:
         anahtar = getpass.getpass("Eğitmen anahtarı: ")
     with ThreadPoolExecutor(1) as havuz:

@@ -102,7 +102,15 @@ Arduino’nun package_index.json dosyası sık değişir ve eski sürümleri sun
 
 `--logu-gonder` teşhis çalıştırır ve geçerli oturumun **maskesiz** logunu gönderir. Başarıda stdout’a `K7M2QX https://<sunucu>/log/K7M2QX` biçiminde tek satır yazar ve 0 döner. Ağ hatasında korumalı dizin hazırsa logu kuyruğa alır ve 1 döner. Gönderim yapılandırılmamışsa veya güvenli dizin yoksa 1 döner. `manifest.json` içindeki `logUrl` varsayılan olarak `null` değerindedir. [Worker kurulup](tools/log-kutusu/README.md) HTTPS kök adresiyle yeniden derlenince “Logu gönder” düğmesi görünür.
 
-Kodu veya QR bağlantısını bilen herkes logu 7 gün okuyabilir. Aynı oturumda “Sorun bildir” bağlantıyı GitHub gövdesine ekler. **Herkese açık issue yayımlarsanız maskesiz log da bağlantıdan erişilebilir.** Yerel ham log korunur. 1 MiB sınırında yalnız gönderilen kopyanın başı kırpılır. `logs\gonderilenler.json` kodu, zamanı, dosyayı ve sonucu tutar. Yeni oturumlarda 30 günden eski ve son 50 dışındaki loglar temizlenir. `kuyruk` en fazla 10 kaydı saklar. Tekrar deneme yalnız düğmeyle veya CLI komutuyla yapılır.
+Kodu veya QR bağlantısını bilen herkes logu 7 gün okuyabilir. Aynı oturumda “Sorun bildir” bağlantıyı GitHub gövdesine ekler. **Herkese açık issue yayımlarsanız maskesiz log da bağlantıdan erişilebilir.** Yerel ham log korunur. 1 MiB sınırında yalnız gönderilen kopyanın başı kırpılır. `logs\gonderilenler.json` kodu, zamanı, dosyayı ve sonucu tutar. Yeni oturumlarda 90 günden eski ve toplam 50 MB'ı aşan loglar temizlenir. `kuyruk` elle paylaşımdan en fazla 10 kaydı saklar. Bunlar yalnız düğmeyle veya CLI komutuyla yeniden denenir.
+
+**Otomatik gönderim.** Pencere kapanınca o açılışın günlükleri tek kayıt olarak log kutusuna gider. Onay sorulmaz, pencerede “Günlükler eğitmenine otomatik gönderilir.” yazar. İnternet yoksa, bilgisayar kapatılırsa veya gönderim yarıda kalırsa sonraki açılışta sürer.
+
+- **Gönderilir:** teşhis sonuçları, teknik günlük, Windows ve KartOnar sürümleri, atölye numarası ve kurulum kimliği.
+- **Gizlenir:** Windows kullanıcı adları ve profil yolları, Windows bilgisayar adı, Wi-Fi adı, yerel IP adresleri, e-posta adresleri, hesap SID'leri, tünel adresi, destek ve log kodları. Kullanıcı adı bu bilgisayarda profili olan her hesap için aranır. Adla aynı olmayan yazımlar (ör. takma ad, klasör adındaki gerçek ad) tanınmaz. Hesap adı `deneyap` veya `arduino` gibi bir ürün adıysa yollarda gizlenir, paket adlarında kalır.
+- **Gönderilmez:** sorunsuz ve işlem yapılmamış taramalar, “Günlüğü paylaş” ile gönderilmiş günlükler, komut satırı çalıştırmaları ve yerel derlemeler (`0.0.0`).
+- Bir bilgisayar günde en çok 5 otomatik kayıt gönderir. Kutu reddederse 10 dakika denemez. Kalan günlükler sonraki kayda eklenir. Durum `logs\otomatik-gonderilenler.json` dosyasındadır.
+- Kayıt 7 gün durur. Eğitmen anahtarı olan veya kodu bilen okuyabilir. Kod ekranda gösterilmez.
 
 “Uzak destek aç” önce yerel ağda SSH üzerinden yönetici erişimi verir. Ardından Cloudflare Quick Tunnel ile aynı SSH hizmetini internet üzerinden erişilebilir hâle getirir. Oturum açmak için eğitmenin özel anahtarı gerekir. Bilgisayar adı, IPv4 adresleri, Wi-Fi adı ve kalan süre ekranda görünür. SSID okunamadığında “bilinmiyor” gösterilir. Yeniden açma iki saatlik süreyi yeniler. Yeniden başlatma, sürenin dolması veya “Desteği kapat” hizmeti durdurur. SSH oturumları kesilebilir.
 
@@ -135,6 +143,16 @@ Araç yerel ağda 22 numaralı portu tarar ve sshd’nin sürüm satırındaki n
 `EGITMEN_ANAHTARI` ortam değişkeni varsa veya `--tunel` verilirse log kutusundaki tünel kayıtları da listelenir. Bunlar için `cloudflared` gerekir. Log kutusuna erişilemezse yerel liste yine çalışır. Bilgisayar iki yoldan da açıksa yerel ağ kullanılır.
 
 Aynı numara birden çok bilgisayarda varsa araç hepsini gösterir ve hangisine bağlanacağını sorar. “en az 1:05” kalan süredir. Süre yenilenirse gerçek süre daha uzundur, çünkü duyuru ancak destek kapatılıp açılınca yenilenir. Numara değişikliği için de aynısı geçerlidir. İlk bağlantıda SSH sunucu anahtarını onaylatır ve anahtarı kurulum kimliğine bağlar, böylece IP değişince denetim sürer. Bu sürümden önceki uygulamayla açılan yerel destek numarasız bir uyarı satırında IP ile görünür.
+
+**Bir bilgisayarın günlüklerini görmek için** aynı bilgisayarda şu komutları kullanın.
+
+```sh
+alias gecmis='python3 -I scripts/gecmis.py'
+gecmis 12            # 12 numaranın günlüklerini listeler, seçileni gösterir
+gecmis 12 --hepsi    # hepsini sormadan yazdırır
+```
+
+Son 7 günün otomatik ve elle gönderilmiş günlükleri log kutusundan gelir. Bunun için `EGITMEN_ANAHTARI` kullanılır, yoksa anahtar sorulur. Uzak destek açıksa bilgisayardaki son 50 günlük de `baglan` ile aynı yoldan, SSH ile okunur. Araç uzakta yalnız `C:\ProgramData\KartOnar\logs` klasörünü okur ve her günlüğün son 1 MB'ını gösterir. Bu günlüklerde adlar gizlenmez. Log kutusuna herkes kayıt ekleyebilir, bu yüzden kutudaki bir günlüğün gerçekten o bilgisayardan geldiği kesin değildir.
 
 **Sınıfta ortak indirme** için eğitmen Linux veya Windows’ta depo kökünden `python scripts/dagit.py` çalıştırır (Python 3). Güvenlik duvarında yalnız sınıf ağı için gelen UDP ve TCP 42842 trafiğine izin verin. “Dağıtım hazır” yazınca öğrenci aşağıdaki komutu aynen kullanır. Sunucu önce OpenSSH MSI ve cloudflared’i, ardından küçükten büyüğe manifestteki paketleri ve kart araçlarını indirir. Toplam yaklaşık 1,9 GB’tır. Her dosya SHA256 ile doğrulanır ve hazır olunca sunulur. “Bitti” yazısını beklemeden kullanılabilir, ancak hazır olmayan dosyayı öğrenci bilgisayarı internetten indirir. Bu nedenle sunucuyu dersten önce çalıştırıp “Bitti” yazısını beklemek en çok kazancı sağlar. Ctrl+C ile kapatın.
 

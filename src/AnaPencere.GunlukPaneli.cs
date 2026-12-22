@@ -96,11 +96,14 @@ namespace KartOnar
             bilgi.Dock = DockStyle.Top;
             panel.ClientSizeChanged += (s, e) =>
             {
-                bilgi.MaximumSize = new Size(Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal), 0);
+                otomatikBilgi.MaximumSize = bilgi.MaximumSize = new Size(Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal), 0);
                 GenislikUygula(teknikKapsayici, teknikListe);
                 GenislikUygula(gecmisListeAlani, gecmisListe);
                 GenislikUygula(gecmisTeknikAlani, gecmisTeknikListe);
             };
+            otomatikBilgi.Text = otomatik.Bilgi;
+            otomatikBilgi.Dock = DockStyle.Bottom;
+            otomatikBilgi.Padding = new Padding(6, 4, 6, 8);
             ilerleme.Dock = DockStyle.Top;
             ilerleme.Height = 7;
 
@@ -178,6 +181,8 @@ namespace KartOnar
             panel.Controls.Add(Serit(Baslik(Etiket("▤  İşlem günlüğü"), null), sekmeler));
             panel.Controls.Add(eylemler);
             panel.Controls.Add(paylasim);
+            // Son eklenen en alta yerleşir; bilgi üç sekmede de görünür.
+            panel.Controls.Add(otomatikBilgi);
 
             SekmeSec(GunlukSekmesi.Ozet);
         }
