@@ -7,10 +7,12 @@ using KartOnar;
 using Xunit;
 
 // Bu testler gerçek Windows bileşenlerini kullanır ve başka sistemlerde erken döner.
+// Sabit adlı hizmet, görev, kural ve ProgramData dosyalarını paylaşan testler bu sınıfta sırayla çalışır.
+// Yalnız kendine özgü adlar kullanan uzun testler ayrı sınıflarda aynı anda çalışır.
 public class WindowsDestekTests
 {
     // Hizmet, kural ve görev oluşturan testler yalnız atılabilir GitHub Actions makinesinde çalışır.
-    private static bool AtilabilirWindows =>
+    internal static bool AtilabilirWindows =>
         OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
     private sealed class GercekKomut : IKomut
@@ -60,26 +62,7 @@ public class WindowsDestekTests
         }
     }
 
-    [Fact]
-    public void HizmetSorgusuEskiKomutlarlaAyniSonucuVerir()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        var yok = new WindowsHizmeti("KartOnar-Test-Yok", TimeSpan.FromSeconds(10));
-        Assert.Equal(1060, yok.SorguKodu());
-        yok.Durdur();
-        foreach (var islem in new Action[] { yok.Baslat, yok.ElleBaslatYapVeYenidenBaslat, () => yok.Yol() })
-            Assert.Equal(1060, Assert.IsType<Win32Exception>(
-                Assert.Throws<InvalidOperationException>(islem).InnerException).NativeErrorCode);
-
-        var olay = new WindowsHizmeti("EventLog", TimeSpan.FromSeconds(10));
-        Assert.Equal(new[] { "0", olay.Yol() }, DestekTests.PowerShell(@"
-& ""$env:SystemRoot\System32\sc.exe"" qc EventLog | Out-Null
-$LASTEXITCODE
-(Get-CimInstance Win32_Service -Filter 'Name=''EventLog''').PathName"));
-        Assert.Equal(0, olay.SorguKodu());
-    }
-
-    private const string HizmetKaynagi = @"
+    internal const string HizmetKaynagi = @"
 $kaynak = @'
 using System.ServiceProcess;
 public class Sahte : ServiceBase {
@@ -92,62 +75,6 @@ public class Sahte : ServiceBase {
 Add-Type -TypeDefinition $kaynak -ReferencedAssemblies System.ServiceProcess -OutputType ConsoleApplication -OutputAssembly $exe
 ";
 
-    [Fact]
-    public void HizmetIslemleriBagimliHizmetVeBeklemeKurallariniKorur()
-    {
-        if (!AtilabilirWindows) return;
-        var ek = Guid.NewGuid().ToString("N");
-        string a = "KartOnarTestA" + ek, b = "KartOnarTestB" + ek;
-        var exe = Path.Combine(Path.GetTempPath(), a + ".exe");
-        string Durum() => string.Join(" ", DestekTests.PowerShell(
-            $"Get-Service {a}, {b} | ForEach-Object {{ \"$($_.Status)-$($_.StartType)\" }}"));
-        DestekTests.PowerShell($"$exe = '{exe}'\n" + HizmetKaynagi + $@"
-New-Service {a} -BinaryPathName ('""' + $exe + '"" {a}') -StartupType Automatic | Out-Null
-New-Service {b} -BinaryPathName ('""' + $exe + '"" {b}') -StartupType Manual -DependsOn {a} | Out-Null");
-        var ana = new WindowsHizmeti(a, TimeSpan.FromMinutes(1));
-        var bagimli = new WindowsHizmeti(b, TimeSpan.FromMinutes(1));
-        try
-        {
-            Assert.Equal($"\"{exe}\" {a}", ana.Yol());
-            ana.Durdur();
-            // Bağımlı hizmeti başlatmak ana hizmeti de başlatır.
-            bagimli.Baslat();
-            ana.Baslat();
-            Assert.Equal("Running-Automatic Running-Manual", Durum());
-
-            var hata = Assert.Throws<InvalidOperationException>(ana.ElleBaslatYapVeYenidenBaslat);
-            Assert.Contains(b, hata.Message);
-            Assert.Equal("Running-Manual Running-Manual", Durum());
-
-            ana.Durdur();
-            Assert.Equal("Stopped-Manual Stopped-Manual", Durum());
-            ana.ElleBaslatYapVeYenidenBaslat();
-            Assert.Equal("Running-Manual Stopped-Manual", Durum());
-            ana.ElleBaslatYapVeYenidenBaslat();
-            Assert.Equal("Running-Manual Stopped-Manual", Durum());
-
-            ana.Durdur();
-            var kisa = Assert.Throws<TimeoutException>(new WindowsHizmeti(a, TimeSpan.FromSeconds(1)).Baslat);
-            Assert.Contains("1 saniye içinde", kisa.Message);
-            ana.Baslat();
-
-            // Çalışan hizmet silinince "silinmek üzere" işaretlenir.
-            var kod = DestekTests.PowerShell($@"
-& ""$env:SystemRoot\System32\sc.exe"" delete {a} | Out-Null
-& ""$env:SystemRoot\System32\sc.exe"" qc {a} | Out-Null
-$LASTEXITCODE").Single();
-            Assert.Equal(kod, ana.SorguKodu().ToString());
-            hata = Assert.Throws<InvalidOperationException>(ana.ElleBaslatYapVeYenidenBaslat);
-            Assert.Equal(UzakDestek.BekleyenKurulum, hata.Message);
-        }
-        finally
-        {
-            ana.Durdur();
-            DestekTests.PowerShell($@"foreach ($ad in '{a}', '{b}') {{ & ""$env:SystemRoot\System32\sc.exe"" delete $ad | Out-Null }}
-exit 0");
-        }
-    }
-
     private static byte[] Kaynak(string ad)
     {
         using var akim = typeof(WindowsDestekTests).Assembly.GetManifestResourceStream(ad);
@@ -156,7 +83,7 @@ exit 0");
         return bellek.ToArray();
     }
 
-    private static void Bekle(Func<bool> kosul, int saniye, Func<string> ayrinti)
+    internal static void Bekle(Func<bool> kosul, int saniye, Func<string> ayrinti)
     {
         var saat = Stopwatch.StartNew();
         while (!kosul())
@@ -166,11 +93,11 @@ exit 0");
         }
     }
 
-    private static string HizmetSureci(string ad) =>
+    internal static string HizmetSureci(string ad) =>
         DestekTests.PowerShell($"(Get-CimInstance Win32_Service -Filter \"Name='{ad}'\").ProcessId").Single();
 
     // Süre hizmetinin gerçek programını ve verilen kapatma betiğini boş bir dizine koyar.
-    private static (string Dizin, string Exe, string Betik) SureDosyalari(byte[] betik)
+    internal static (string Dizin, string Exe, string Betik) SureDosyalari(byte[] betik)
     {
         var dizin = Path.Combine(Path.GetTempPath(), "kartonar-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(dizin, "logs"));
@@ -179,80 +106,6 @@ exit 0");
         var yol = Path.Combine(dizin, "kapat.ps1");
         File.WriteAllBytes(yol, betik);
         return (dizin, exe, yol);
-    }
-
-    [Fact]
-    public void SureHizmetiYenilenirCokunceDonerVeBitisKaydiYoksaHemenKapatir()
-    {
-        if (!AtilabilirWindows) return;
-        var ad = "KartOnarTestSure" + Guid.NewGuid().ToString("N");
-        // Betik kendisini başlatan hizmeti durdurup siler, sonra çalışmayı sürdürür.
-        var (dizin, exe, betik) = SureDosyalari(System.Text.Encoding.ASCII.GetBytes($@"
-$ErrorActionPreference = 'Stop'
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'basladi.txt'), 'tamam')
-Start-Sleep -Seconds 2
-Stop-Service -Name {ad} -ErrorAction SilentlyContinue
-& sc.exe delete {ad} | Out-Null
-Start-Sleep -Seconds 3
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'bitti.txt'), 'tamam')"));
-        var bitti = Path.Combine(dizin, "bitti.txt");
-        var basladi = Path.Combine(dizin, "basladi.txt");
-        var gunluk = Path.Combine(dizin, "logs", "destek-hizmeti.log");
-        string Gunluk() => File.Exists(gunluk) ? File.ReadAllText(gunluk) : "günlük yok";
-        var sure = new SureHizmeti(ad);
-        var hizmet = new WindowsHizmeti(ad, TimeSpan.FromMinutes(1));
-        try
-        {
-            Assert.Null(sure.BitisOku());
-            var ilk = DateTimeOffset.Now.AddHours(1);
-            sure.Baslat(exe, betik, ilk);
-            Assert.Equal(ilk.LocalDateTime, sure.BitisOku());
-            Assert.Equal("Auto LocalSystem", DestekTests.PowerShell(
-                $"Get-CimInstance Win32_Service -Filter \"Name='{ad}'\" | ForEach-Object {{ \"$($_.StartMode) $($_.StartName)\" }}").Single());
-
-            // Yenileme çalışan süreci değiştirmez.
-            var surec = HizmetSureci(ad);
-            var yeni = ilk.AddHours(1);
-            sure.Baslat(exe, betik, yeni);
-            Assert.Equal(yeni.LocalDateTime, sure.BitisOku());
-            Assert.Equal(surec, HizmetSureci(ad));
-
-            // Süreç ölürse hizmet yöneticisi yeniden başlatır; süre korunur ve destek erken kapanmaz.
-            DestekTests.PowerShell($"Stop-Process -Id {surec} -Force");
-            Bekle(() => hizmet.CalisiyorMu() && HizmetSureci(ad) != surec, 60, Gunluk);
-            Assert.Equal(yeni.LocalDateTime, sure.BitisOku());
-            System.Threading.Thread.Sleep(3000);
-            Assert.False(File.Exists(gunluk));
-
-            // Yeniden başlatma: geçici kayıt kaybolur ve hizmet kendiliğinden başlar.
-            hizmet.Durdur();
-            DestekTests.PowerShell($@"Remove-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\{ad}\Sure'");
-            hizmet.Baslat();
-            Bekle(() => File.Exists(bitti), 60, Gunluk);
-            Bekle(() => Gunluk().Contains("çıkış 0"), 10, Gunluk);
-            Assert.Equal(1060, hizmet.SorguKodu());
-
-            // Silinen hizmet aynı adla yeniden kurulabilir. Süresi geçmişse hemen kapatır.
-            File.Delete(bitti);
-            sure.Baslat(exe, betik, DateTimeOffset.Now.AddMinutes(-1));
-            Bekle(() => File.Exists(bitti), 60, Gunluk);
-
-            // Saat geri alınmış gibi: duvar saatine göre süre var, açılıştan beri geçen süreye göre doldu.
-            File.Delete(bitti);
-            sure.Baslat(exe, betik, yeni);
-            DestekTests.PowerShell($@"Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\{ad}\Sure' BitisTik 1 -Type QWord");
-            Bekle(() => File.Exists(bitti), 60, Gunluk);
-
-            // Kapatma sürerken yeniden açılınca önce betiğin bitmesi beklenir; betik yeni hizmeti kaldıramaz.
-            File.Delete(bitti);
-            File.Delete(basladi);
-            sure.Baslat(exe, betik, DateTimeOffset.Now.AddMinutes(-1));
-            Bekle(() => File.Exists(basladi), 60, Gunluk);
-            sure.Baslat(exe, betik, yeni);
-            Assert.True(File.Exists(bitti));
-            Assert.Equal(yeni.LocalDateTime, sure.BitisOku());
-        }
-        finally { hizmet.Kaldir(); }
     }
 
     // Tünel yerine, adresini günlüğe yazan sahte cloudflared hizmeti çalışır. Diğer her şey gerçektir.
