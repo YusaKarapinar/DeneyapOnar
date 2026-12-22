@@ -19,6 +19,13 @@ namespace KartOnar
         public static bool Gecerli(string adres) =>
             Regex.IsMatch(adres ?? "", @"\Ahttps://" + Alan + @"\z");
 
+        /// <summary>
+        /// Kayıtlı adresi yalnız dosya makul boydaysa ve tünel çalışıyorsa verir, yoksa null.
+        /// v0.11.0 ve öncesinde tünel hizmet değil, zamanlanmış görevdi; hizmet çalışmıyorsa göreve bakılır.
+        /// </summary>
+        public static string KayitliAdres(long boyut, Func<bool> hizmetCalisiyor, Func<bool> eskiGorevCalisiyor, Func<string> oku) =>
+            boyut > 0 && boyut <= 100 && (hizmetCalisiyor() || eskiGorevCalisiyor()) ? oku() : null;
+
         public static string SshKomutu(string hostname, string kullanici)
         {
             if (!Gecerli("https://" + hostname) || !Regex.IsMatch(kullanici ?? "", @"\A[a-zA-Z0-9_][a-zA-Z0-9_.-]*\z"))

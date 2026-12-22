@@ -26,7 +26,7 @@ Start-Sleep -Seconds 3
         var basladi = Path.Combine(dizin, "basladi.txt");
         var gunluk = Path.Combine(dizin, "logs", "destek-hizmeti.log");
         string Gunluk() => File.Exists(gunluk) ? File.ReadAllText(gunluk) : "günlük yok";
-        var sure = new SureHizmeti(ad);
+        var sure = GercekSure(ad, dizin);
         var hizmet = new WindowsHizmeti(ad, TimeSpan.FromMinutes(1));
         try
         {

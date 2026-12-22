@@ -10,6 +10,7 @@
     <Compile Include="../src/Destek/WindowsSshOrtami.Betikler.cs" />
     <Compile Include="../src/Destek/WindowsHizmeti.cs" />
     <Compile Include="../src/Destek/DestekHizmetleri.cs" />
+    <Compile Include="../src/Destek/WindowsSureOrtami.cs" />
     <EmbeddedResource Include="../manifest.json" LogicalName="manifest.json" />
     <EmbeddedResource Include="../src/Destek/ad-gecisi.ps1" LogicalName="ad-gecisi.ps1" />
     <EmbeddedResource Include="../src/Destek/kapat.ps1" LogicalName="kapat.ps1" />
