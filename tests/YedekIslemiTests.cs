@@ -291,6 +291,27 @@ public sealed class YedekIslemiTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => HedefKilidi.MetinOku(yol));
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, EntryPoint = "CreateHardLinkW",
+        CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool CreateHardLink(string yeni, string varOlan, IntPtr guvenlik);
+
+    [Fact]
+    public void SabitBaglantiOkunmazTasinmazYalnizAdiSilinir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var gizli = Path.Combine(kok, "gizli");
+        File.WriteAllText(gizli, "koru");
+        var bag = Path.Combine(kok, "bağ.err");
+        var hedef = Path.Combine(kok, "hedef");
+        Assert.True(CreateHardLink(bag, gizli, IntPtr.Zero));
+        Assert.Throws<InvalidDataException>(() => HedefKilidi.MetinOku(bag));
+        Assert.Throws<InvalidDataException>(() => HedefKilidi.Tasi(bag, hedef));
+        Assert.False(File.Exists(hedef));
+        HedefKilidi.DosyaSil(bag);
+        Assert.False(File.Exists(bag));
+        Assert.Equal("koru", HedefKilidi.MetinOku(gizli));
+    }
+
     [Fact]
     public void DosyaBaglantisiOkunmaz()
     {

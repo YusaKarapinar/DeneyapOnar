@@ -84,7 +84,7 @@ namespace KartOnar
                 kilit.Kopyala(veri, null, null);
         }
 
-        /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan okur. Dosya bağlantıysa izlenmez, hata verir.</summary>
+        /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan okur. Dosya bağlantıysa hata verir.</summary>
         internal static string MetinOku(string dosya)
         {
             // Okurken dizinde başka dosyaların yazılmasına ve taşınmasına engel olunmaz.
@@ -94,6 +94,7 @@ namespace KartOnar
                 using (var akim = kilit.Ac(FileMode.Open, Oku, FileAccess.Read, FileShare.Read))
                 {
                     kilit.YeriDogrula(akim);
+                    kilit.TekAdDogrula(akim);
                     using (var oku = new StreamReader(akim, Encoding.UTF8)) return oku.ReadToEnd();
                 }
             }
@@ -102,7 +103,7 @@ namespace KartOnar
         /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan siler. Dosya yoksa bir şey yapmaz.</summary>
         internal static void DosyaSil(string dosya)
         {
-            using (var kilit = new HedefKilidi(dosya))
+            using (var kilit = new HedefKilidi(dosya, FileShare.ReadWrite))
             {
                 if (!File.Exists(kilit.yol)) return;
                 try { OgeSil(kilit.yol, kilit.gercekDizin, null); }
@@ -186,6 +187,7 @@ namespace KartOnar
             using (var oku = k.Ac(FileMode.Open, Oku | SilmeErisimi | OznitelikYaz, FileAccess.Read, FileShare.Read))
             {
                 k.YeriDogrula(oku);
+                k.TekAdDogrula(oku);
                 h.Kopyala(oku, null, null);
                 if (Windows) SaltOkunuruKaldir(oku.SafeFileHandle, k.yol);
                 k.Sil(oku);
@@ -221,6 +223,16 @@ namespace KartOnar
         {
             YeriDogrula(dosya, gercekDizin, yol);
             Yollar.BaglantiEngelle(yol);
+        }
+
+        // Sabit bağlantının gerçek yeri de bu dizinde görünür, içeriği ise başka yerdeki dosyanındır.
+        private void TekAdDogrula(FileStream dosya)
+        {
+            if (!Windows) return;
+            var bilgi = new uint[13];
+            if (!GetFileInformationByHandle(dosya.SafeFileHandle, bilgi)) throw Hata(yol);
+            // nNumberOfLinks
+            if (bilgi[10] > 1) throw YerDegisti();
         }
 
         private void Sil(FileStream dosya)
@@ -261,6 +273,10 @@ namespace KartOnar
         // FileDispositionInfo (4): tek baytlık BOOLEAN.
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetFileInformationByHandle(SafeFileHandle dosya, int sinif, ref byte bilgi, uint boyut);
+
+        // BY_HANDLE_FILE_INFORMATION: 13 DWORD.
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetFileInformationByHandle(SafeFileHandle dosya, [Out] uint[] bilgi);
 
         // FileDispositionInfoEx (21): bayraklar.
         [DllImport("kernel32.dll", SetLastError = true)]
