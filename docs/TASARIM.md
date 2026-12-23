@@ -98,6 +98,14 @@ Karar tarihi 2026-12-20’dir (issue #37). Ad kullanım izni olmadığından uyg
    Ayrıca .arduinoIDE, Arduino15\staging ve AppData\Local\arduino taşınır. `deneyap:esp32` paket dizini URL’si yeniden yazılır. Diğer özel ayarlar yedekte kalır.
 2. Hedef sürüm bulunamazsa veya eğitmen sorunun sürdüğünü onaylarsa kurucu doğrulanır, IDE kaldırılır ve manifest'teki sürüm tüm kullanıcılar için (`C:\Program Files`) yeniden kurulur.
 
+### 5.1.1 Kart denemesi
+
+- `--kart-dene` deneme kodunu derler, yükler ve seri porttan rastgele bir değer sorar. Kart aynı değeri geri yollarsa çalışıyor sayılır.
+- Kod hiçbir pini kullanmaz. Deneyap Kart ve 1A aynı USB kimliğini taşır ama LED pinleri farklıdır; yanlış pini sürmek karta bağlı parçayı çalıştırabilir.
+- Aynı kimlikli kartlarda manifestteki ilk kartın `fqbn` değeri kullanılır. İkisi de aynı çipi taşır. USB kimliği başka bir ESP32’ye aitse esptool çip uyuşmadığı için yüklemeyi reddeder.
+- Deneme kodu `Arduino15\KartOnar-Deneme` klasörüne yazılır, sonunda silinir. Boş klasör kalır, çünkü sabit yol sonraki derlemeyi kısaltır. `Documents\Arduino` klasörüne yazılmaz.
+- Port başka bir programda açıksa deneme başlamaz, program kapatılmaz.
+
 ### 5.2 Veri güvenliği
 
 - `Documents\Arduino` (öğrenci kodları) hiçbir koşulda silinmez veya değiştirilmez. Exe bu klasörü yalnız okuyabilir.

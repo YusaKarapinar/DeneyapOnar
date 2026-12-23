@@ -23,6 +23,9 @@ namespace KartOnar
     public sealed class Kart
     {
         public string name, chip;
+        /// <summary>arduino-cli kart adı. Türü belli olmayan adaylarda null; deneme kodu yüklenmez.</summary>
+        public string fqbn;
+        internal string Paket => fqbn.Substring(0, fqbn.LastIndexOf(':'));
         public string[] usb;
     }
 
@@ -71,6 +74,9 @@ namespace KartOnar
                     b.usb == null || b.usb.Length == 0 ||
                     b.usb.Any(x => !UsbGecerli(x)))
                     throw new InvalidDataException("Geçersiz kart: " + b.name);
+                if (b.fqbn != null && (!Regex.IsMatch(b.fqbn, @"\A[a-z0-9]+:[a-z0-9]+:[A-Za-z0-9_]+\z") ||
+                    !m.packages.Any(p => p.id == b.Paket && p.index != null)))
+                    throw new InvalidDataException("Geçersiz kart adı: " + b.name);
                 var surucu = m.packages.FirstOrDefault(p => p.id == b.chip);
                 if (surucu != null && (surucu.inf == null || b.usb.Except(surucu.usb).Any()))
                     throw new InvalidDataException("Sürücü kartı kapsamıyor: " + b.name);

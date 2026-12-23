@@ -291,6 +291,17 @@ namespace KartOnar
             return sonuc.Teshis;
         }
 
+        /// <summary>Takılı kartı dener ve sonuç cümlesini döndürür. Karttaki kod silinir.</summary>
+        /// <param name="port">Null ise takılı tek kart denenir.</param>
+        internal string KartDene(string port, KartDenemesi.SeriSoru sor, Action<string> adim, CancellationToken iptal)
+        {
+            var profil = ortam.ProfilBul(s => Kaydet(s));
+            var manifest = ortam.ManifestOku();
+            var araclar = ortam.OnarimOlustur(profil, s => Kaydet(s), iptal);
+            return new KartDenemesi(profil, manifest, ortam.SistemOlustur(manifest, profil, teshis: false),
+                araclar.Komut, araclar.Ortam, sor, adim).Calistir(port, iptal);
+        }
+
         private OturumLogu TeshisKaydet((TeshisSonucu Teshis, string Giris) sonuc, bool ozetle)
         {
             var kayit = new OturumLogu(GunlukKaydi.Damgala(ortam.Simdi(), sonuc.Giris), sonuc.Teshis.Satirlar, ozetle);
