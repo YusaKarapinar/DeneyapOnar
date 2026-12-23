@@ -2,6 +2,8 @@
 
 Atölye bilgisayarlarında Arduino IDE, kart ve sürücü sorunlarını bulup onaran Windows 11 uygulaması. Arayüzü Türkçedir.
 
+> KartOnar test aşamasındadır, henüz bir sınıfta kullanılmıyor. Özellikler ve komutlar değişebilir.
+
 - **Denetler:** sürücüler, COM portu, Arduino IDE, kart paketleri, atölye kütüphaneleri, disk alanı ve çakışan kurulumlar.
 - **Onarır:** IDE’yi kurar veya ayarlarını sıfırlar, `deneyap:esp32` ve `arduino:avr` kart paketlerini, CP210x ve CH340 sürücülerini ve eksik kütüphaneleri kurar. Seri portu tutan programı gösterir, onayınızla kapatır.
 - **Eğitmene yardım eder:** sınıftaki bilgisayarlara uzaktan bağlanma, hepsinin durumunu tek ekranda görme ve aynı işlemi birçoğunda çalıştırma.
@@ -10,7 +12,7 @@ KartOnar’ın doğrudan indirdiği paketler kurulmadan önce SHA256 ile doğrul
 
 - **Kullanım:** [İndirme](#windowsta-indir), [Teşhis](#teşhis), [Onarım](#onarım), [Güncelleme](#güncelleme), [Günlüğü paylaş](#günlüğü-paylaş), [Sorun bildirme](#sorun-bildirme), [Atölye numarası](#atölye-numarası), [Uzak destek](#uzak-destek)
 - **Eğitmen:** [Eğitmen komutları](#eğitmen-komutları), [Bilgisayara bağlanma](#bilgisayara-bağlanma), [Sınıfın durumu](#sınıfın-durumunu-görme), [Toplu işlem](#toplu-işlem), [Günlükleri okuma](#günlükleri-okuma), [Süreler](#nerede-zaman-harcanıyor), [Sınıfta ortak indirme](#sınıfta-ortak-indirme), [Flaş paketi](#flaş-paketi-hazırlama), [Çevrimdışı içerik](#çevrimdışı-içerik), [Komut satırı](#komut-satırı)
-- **Geliştirici:** [Derleme](#linux-üzerinde-derleme), [Windows doğrulaması](#windows-11-doğrulama-planı), [Eski addan geçiş](#eski-addan-geçiş)
+- **Geliştirici:** [Derleme](#linux-üzerinde-derleme), [Windows doğrulaması](#windows-11-doğrulama-planı)
 
 ## Windows’ta indir
 
@@ -47,7 +49,7 @@ Onarım öncesinde profil ve sistem sürücülerinin boş alanı seçilen hedefl
 
 Arayüz açılışta yalnız kararlı sürümü denetler. Güncelle düğmesi, atlanan sürümler dahil gelen değişiklikleri gösterir ve onaydan sonra uygulamayı yeniden başlatır. Exe yanında `payload\` varsa açılış denetimi atlanır. Komut satırından yine güncelleme yapılabilir.
 
-Her iki sürümde güncelleyici çalıştırdığınız dosyayı yerinde yeniler. Taşınabilir sürümü kurulumluya dönüştürmez. [KartOnar.exe](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) güncelleme ve eski bağlantılar için aynı taşınabilir dosyadır. İki paket henüz yayımlanmadıysa bu bağlantıyı kullanın.
+Her iki sürümde güncelleyici çalıştırdığınız dosyayı yerinde yeniler. Taşınabilir sürümü kurulumluya dönüştürmez. [KartOnar.exe](https://github.com/YusaKarapinar/KartOnar/releases/latest/download/KartOnar.exe) güncelleyicinin indirdiği dosyadır, taşınabilir sürümle aynıdır.
 
 ## Günlüğü paylaş
 
@@ -128,7 +130,7 @@ Araç yerel ağda 22 numaralı portu tarar ve sshd’nin sürüm satırındaki n
 
 `EGITMEN_ANAHTARI` ortam değişkeni varsa veya `--tunel` verilirse log kutusundaki tünel kayıtları da listelenir. Bunlar için `cloudflared` gerekir. Log kutusuna erişilemezse yerel liste yine çalışır. Bilgisayar iki yoldan da açıksa yerel ağ kullanılır.
 
-Aynı numara farklı kurulumlarda varsa `baglan`, `sinif` ve `gecmis` uyarır ve nasıl düzeltileceğini yazar. Uyarı bilgi amaçlıdır, çünkü ağdaki numara taklit edilebilir. `baglan` hangisine bağlanacağını sorar. “en az 1:05” kalan süredir. Süre yenilenirse gerçek süre daha uzundur, çünkü duyuru ancak destek kapatılıp açılınca yenilenir. Destek açıkken girilen numara için de aynısı geçerlidir. İlk bağlantıda SSH sunucu anahtarını onaylatır ve anahtarı kurulum kimliğine bağlar, böylece IP değişince denetim sürer. Bu sürümden önceki uygulamayla açılan yerel destek numarasız bir uyarı satırında IP ile görünür.
+Aynı numara farklı kurulumlarda varsa `baglan`, `sinif` ve `gecmis` uyarır ve nasıl düzeltileceğini yazar. Uyarı bilgi amaçlıdır, çünkü ağdaki numara taklit edilebilir. `baglan` hangisine bağlanacağını sorar. “en az 1:05” kalan süredir. Süre yenilenirse gerçek süre daha uzundur, çünkü duyuru ancak destek kapatılıp açılınca yenilenir. Destek açıkken girilen numara için de aynısı geçerlidir. İlk bağlantıda SSH sunucu anahtarını onaylatır ve anahtarı kurulum kimliğine bağlar, böylece IP değişince denetim sürer.
 
 **Kodla bağlanmak için** eğitmen, `ssh`, `cloudflared` ve `~/.ssh/deneyap_ed25519` anahtarının bulunduğu bilgisayarda depo kökünden örnek kodu değiştirerek çalıştırır.
 
@@ -305,11 +307,3 @@ Windows paketlerini oluşturmak için NSIS 3 kurun (`choco install nsis -y`). Re
 5. Documents\Arduino ağacını önce ve sonra karşılaştırın. Bozuk SHA256, eksik payload ve yazma izni reddiyle tekrar deneyin. Ardından iki pilot bilgisayarda doğrulayın.
 
 Windows pilotunda mevcut ve eksik sshd hizmeti, Türkçe grup adları, parola reddi, yerel ağ sınırı, anahtar ve betik ACL’leri, yeniden açma, uyku sonrası kapanış ve yeniden başlatma kontrol edilmelidir. Enerji tasarrufu açıkken tünelin açıldığını ve sürenin sonunda desteğin kapandığını doğrulayın. Flaş belleği çıkardıktan sonra da `KartOnar-SSH-Destek` hizmetinin ve iki yedek görevin çalıştığını doğrulayın.
-
-## Eski addan geçiş
-
-Uygulamanın eski adı DeneyapOnar idi. Eski `yusakarapinar.github.io/DeneyapOnar/…` adresleri, `ac.txt` dahil, artık çalışmaz; GitHub Pages eski adresi yönlendirmez. Yer imlerini ve `SSH-AC.cmd` kopyalarını yeni adresle değiştirin. v0.3.0 ve öncesinde güncelleyici yoktur; bu sürümlerdeki exe’yi yeni adresten elle indirin.
-
-KartOnar ilk açılışta `C:\ProgramData\DeneyapOnar` dizinini `C:\ProgramData\KartOnar` adına taşır. Eski dizin bağlantıysa veya sahibi Yöneticiler, SYSTEM ya da çalışan hesap değilse taşınmaz; korumalı dizinlerdeki gibi `.bak` adıyla ayrılır. Yeni dizin zaten varsa iki dizin birleştirilmez. Eski dizin, yeni dizin hazırlandıktan sonra `C:\ProgramData\KartOnar\yedek\DeneyapOnar-<GUID>` altına taşınır. Taşıma başarısız olursa yeni dizin bu açılışta oluşturulmaz ve geçiş sonraki açılışta yinelenir.
-
-Eski adlı `DeneyapOnar-SSH` güvenlik duvarı kuralları yeni ada taşınır. `DeneyapOnar-SSH-Acilis` ve `DeneyapOnar-SSH-Sure` görevleri yeni kapatma betiğiyle ve aynı tetikleyiciyle yeniden kaydedilir. Böylece açık destek oturumu kesilmez ve iki saatlik süre korunur. Eski sürenin zamanı geçmişse (örneğin bilgisayar uyurken kapanış kaçtıysa) görev taşınmaz ve destek kapatılır. Yeni adlı görev zaten varsa ezilmez, yalnız eski görev silinir. Bu adım başarısız olursa destek kapatılır. Adım tamamlanınca `ad-gecisi-ssh.tamam` işareti yazılır ve adım bir daha çalışmaz. Bağlantı, dizin veya sahibi güvenilmeyen bir işaret kaldırılır ve adım yeniden çalışır. Kapatma betiği eski adları da temizler.
