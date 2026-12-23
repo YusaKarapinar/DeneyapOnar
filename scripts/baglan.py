@@ -336,12 +336,16 @@ def bul(args, uyar, anahtar=None):
             uyar(f"Tünel kayıtları okunamadı, yalnız yerel ağ gösteriliyor. {hata}")
             uzak = []
     liste = birlestir(yerel, uzak)
+    kimlik_uyar(liste, uyar)
+    return liste
+
+
+def kimlik_uyar(liste, uyar):
     kimlikler = Counter(b.kimlik for b in liste if b.kimlik)
     yinelenen = sorted(k[:8] for k, adet in kimlikler.items() if adet > 1)
     if yinelenen:
         uyar("Aynı kimlik birden çok kayıtta var, biri taklit olabilir: " + ", ".join(yinelenen)
              + ". Emin değilseniz destek kodunu kullanın.")
-    return liste
 
 
 def sor(metin):
