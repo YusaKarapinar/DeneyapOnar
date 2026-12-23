@@ -301,6 +301,21 @@ class KomutTest(unittest.TestCase):
                 self.assertEqual(self.calistir("12", giris=giris)[0], 1)
         self.run_ssh.assert_not_called()
 
+    def test_farkli_kurulumda_ayni_numara_uyarir(self):
+        self.yerel.return_value = [pc(), pc(ad="PC-08", kimlik="b" * 32, ip="192.168.1.8"), pc(3, kimlik="c" * 32)]
+        for hedef in ((), ("12",)):
+            with self.subTest(hedef=hedef):
+                _, _, hata = self.calistir(*hedef, giris="1\n")
+                self.assertIn("12 numarası birden çok bilgisayarda var: PC-07 (01234567), PC-08 (bbbbbbbb).", hata)
+                self.assertIn("atolye.txt içindeki NUMARA satırını silin", hata)
+                self.assertNotIn("3 numarası", hata)
+
+    def test_tek_kurulum_iki_yoldan_uyarmaz(self):
+        baglan.os.environ["EGITMEN_ANAHTARI"] = "gizli"
+        self.yerel.return_value = [pc(), pc(ip="192.168.1.9")]
+        self.tunel.return_value = [pc(ip=None, tunel="a.trycloudflare.com"), pc(ad="?", kimlik=None, ip=None, tunel="b.trycloudflare.com")]
+        self.assertNotIn("birden çok bilgisayarda", self.calistir()[2])
+
     def test_bulunamayan_ve_gecersiz_numara(self):
         for hedef in ("12", "0", "1000"):
             with self.subTest(hedef=hedef):

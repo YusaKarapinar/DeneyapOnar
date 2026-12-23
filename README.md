@@ -101,7 +101,7 @@ Araç yerel ağda 22 numaralı portu tarar ve sshd’nin sürüm satırındaki n
 
 `EGITMEN_ANAHTARI` ortam değişkeni varsa veya `--tunel` verilirse log kutusundaki tünel kayıtları da listelenir. Bunlar için `cloudflared` gerekir. Log kutusuna erişilemezse yerel liste yine çalışır. Bilgisayar iki yoldan da açıksa yerel ağ kullanılır.
 
-Aynı numara birden çok bilgisayarda varsa araç hepsini gösterir ve hangisine bağlanacağını sorar. “en az 1:05” kalan süredir. Süre yenilenirse gerçek süre daha uzundur, çünkü duyuru ancak destek kapatılıp açılınca yenilenir. Destek açıkken girilen numara için de aynısı geçerlidir. İlk bağlantıda SSH sunucu anahtarını onaylatır ve anahtarı kurulum kimliğine bağlar, böylece IP değişince denetim sürer. Bu sürümden önceki uygulamayla açılan yerel destek numarasız bir uyarı satırında IP ile görünür.
+Aynı numara farklı kurulumlarda varsa `baglan`, `sinif` ve `gecmis` uyarır ve nasıl düzeltileceğini yazar. Uyarı bilgi amaçlıdır, çünkü ağdaki numara taklit edilebilir. `baglan` hangisine bağlanacağını sorar. “en az 1:05” kalan süredir. Süre yenilenirse gerçek süre daha uzundur, çünkü duyuru ancak destek kapatılıp açılınca yenilenir. Destek açıkken girilen numara için de aynısı geçerlidir. İlk bağlantıda SSH sunucu anahtarını onaylatır ve anahtarı kurulum kimliğine bağlar, böylece IP değişince denetim sürer. Bu sürümden önceki uygulamayla açılan yerel destek numarasız bir uyarı satırında IP ile görünür.
 
 **Kodla bağlanmak için** eğitmen, `ssh`, `cloudflared` ve `~/.ssh/deneyap_ed25519` anahtarının bulunduğu bilgisayarda depo kökünden örnek kodu değiştirerek çalıştırır.
 
@@ -141,7 +141,7 @@ No  Bilgisayar  Sürüm   Sonuç
 13  PC-08       -       yanıt vermedi
 ```
 
-Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız ve aynı numarayı taşıyan bilgisayarlar altta ayrıca yazar.
+Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız bilgisayarlar altta ayrıca yazar, aynı numarayı taşıyanlar için uyarı çıkar.
 
 Araç soru sormaz. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “denetlenemedi” olur. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
 

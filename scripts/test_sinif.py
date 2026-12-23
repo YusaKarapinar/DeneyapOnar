@@ -76,9 +76,9 @@ class SinifTest(unittest.TestCase):
         self.assertEqual((kod, cikti[0], len(cikti)), (0, "1 sağlam, 0 sorunlu", 5))
 
     def test_numarasiz_ve_ayni_numara(self):
-        _, cikti, _ = self.calistir({pc(12, 7): SAGLAM, pc(12, 8): SAGLAM, pc(None, 9): SAGLAM, pc(3, 3): SAGLAM})
-        self.assertEqual(cikti[-2:], ["Numarası olmayan: PC-9 (192.168.1.9)",
-                                      "Aynı numara (12): PC-7 (192.168.1.7), PC-8 (192.168.1.8)"])
+        _, cikti, hata = self.calistir({pc(12, 7): SAGLAM, pc(12, 8): SAGLAM, pc(None, 9): SAGLAM, pc(3, 3): SAGLAM})
+        self.assertEqual(cikti[-1], "Numarası olmayan: PC-9 (192.168.1.9)")
+        self.assertIn("12 numarası birden çok bilgisayarda var: PC-7 (00000000), PC-8 (00000000).", hata)
 
     def test_bilgisayar_yok(self):
         kod, cikti, hata = self.calistir({}, "--ag", "10.0.0.0/24")

@@ -156,9 +156,6 @@ def rapor(sonuclar):
     notlar = []
     if numarasiz := [b for b in bilgisayarlar if b.numara is None]:
         notlar.append("Numarası olmayan: " + yerler(numarasiz))
-    for numara, kac in sorted(Counter(b.numara for b in bilgisayarlar if b.numara).items()):
-        if kac > 1:
-            notlar.append(f"Aynı numara ({numara}): " + yerler(b for b in bilgisayarlar if b.numara == numara))
     if notlar:
         yield ""
         yield from notlar
@@ -182,6 +179,7 @@ def main():
         baglan.kimlik_uyar(liste, uyar)
         sonuclar = hepsini_denetle(liste, uyar)
         print(*rapor(sonuclar), sep="\n")
+        baglan.numara_uyar(liste, uyar)
         return 0 if all(s.durum == "sağlam" for s in sonuclar) else 1
     except KeyboardInterrupt:
         return 130
