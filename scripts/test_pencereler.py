@@ -84,6 +84,12 @@ class PencereTest(unittest.TestCase):
         self.assertIn("Teknik detayını aç", panel)
         self.assertIn("GunlukPaneliniKur(panel)", oku("AnaPencere"))
 
+    def test_destek_metni_tek_seferde_yazilir(self):
+        # İki kez yazılırsa satır sayısı değişir ve pencere her saniye baştan yerleşir.
+        kod = oku("AnaPencere.Islemler")
+        goster = kod[kod.index("private void DestekGoster()"):]
+        self.assertEqual(len(re.findall(r"destekBilgi\.Text \+?= ", goster)), 1)
+
     def test_otomatik_gonderim(self):
         panel = oku("AnaPencere.GunlukPaneli")
         self.assertIn("otomatikBilgi.Text = otomatik.Bilgi;", panel)
