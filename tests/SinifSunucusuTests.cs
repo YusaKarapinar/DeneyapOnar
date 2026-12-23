@@ -162,6 +162,81 @@ public sealed class SinifSunucusuTests : IDisposable
         Assert.DoesNotContain(o.Gunluk, s => s.Contains("ınıf sunucusu"));
     }
 
+    [Fact]
+    public void KucukPaketSunucuyuBeklemezBuyukPaketOnceSunucuyaSorar()
+    {
+        using var o = new OnarimOrtami();
+        foreach (var p in o.Liste.packages) Sun(p.sha256, o.Dosyalar[new Uri(p.url)]);
+        o.Sinif = Sunucu();
+        var depo = new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log).Depo(default);
+        var surucu = o.Liste.Bul("CP210x");
+        depo.Al(surucu);
+        Assert.Equal(0, arama);
+        Assert.Equal(GunlukSatiri.Indiriliyor(new Uri(surucu.url)), Assert.Single(o.Gunluk));
+
+        o.Indirmede = _ => Assert.Fail("Sunucudaki paket internetten istendi.");
+        depo.Al(o.Liste.Bul("arduino:avr"));
+        // Sunucu bulunduktan sonra beklenmez, küçük paket de oradan alınır.
+        depo.Al(o.Liste.Bul("CH340"));
+        Assert.Equal(1, arama);
+        Assert.Equal(new[] { "arduino:avr", "CH340" }.Select(id => "/sha/" + o.Liste.Bul(id).sha256.ToLowerInvariant()), istekler);
+    }
+
+    [Theory]
+    [InlineData("hata")]
+    [InlineData("içerik")]
+    [InlineData("süre")]
+    public void KucukPaketteInternetOlmazsaSunucuDenenir(string ariza)
+    {
+        using var o = new OnarimOrtami();
+        var surucu = o.Liste.Bul("CP210x");
+        var veri = o.Dosyalar[new Uri(surucu.url)];
+        Sun(surucu.sha256, veri);
+        o.Sinif = Sunucu();
+        if (ariza == "içerik") o.Dosyalar[new Uri(surucu.url)] = [9, 9];
+        else o.Indirmede = iptal =>
+        {
+            if (ariza == "hata") throw new WebException("Ağ yok.");
+            Assert.True(iptal.WaitHandle.WaitOne(TimeSpan.FromSeconds(30)));
+            iptal.ThrowIfCancellationRequested();
+        };
+        var araclar = new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log);
+        if (ariza == "süre") araclar.Kaynak.KucukPaketSiniri = TimeSpan.FromMilliseconds(50);
+        var yol = araclar.Depo(default).Al(surucu);
+        Assert.Equal(veri, File.ReadAllBytes(yol));
+        Assert.Equal(yol, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(yol))));
+        Assert.Equal(1, arama);
+        Assert.StartsWith(GunlukSatiri.Uyari(Path.GetFileName(yol) + " internetten alınamadı."), o.Gunluk[1]);
+        Assert.Equal(GunlukSatiri.SiniftanIndiriliyor(Path.GetFileName(yol)), o.Gunluk[2]);
+    }
+
+    [Fact]
+    public void KucukPaketteSunucuDaYoksaInternetYenidenDenenirVeHatasiYayilir()
+    {
+        using var o = new OnarimOrtami();
+        o.Sinif = new SinifSunucusu(_ => { arama++; return null; });
+        var deneme = 0;
+        o.Indirmede = _ => { deneme++; throw new WebException("Ağ yok."); };
+        var hata = Assert.Throws<WebException>(() =>
+            new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log).Depo(default).Al(o.Liste.Bul("CP210x")));
+        Assert.Equal("Ağ yok.", hata.Message);
+        Assert.Equal((2, 1), (deneme, arama));
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void KucukPaketIptalindeSunucuAranmaz()
+    {
+        using var o = new OnarimOrtami();
+        using var iptal = new CancellationTokenSource();
+        o.Sinif = Sunucu();
+        o.Indirmede = belirtec => { iptal.Cancel(); belirtec.ThrowIfCancellationRequested(); };
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            new ArduinoAraclari(o.Hedef, o.Liste, o, o, o.Log).Depo(iptal.Token).Al(o.Liste.Bul("CP210x")));
+        Assert.Equal(0, arama);
+        Assert.Empty(Directory.GetFiles(Path.Combine(o.KorumaliKok, "cache"), "*", SearchOption.AllDirectories));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(Tur.Tam)]
@@ -594,6 +669,7 @@ public sealed class SinifSunucusuTests : IDisposable
     {
         using var o = new OnarimOrtami { KutuphaneJson = "{\"installed_libraries\":[]}" };
         o.Sinif = Sunucu();
+        o.IdeCliKoy();
         Directory.CreateDirectory(Path.Combine(Yollar.Eskiz(o.Hedef), "libraries"));
         var sonuc = AtolyeKutuphaneleri.Teshis(o.Hedef, o.Liste, o, o, o).Calistir();
         Assert.StartsWith("Eksik: ", sonuc.Mesaj);

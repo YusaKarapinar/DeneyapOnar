@@ -248,6 +248,7 @@ public class OturumTests
         using var ortam = new SahteOrtam();
         var sistem = ortam.Sistem;
         Directory.CreateDirectory(Path.Combine(Yollar.Eskiz(ortam.Profil), "libraries"));
+        sistem.IdeCliKoy();
         sistem.Liste.kutuphaneler = ["Servo", "LCD"];
         sistem.KutuphaneJson = """{"installed_libraries":[{"library":{"name":"Servo","location":"builtin"}}]}""";
         var oturum = new Oturum(ortam);

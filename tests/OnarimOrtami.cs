@@ -69,6 +69,14 @@ internal sealed class OnarimOrtami : ISistem, IOnarimOrtami, IKomut, IDisposable
         }
     }
 
+    /// <summary>Uygun IDE ile gelen arduino-cli.</summary>
+    public void IdeCliKoy()
+    {
+        var cli = Path.Combine(GenelIdeDizini, "resources", "app", "lib", "backend", "resources", "arduino-cli.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(cli));
+        File.WriteAllBytes(cli, []);
+    }
+
     public void Dispose() => Directory.Delete(KorumaliKok, true);
     public OnarimMotoru Motor(Func<string, bool> sor = null) =>
         new(Hedef, Liste, this, this, this, sor, Log, sor != null);

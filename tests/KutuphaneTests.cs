@@ -59,7 +59,10 @@ public class KutuphaneTests
     public void HepsiKlasordeBulunursaKomutCalismaz(string ozellikler, string klasor, int komutSayisi)
     {
         using var ortam = new OnarimOrtami { KutuphaneJson = Json };
+        ortam.IdeCliKoy();
         ortam.Liste.kutuphaneler = ["Deneyap Servo"];
+        // arduino-cli açılışta eksik dizinleri indirmesin.
+        ortam.Komutta = k => Assert.Contains("proxy: 'http://127.0.0.1:1'", File.ReadAllText(k.Arguman.Split('"')[1]));
         var dizin = Path.Combine(Yollar.Eskiz(ortam.Hedef), "libraries", klasor);
         Directory.CreateDirectory(dizin);
         if (ozellikler != null) File.WriteAllText(Path.Combine(dizin, "library.properties"), ozellikler);
@@ -70,6 +73,27 @@ public class KutuphaneTests
         // Klasörden anlaşılamayanı arduino-cli bulur.
         Assert.Equal(Durum.Tamam, sonuc.Durum);
         Assert.Equal(komutSayisi, ortam.Komutlar.Count);
+    }
+
+    [Theory]
+    [InlineData("name=Deneyap Servo", "Eksik: LCD")]
+    [InlineData("version=1", "Eksik: Deneyap Servo, LCD • Adı okunamayan klasör: 1. Eksik görünen kütüphane kurulu olabilir.")]
+    public void CliYoksaTaramaIndirmezKlasordenOkunaniBildirir(string ozellikler, string beklenen)
+    {
+        using var ortam = new OnarimOrtami();
+        ortam.Indirmede = _ => Assert.Fail("Tarama indirme yaptı.");
+        ortam.Liste.kutuphaneler = ["Deneyap Servo", "LCD"];
+        var dizin = Path.Combine(Yollar.Eskiz(ortam.Hedef), "libraries", "Servo");
+        Directory.CreateDirectory(dizin);
+        File.WriteAllText(Path.Combine(dizin, "library.properties"), ozellikler);
+
+        var kontrol = AtolyeKutuphaneleri.Teshis(ortam.Hedef, ortam.Liste, ortam, ortam, ortam);
+        var sonuc = kontrol.Calistir();
+
+        Assert.Equal(beklenen, sonuc.Mesaj);
+        Assert.True(new TeshisSatiri(kontrol.Ad, sonuc, kontrol).TopluUygun);
+        Assert.Empty(ortam.Komutlar);
+        Assert.False(Directory.Exists(Path.Combine(ortam.KorumaliKok, "cache")));
     }
 
     [Fact]
@@ -87,7 +111,11 @@ public class KutuphaneTests
     {
         using var ortam = new OnarimOrtami { KutuphaneJson = Json };
         ortam.Liste.kutuphaneler = ["Deneyap Servo", "LiquidCrystal I2C"];
+        var indirilen = 0;
+        ortam.Indirmede = _ => indirilen++;
+        ortam.Komutta = k => Assert.DoesNotContain("proxy", File.ReadAllText(k.Arguman.Split('"')[1]));
         ortam.Motor().KutuphaneleriOnar(default, _ => { });
+        Assert.Equal(1, indirilen);
         Assert.Equal(new[] { "list --json", "update-index", "install --no-overwrite \"LiquidCrystal I2C\"" },
             ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
         Assert.All(ortam.Komutlar, k => Assert.True(k.KullaniciOturumu));
