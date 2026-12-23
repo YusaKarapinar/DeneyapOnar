@@ -96,7 +96,7 @@ def neden(b, metin):
         return "Bu bilgisayara ilk kez bağlanılıyor. " + (
             f"Önce şunu yazın: baglan {b.numara}" if b.numara else "Numarası olmadığı için önce elle bağlanın.")
     if "Permission denied" in metin:
-        return "Bilgisayara girilemedi. Anahtarınızın parolası girilmemiş olabilir, önce parolayı girin."
+        return "Bilgisayara girilemedi. Komutu yeniden çalıştırın, sorulunca anahtar parolanızı yazın."
     return " ".join(metin.split())[:120]
 
 
@@ -200,4 +200,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    baglan.calistir(main)

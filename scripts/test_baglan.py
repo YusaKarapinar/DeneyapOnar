@@ -4,11 +4,13 @@ import ipaddress
 import json
 import shlex
 import socket
+import tempfile
 import threading
 import unittest
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import baglan
@@ -226,6 +228,39 @@ class TunelListesiTest(unittest.TestCase):
             with self.subTest(sonuc=sonuc), patch("urllib.request.build_opener") as kur:
                 kur.return_value.open.side_effect = sonuc
                 self.assertIs(baglan.tunel_acik("a.trycloudflare.com"), acik)
+
+
+class AnahtarTest(unittest.TestCase):
+    def ac(self, kodlar, terminal=True):
+        """kodlar: ssh-add seçeneği -> sırayla dönecek çıkış kodları."""
+        cagrilar = []
+
+        def run(komut, **_):
+            cagrilar.append(komut)
+            sira = kodlar.get(komut[1], [0])
+            return SimpleNamespace(returncode=sira.pop(0) if len(sira) > 1 else sira[0])
+        with (tempfile.TemporaryDirectory() as dizin, redirect_stderr(io.StringIO()) as hata,
+              patch.object(baglan, "ANAHTAR", Path(dizin, "anahtar")), patch("subprocess.run", run),
+              patch("sys.stdin", SimpleNamespace(isatty=lambda: terminal)),
+              patch.dict("os.environ", {"XDG_RUNTIME_DIR": dizin})):
+            Path(dizin, "anahtar.pub").touch()
+            baglan.anahtari_ac()
+        return [k[0] if k[0] == "ssh-agent" else k[1] for k in cagrilar], hata.getvalue()
+
+    def test_parola_yalniz_gerekince_sorulur(self):
+        self.assertEqual(self.ac({"-T": [0]}), (["-T"], ""))
+        self.assertEqual(self.ac({"-T": [1, 0]}), (["-T", "-l", "-T"], ""))
+        cagrilar, hata = self.ac({"-T": [1], "-l": [2]})
+        self.assertEqual(cagrilar, ["-T", "-l", "ssh-agent", "-T", "-q"])
+        self.assertIn("anahtar parolanızı yazıp", hata)
+        self.assertEqual(self.ac({"-T": [1]}, terminal=False), ([], ""))
+
+    def test_yardim_parola_sormaz(self):
+        for argv, beklenen in ((["x", "--help"], 0), (["x", "12"], 1)):
+            with (self.subTest(argv=argv), patch("sys.argv", argv), patch.object(baglan, "anahtari_ac") as ac,
+                  self.assertRaises(SystemExit) as cikis):
+                baglan.calistir(lambda: 3)
+            self.assertEqual((ac.call_count, cikis.exception.code), (beklenen, 3))
 
 
 class KomutTest(unittest.TestCase):

@@ -129,7 +129,7 @@ class SinifTest(unittest.TestCase):
                 ("Host key verification failed.", 12, "şunu yazın: baglan 12"),
                 ("Host key verification failed.", None, "elle bağlanın"),
                 ("REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.", 12, "taklit olabilir"),
-                ("ali@x: Permission denied (publickey).", 12, "parolası girilmemiş")):
+                ("ali@x: Permission denied (publickey).", 12, "anahtar parolanızı yazın")):
             with self.subTest(metin=metin, numara=numara):
                 self.assertIn(beklenen, sinif.neden(pc(numara, 7), metin))
 

@@ -73,7 +73,7 @@ class HizTest(unittest.TestCase):
             kod, cikti, hata = self.calistir()
             self.assertEqual(0, kod)
             self.assertIn("Bilgisayar: PC-2\n", cikti)
-            self.assertIn("PC-1: eğitmen anahtarı kabul edilmedi", hata)
+            self.assertIn("PC-1: Bilgisayara girilemedi", hata)
             self.assertEqual(1, self.calistir("7")[0])
 
 

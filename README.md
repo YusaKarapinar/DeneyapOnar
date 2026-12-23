@@ -127,7 +127,6 @@ Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramDa
 
 ```sh
 alias sinif='python3 -I scripts/sinif.py'
-ssh-add ~/.ssh/deneyap_ed25519   # anahtar parolalıysa bir kez
 sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 ```
 
@@ -146,7 +145,7 @@ sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 
 Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız bilgisayarlar altta ayrıca yazar, aynı numarayı taşıyanlar için uyarı çıkar.
 
-Araç soru sormaz. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “bakılamadı” olur. “Bilgisayara girilemedi” yazıyorsa anahtarı `ssh-add` ile açın. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
+Anahtar parolalıysa araç parolayı başta bir kez sorar ve 4 saat hatırlar. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “bakılamadı” olur. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
 
 ## Günlükleri okuma
 
