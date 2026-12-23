@@ -99,6 +99,7 @@ namespace KartOnar
             {
                 var yoklama = uzakDestek.Yokla(DateTime.Now, ekran.DestekDegisiyor);
                 DestekGoster();
+                TahminiGoster();
                 if (ekran.TaramaGerekiyor(DateTime.Now, Enabled))
                     await Calistir(null, Array.Empty<string>(), aygitTaramasi: true);
                 await yoklama;
@@ -238,6 +239,7 @@ namespace KartOnar
             kopyala.Enabled = false;
             geriBildirim.Text = "";
 
+            tahmin = new OnarimTahmini();
             bilgi.Text = hedef == null ? "Teşhis çalışıyor…" : "Onarım hazırlanıyor…";
             try
             {
@@ -254,13 +256,18 @@ namespace KartOnar
                     else
                     {
                         var sonuc = oturum.Onar(hedef, Sor, etkilesimli: true, ekran.Token,
-                            baslayanKontrol: adim => IlerlemeGoster(() =>
+                            baslayanKontrol: adim =>
                             {
-                                durumBasligi.Text = $"Onarılıyor · Adım {adim.Sira}/{adim.Toplam}";
-                                etkinAdim.Text = adim.Baslik;
-                                etkinAdim.Visible = true;
-                                Onariliyor(adim.Ad);
-                            }),
+                                tahmin.Basla(adim, DateTime.Now);
+                                IlerlemeGoster(() =>
+                                {
+                                    durumBasligi.Text = $"Onarılıyor · Adım {adim.Sira}/{adim.Toplam}";
+                                    onarimAdimi = adim.Baslik;
+                                    TahminiGoster();
+                                    etkinAdim.Visible = true;
+                                    Onariliyor(adim.Ad);
+                                });
+                            },
                             adim: AdimiGoster,
                             indirme: OnarimIndirmesi,
                             kalpAtisi: sure => AdimiGoster(IlerlemeHesabi.GecenMetni(sure)),
@@ -310,6 +317,7 @@ namespace KartOnar
                 {
                     ilerleme.Style = ProgressBarStyle.Marquee;
                     DurumuUygula();
+                    onarimAdimi = null;
                     etkinAdim.Visible = false;
                     AcilisSuresiniYaz();
                     TakilmalariYaz();
