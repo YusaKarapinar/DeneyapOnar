@@ -32,7 +32,7 @@ namespace KartOnar
             ["arduino-ide"] = new AdimYuku(169000000, 30),
             ["deneyap:esp32"] = new AdimYuku(1590000000, 229, kartPaketi: true),
             ["arduino:avr"] = new AdimYuku(64000000, 35, kartPaketi: true),
-            ["kutuphaneler"] = new AdimYuku(0, 77)
+            ["kutuphaneler"] = new AdimYuku(0, 16)
         };
 
         // Bu kadar süre yeni bayt gelmezse adımın indirmesi bitmiş veya önbellekten karşılanmıştır.

@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
 using KartOnar;
 using Xunit;
 
@@ -120,5 +123,109 @@ public class KutuphaneTests
             ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
         Assert.All(ortam.Komutlar, k => Assert.True(k.KullaniciOturumu));
         Assert.Empty(Directory.GetFiles(ortam.Hedef.Arduino15, "*.yaml"));
+        // Katalog yoksa eski yolla sürer.
+        Assert.Contains(ortam.Gunluk, s => s.Contains("Kütüphaneler tek tek kurulacak."));
+    }
+
+    // arduino-cli'nin yazdığı biçim: "name" bağımlılıklarda ve başka alanların değerinde de geçer.
+    private const string Katalog = """
+        {
+          "libraries": [
+            { "name": "A", "version": "1", "sentence": "\"name\": \"Z\" {[", "architectures": ["*"], "size": 1,
+              "dependencies": [ { "name": "B" } ], "checksum": "SHA-256:a1" },
+            { "name": "A", "version": "2", "checksum": "SHA-256:a2" },
+            { "name": "Z", "version": "1", "types": ["name", "A"], "checksum": "SHA-256:z" },
+            { "name": "B", "version": "1", "dependencies": [ { "name": "C", "version": "1.0" }, { "name": "A" } ], "checksum": "SHA-256:b" },
+            { "version": "3", "name": "C", "checksum": "SHA-256:c" }
+          ]
+        }
+        """;
+
+    private static string Daralt(string katalog, params string[] adlar) =>
+        KutuphaneKatalogu.Daralt(new MemoryStream(Encoding.UTF8.GetBytes(katalog)), adlar);
+
+    [Theory]
+    [InlineData("A", "a1 a2 b c")]
+    [InlineData("C", "c")]
+    [InlineData("Z", "z")]
+    public void KatalogdaYalnizIstenenVeBagimliliklarKalir(string ad, string beklenen)
+    {
+        using var kucuk = JsonDocument.Parse(Daralt(Katalog, ad));
+        Assert.Equal(beklenen.Split(' '), kucuk.RootElement.GetProperty("libraries").EnumerateArray()
+            .Select(k => k.GetProperty("checksum").GetString()["SHA-256:".Length..]));
+    }
+
+    [Theory]
+    [InlineData(Katalog, "Yok")]
+    [InlineData("{\"libraries\":[{\"name\":\"A\"}", "A")]
+    [InlineData("", "A")]
+    public void EksikVeyaYarimKatalogReddedilir(string katalog, string ad) =>
+        Assert.Throws<InvalidDataException>(() => Daralt(katalog, ad));
+
+    [Fact]
+    public void AsiriUzunKayitVeIptalTaramayiDurdurur()
+    {
+        var uzun = "{\"libraries\":[{\"name\":\"A\",\"x\":\"" + new string('a', 2 << 20) + "\"}]}";
+        Assert.Throws<InvalidDataException>(() => Daralt(uzun, "A"));
+        Assert.Throws<OperationCanceledException>(() => KutuphaneKatalogu.Daralt(
+            new MemoryStream(Encoding.UTF8.GetBytes(Katalog)), ["A"], new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void GeciciDizinYazilamazsaTekTekKurarVeSiler()
+    {
+        using var ortam = new OnarimOrtami { KutuphaneJson = Json };
+        ortam.Liste.kutuphaneler = ["A", "C"];
+        Directory.CreateDirectory(ortam.Hedef.Arduino15);
+        File.WriteAllText(Path.Combine(ortam.Hedef.Arduino15, "library_index.json"), Katalog);
+        ortam.IzinKontrolu = yol =>
+        {
+            if (Path.GetFileName(yol).StartsWith("kartonar-")) throw new UnauthorizedAccessException("izin yok");
+        };
+
+        ortam.Motor().KutuphaneleriOnar(default, _ => { });
+
+        Assert.Equal(new[] { "install --no-overwrite \"A\"", "install --no-overwrite \"C\"" },
+            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()).Skip(2));
+        Assert.Empty(Directory.GetDirectories(ortam.Hedef.Arduino15, "kartonar-*"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void KucukKataloglaTekKomuttaKurarVeDiziniSiler(int kurulumKodu)
+    {
+        using var ortam = new OnarimOrtami { KutuphaneJson = Json };
+        ortam.Liste.kutuphaneler = ["A", "Deneyap Servo", "C"];
+        Directory.CreateDirectory(ortam.Hedef.Arduino15);
+        var tam = Path.Combine(ortam.Hedef.Arduino15, "library_index.json");
+        File.WriteAllText(tam, Katalog);
+        // Yarıda kesilen onarımdan kalan dizin.
+        Directory.CreateDirectory(Path.Combine(ortam.Hedef.Arduino15, "kartonar-eski", "packages"));
+        ortam.Komutta = k =>
+        {
+            if (!k.Arguman.Contains(" install ")) return;
+            var yaml = k.Arguman.Split('"')[1];
+            var veri = Path.GetDirectoryName(yaml);
+            var ayar = File.ReadAllText(yaml);
+            Assert.Contains("data: '" + veri.Replace("'", "''") + "'", ayar);
+            Assert.DoesNotContain("additional_urls", ayar);
+            Assert.Equal(4, JsonDocument.Parse(File.ReadAllText(Path.Combine(veri, "library_index.json")))
+                .RootElement.GetProperty("libraries").GetArrayLength());
+            // Yeni dizine izin yazılmaz, devralınan izin denetlenir.
+            Assert.DoesNotContain((veri, ortam.Hedef.Sid), ortam.HazirlananDizinler);
+            // arduino-cli de dizine yazar.
+            Directory.CreateDirectory(Path.Combine(veri, "packages", "builtin"));
+            File.WriteAllText(Path.Combine(veri, "inventory.yaml"), "");
+            if (kurulumKodu != 0) ortam.CikisKodlari[KomutAraci.ArduinoCli] = kurulumKodu;
+        };
+
+        var hata = Record.Exception(() => ortam.Motor().KutuphaneleriOnar(default, _ => { }));
+
+        Assert.Equal(kurulumKodu != 0, hata != null);
+        Assert.Equal(new[] { "list --json", "update-index", "install --no-overwrite \"A\" \"C\"" },
+            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
+        Assert.Empty(Directory.GetDirectories(ortam.Hedef.Arduino15, "kartonar-*"));
+        Assert.Equal(Katalog, File.ReadAllText(tam));
     }
 }

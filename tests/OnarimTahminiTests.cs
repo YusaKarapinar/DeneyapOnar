@@ -29,14 +29,15 @@ public class OnarimTahminiTests
         Indir(200000, 3);
         Assert.Null(tahmin.Kalan(simdi));
         Assert.Equal("Kalan süre hesaplanıyor…", tahmin.Metin(simdi));
-        Basla("kutuphaneler");
-        Assert.Equal("Tümünün bitmesine yaklaşık 2 dk", tahmin.Metin(simdi));
+        Basla("deneyap:esp32");
+        simdi = simdi.AddSeconds(25); // İndirme yok; yalnız kurulum kaldı.
+        Assert.Equal("Tümünün bitmesine yaklaşık 4 dk", tahmin.Metin(simdi));
     }
 
     [Fact]
     public void OlculenOnarimdaTahminGercegeYakindir()
     {
-        // Gerçek onarım: IDE 57 sn, esp32 760 sn, avr 41 sn, kütüphaneler 77 sn.
+        // Gerçek onarım: IDE 57 sn, esp32 760 sn, avr 41 sn, kütüphaneler 16 sn.
         Basla("arduino-ide", "deneyap:esp32", "arduino:avr", "kutuphaneler");
         Indir(169000000, 27);
         simdi = simdi.AddSeconds(30);
@@ -45,12 +46,12 @@ public class OnarimTahminiTests
         simdi = simdi.AddSeconds(12);
         Indir(1501000000, 509);
         Assert.Equal("", tahmin.AsamaEki(simdi));
-        Assert.InRange(Kalan(), 4, 7); // gerçekte 5,6 dk
+        Assert.InRange(Kalan(), 4, 6); // gerçekte 4,6 dk
         simdi = simdi.AddSeconds(100);
         Assert.Equal(" · dosyalar açılıyor", tahmin.AsamaEki(simdi));
-        Assert.InRange(Kalan(), 3, 5); // gerçekte 3,9 dk
+        Assert.InRange(Kalan(), 2.5, 4); // gerçekte 2,9 dk
         Basla("kutuphaneler");
-        simdi = simdi.AddSeconds(60);
+        simdi = simdi.AddSeconds(10);
         Assert.Equal("Tümünün bitmesine 1 dakikadan az", tahmin.Metin(simdi));
     }
 
@@ -61,7 +62,7 @@ public class OnarimTahminiTests
         Indir(169000000, 30);
         simdi = simdi.AddSeconds(60);
         Basla("kutuphaneler");
-        Assert.InRange(Kalan() * 60, 150, 158);
+        Assert.InRange(Kalan() * 60, 31, 33);
     }
 
     [Fact]

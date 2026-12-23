@@ -37,11 +37,13 @@ namespace KartOnar
         }
 
         private static string Deger(string yol) => "'" + yol.Replace("'", "''") + "'";
-        public static string Yaml(Profil p, string index, bool offline)
+        /// <param name="index">Ek paket dizini. Yalnız kütüphane kurulacaksa null.</param>
+        /// <param name="veri">arduino-cli'nin dizinlerini okuyacağı yer; null ise öğrencinin Arduino15 dizini.</param>
+        public static string Yaml(Profil p, string index, bool offline, string veri = null)
         {
-            return "directories:\n  data: " + Deger(p.Arduino15) + "\n  user: " + Deger(Eskiz(p)) +
+            return "directories:\n  data: " + Deger(veri ?? p.Arduino15) + "\n  user: " + Deger(Eskiz(p)) +
                 "\n  downloads: " + Deger(Path.Combine(p.Arduino15, "staging")) +
-                "\nboard_manager:\n  additional_urls:\n    - " + Deger(index) + "\n" +
+                (index == null ? "\n" : "\nboard_manager:\n  additional_urls:\n    - " + Deger(index) + "\n") +
                 (offline ? "network:\n  proxy: 'http://127.0.0.1:1'\n" : "");
         }
     }

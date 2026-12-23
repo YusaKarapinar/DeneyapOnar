@@ -13,23 +13,28 @@ namespace KartOnar
 {
     internal sealed class AtolyeKutuphaneleri
     {
+        private const string GeciciOnEk = "kartonar-";
         private readonly Profil profil;
         private readonly Manifest manifest;
         private readonly IKomut komut;
         private readonly ArduinoAraclari arduino;
         private readonly PaketDeposu depo;
         private readonly Action<TimeSpan> kalpAtisi;
+        private readonly Action<string> log;
+        private readonly CancellationToken iptal;
         private long? hazirlikMs;
         private long komutMs;
         private string not;
 
         internal AtolyeKutuphaneleri(Profil profil, Manifest manifest, IKomut komut, ArduinoAraclari arduino,
-            CancellationToken iptal, Action<TimeSpan> kalpAtisi = null)
+            CancellationToken iptal, Action<TimeSpan> kalpAtisi = null, Action<string> log = null)
         {
+            this.log = log ?? (_ => { });
             this.profil = profil;
             this.manifest = manifest;
             this.komut = komut;
             this.arduino = arduino;
+            this.iptal = iptal;
             depo = arduino.Depo(iptal);
             this.kalpAtisi = kalpAtisi;
         }
@@ -100,16 +105,78 @@ namespace KartOnar
             if (depo.Cevrimdisi) throw new InvalidOperationException("Çevrimdışı kütüphane onarımı desteklenmiyor.");
             if (profil.YoneticiyeDonuldu) throw new InvalidOperationException("Hedef oturum belirlenemedi.");
             KutuphaneDizini();
-            Komutlarla(arduino.Cli(depo), false, calistir =>
+            var cli = arduino.Cli(depo);
+            Komutlarla(cli, false, calistir =>
             {
                 var eksik = EksikleriBul(calistir);
                 if (eksik.Length == 0) return eksik;
                 yap("Kütüphane dizini güncelleniyor", () => calistir("update-index"));
-                foreach (var ad in eksik)
-                    yap(ad + " kuruluyor", () => calistir("install --no-overwrite \"" + ad + "\""));
+                var veri = Yollar.Yazilabilir(profil,
+                    Path.Combine(profil.Arduino15, GeciciOnEk + Guid.NewGuid().ToString("N")));
+                try
+                {
+                    string yaml = null;
+                    yap("Kütüphane kataloğu hazırlanıyor", () =>
+                    {
+                        foreach (var kalan in Directory.GetDirectories(profil.Arduino15, GeciciOnEk + "*")) GeciciyiSil(kalan);
+                        yaml = KucukKatalogHazirla(veri, eksik);
+                    });
+                    if (yaml != null)
+                        yap(eksik.Length + " kütüphane kuruluyor", () => LibCalistir(cli, yaml,
+                            "install --no-overwrite " + string.Join(" ", eksik.Select(ad => "\"" + ad + "\""))));
+                    else
+                        foreach (var ad in eksik)
+                            yap(ad + " kuruluyor", () => calistir("install --no-overwrite \"" + ad + "\""));
+                }
+                finally { GeciciyiSil(veri); }
                 return eksik;
             });
         }
+
+        /// <summary>
+        /// Küçük kataloğu ve ayar dosyasını geçici dizine yazar, ayar dosyasının yolunu verir. Katalog beklenen
+        /// biçimde değilse veya dizin hazırlanamazsa null döner; kütüphaneler tam katalogla tek tek kurulur.
+        /// </summary>
+        private string KucukKatalogHazirla(string veri, string[] adlar)
+        {
+            try
+            {
+                var tam = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "library_index.json"));
+                var katalog = HedefKilidi.Oku(tam, akim => KutuphaneKatalogu.Daralt(akim, adlar, iptal));
+                // arduino-cli kataloğu data dizininden okur. Öğrencinin kataloğu değişmesin diye ayrı dizin kullanılır.
+                arduino.GeciciDizin(veri);
+                HedefKilidi.MetinYaz(Path.Combine(veri, "library_index.json"), katalog);
+                // Boş kart dizini, kütüphane için gereksiz kart araçlarının inmesini önler. arduino-cli bulamadığı
+                // discovery araçları için uyarı yazar ve kurulumu sürdürür.
+                HedefKilidi.MetinYaz(Path.Combine(veri, "package_index.json"), "{\"packages\":[]}");
+                var yaml = Path.Combine(veri, "arduino-cli.yaml");
+                HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, null, false, veri));
+                return yaml;
+            }
+            catch (Exception hata) when (DosyaHatasi(hata))
+            {
+                log(GunlukSatiri.Bilgi("Kütüphaneler tek tek kurulacak. " + hata.Message));
+                return null;
+            }
+        }
+
+        private void GeciciyiSil(string dizin)
+        {
+            try { HedefKilidi.DizinSil(Yollar.Yazilabilir(profil, dizin)); }
+            catch (Exception hata) when (DosyaHatasi(hata))
+            { log("Dizin temizlenemedi " + dizin + " • " + hata.Message); }
+        }
+
+        private static bool DosyaHatasi(Exception hata) => hata is IOException ||
+            hata is UnauthorizedAccessException || hata is InvalidDataException || hata is Win32Exception;
+
+        private KomutSonucu LibCalistir(string cli, string yaml, string arg) =>
+            komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, "--config-file \"" + yaml + "\" lib " + arg)
+            {
+                KullaniciOturumu = true,
+                KalpAtisi = kalpAtisi,
+                CiktiyiLogla = arg != "list --json"
+            });
 
         // arduino-cli eksik kart ve kütüphane dizinlerini açılışta kendisi indirir. Hata verirse uyarıp sürer
         // (arduino-cli 1.6.1, commands/instances.go). agsiz bu yüzden erişilemeyen bir proxy yazar.
@@ -121,16 +188,9 @@ namespace KartOnar
             KomutSonucu Calistir(string arg)
             {
                 var sure = Stopwatch.StartNew();
-                try { return Yurut(arg); }
+                try { return LibCalistir(cli, yaml, arg); }
                 finally { komutMs += sure.ElapsedMilliseconds; }
             }
-            KomutSonucu Yurut(string arg) => komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli,
-                "--config-file \"" + yaml + "\" lib " + arg)
-            {
-                KullaniciOturumu = true,
-                KalpAtisi = kalpAtisi,
-                CiktiyiLogla = arg != "list --json"
-            });
             HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, agsiz));
             hazirlikMs = saat.ElapsedMilliseconds;
             try { return islem(Calistir); }
