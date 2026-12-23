@@ -368,11 +368,30 @@ namespace KartOnar
             finally { hedef.ResumeLayout(true); }
         }
 
+        // Liste her yerleşimde bütün kartların boyutunu birkaç kez sorar; kart değişmedikçe yeniden hesaplanmaz.
+        private sealed class AdimKarti : FlowLayoutPanel
+        {
+            private readonly Dictionary<Size, Size> boyutlar = new Dictionary<Size, Size>();
+
+            public override Size GetPreferredSize(Size onerilen)
+            {
+                if (!boyutlar.TryGetValue(onerilen, out var boyut))
+                    boyutlar[onerilen] = boyut = base.GetPreferredSize(onerilen);
+                return boyut;
+            }
+
+            protected override void OnLayout(LayoutEventArgs e)
+            {
+                boyutlar.Clear();
+                base.OnLayout(e);
+            }
+        }
+
         private Control TeknikAdimKartiOlustur(TeknikAdim adim, Dictionary<string, bool> acikDurum, Panel kapsayici)
         {
             bool acik = acikDurum.TryGetValue(adim.Kimlik, out var kayitli) ? kayitli : adim.VarsayilanAcik;
 
-            var kart = new FlowLayoutPanel
+            var kart = new AdimKarti
             {
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
