@@ -18,6 +18,9 @@ namespace KartOnar
         private readonly Label kartDurumu = Etiket(TeshisGorunumu.Baglanti(null));
         private readonly Label destekBilgi = Etiket("Destek denetleniyor…");
         private readonly Label etkinAdim = Etiket("");
+        // Onarım sürerken doludur.
+        private string onarimAdimi;
+        private OnarimTahmini tahmin = new OnarimTahmini();
         private AnaIslem anaIslem;
         private readonly Font satirFontu = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         private readonly SplitContainer bolme = new SplitContainer { Dock = DockStyle.Fill, SplitterWidth = 8 };
@@ -63,7 +66,16 @@ namespace KartOnar
         private void OnarimIndirmesi(IndirmeDurumu durum)
         {
             log.Indirme(durum, DateTime.Now);
+            tahmin.Indirme(durum, DateTime.Now);
             IndirmeyiGoster(durum);
+        }
+
+        // Metin dakikada birkaç kez değişir; aynı metin yazılınca pencere yeniden yerleşmez.
+        private void TahminiGoster()
+        {
+            if (onarimAdimi == null) return;
+            var simdi = DateTime.Now;
+            etkinAdim.Text = onarimAdimi + tahmin.AsamaEki(simdi) + Environment.NewLine + tahmin.Metin(simdi);
         }
 
         private void DestekIndirmesi(IndirmeDurumu durum)

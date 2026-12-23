@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using KartOnar;
+using Xunit;
+
+public class OnarimTahminiTests
+{
+    private static readonly DateTime Bas = new DateTime(2026, 12, 23, 15, 25, 0);
+    private readonly OnarimTahmini tahmin = new OnarimTahmini();
+    private DateTime simdi = Bas;
+
+    private void Basla(string kimlik, params string[] kalanlar) =>
+        tahmin.Basla(new OnarimAdimi(kimlik, 1, kimlik, kalanlar), simdi);
+
+    private void Indir(long bayt, double sn)
+    {
+        for (double t = 1; t < sn; t++)
+            tahmin.Indirme(new IndirmeDurumu((long)(bayt * t / sn), bayt, TimeSpan.FromSeconds(t), false), simdi.AddSeconds(t));
+        simdi = simdi.AddSeconds(sn);
+        tahmin.Indirme(new IndirmeDurumu(bayt, bayt, TimeSpan.FromSeconds(sn), true), simdi);
+    }
+
+    private double Kalan() => tahmin.Kalan(simdi).Value.TotalMinutes;
+
+    [Fact]
+    public void HizOlculmedenTahminVerilmez()
+    {
+        Basla("CP210x", "arduino-ide", "deneyap:esp32");
+        Indir(200000, 3);
+        Assert.Null(tahmin.Kalan(simdi));
+        Assert.Equal("Kalan süre hesaplanıyor…", tahmin.Metin(simdi));
+        Basla("kutuphaneler");
+        Assert.Equal("Tümünün bitmesine yaklaşık 2 dk", tahmin.Metin(simdi));
+    }
+
+    [Fact]
+    public void OlculenOnarimdaTahminGercegeYakindir()
+    {
+        // Gerçek onarım: IDE 57 sn, esp32 760 sn, avr 41 sn, kütüphaneler 77 sn.
+        Basla("arduino-ide", "deneyap:esp32", "arduino:avr", "kutuphaneler");
+        Indir(169000000, 27);
+        simdi = simdi.AddSeconds(30);
+        Basla("deneyap:esp32", "arduino:avr", "kutuphaneler");
+        Indir(88000000, 22);
+        simdi = simdi.AddSeconds(12);
+        Indir(1501000000, 509);
+        Assert.Equal("", tahmin.AsamaEki(simdi));
+        Assert.InRange(Kalan(), 4, 7); // gerçekte 5,6 dk
+        simdi = simdi.AddSeconds(100);
+        Assert.Equal(" · dosyalar açılıyor", tahmin.AsamaEki(simdi));
+        Assert.InRange(Kalan(), 3, 5); // gerçekte 3,9 dk
+        Basla("kutuphaneler");
+        simdi = simdi.AddSeconds(60);
+        Assert.Equal("Tümünün bitmesine 1 dakikadan az", tahmin.Metin(simdi));
+    }
+
+    [Fact]
+    public void YavasKurulumSonrakiAdimlariUzatir()
+    {
+        Basla("arduino-ide", "kutuphaneler");
+        Indir(169000000, 30);
+        simdi = simdi.AddSeconds(60);
+        Basla("kutuphaneler");
+        Assert.InRange(Kalan() * 60, 150, 158);
+    }
+
+    [Fact]
+    public void OnbellekteOlanPaketInecekSayilmaz()
+    {
+        Basla("arduino-ide", "deneyap:esp32");
+        Indir(169000000, 60);
+        simdi = simdi.AddSeconds(30);
+        Basla("deneyap:esp32");
+        Assert.True(Kalan() > 10);
+        simdi = simdi.AddSeconds(25);
+        Assert.InRange(Kalan(), 3, 4);
+        Assert.Equal("", tahmin.AsamaEki(simdi));
+    }
+
+    [Fact]
+    public void DuranVeBastanBaslayanIndirmeBitmisSayilmaz()
+    {
+        Basla("deneyap:esp32");
+        tahmin.Indirme(new IndirmeDurumu(100000000, 1590000000, TimeSpan.FromSeconds(30), false), simdi.AddSeconds(30));
+        simdi = simdi.AddSeconds(90);
+        double durunca = Kalan();
+        Assert.True(durunca > 7);
+        tahmin.Indirme(new IndirmeDurumu(1000000, 1590000000, TimeSpan.FromSeconds(1), false), simdi);
+        Assert.True(Kalan() > durunca);
+    }
+}

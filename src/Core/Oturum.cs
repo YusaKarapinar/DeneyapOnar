@@ -75,14 +75,19 @@ namespace KartOnar
         public string Ad { get; }
         public int Sira { get; }
         public int Toplam { get; }
+        public string Kimlik { get; }
+        /// <summary>Bu adımdan sonra onarılacak bileşenlerin kimlikleri.</summary>
+        public IReadOnlyList<string> Kalanlar { get; }
         public string Baslik => $"Adım {Sira}/{Toplam} · {Ad}";
         public string KonsolSatiri => $"[{Sira}/{Toplam}] {Ad}";
 
-        public OnarimAdimi(string ad, int sira, int toplam)
+        public OnarimAdimi(string ad, int sira, string kimlik, IReadOnlyList<string> kalanlar)
         {
             Ad = ad;
             Sira = sira;
-            Toplam = toplam;
+            Toplam = sira + kalanlar.Count;
+            Kimlik = kimlik;
+            Kalanlar = kalanlar;
         }
     }
 
@@ -384,9 +389,9 @@ namespace KartOnar
             void Log(string s) { Kaydet(s); mesaj?.Invoke(s); }
             var atlamaBildirilenler = new HashSet<string>();
             var denenenler = new HashSet<string>();
-            TeshisSatiri Siradaki(out int sonraki)
+            TeshisSatiri Siradaki(out List<string> sonraki)
             {
-                sonraki = 0;
+                sonraki = new List<string>();
                 if (!hedef.Hepsi)
                     return SonTeshis.Satirlar.FirstOrDefault(s => s.Kontrol?.Onarilabilir == true && s.Kimlik == hedef.TekKimlik);
                 TeshisSatiri ilk = null;
@@ -396,7 +401,7 @@ namespace KartOnar
                     if (satir.TopluUygun)
                     {
                         if (ilk == null) ilk = satir;
-                        else sonraki++;
+                        else sonraki.Add(satir.Kimlik);
                         continue;
                     }
                     // Sonraki atlamaları ancak sıra onlara geldiğinde bildir.
@@ -444,7 +449,7 @@ namespace KartOnar
                 var kontrol = aday.Kontrol;
                 var sid = SonTeshis.Profil.Sid;
                 bool sidUyusmadi = false;
-                baslayanKontrol?.Invoke(new OnarimAdimi(kontrol.Ad, denenenler.Count, denenenler.Count + kalan));
+                baslayanKontrol?.Invoke(new OnarimAdimi(kontrol.Ad, denenenler.Count, aday.Kimlik, kalan));
                 try
                 {
                     if (ortam.ProfilBul(s => Kaydet(s)).Sid != sid)
