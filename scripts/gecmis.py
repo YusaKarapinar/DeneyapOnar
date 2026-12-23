@@ -253,7 +253,7 @@ def main():
         kimlikler = sorted({g.kimlik[:8] for g in liste if g.kimlik})
         if len({g.kimlik for g in liste if g.kimlik}) > 1:
             uyar(f"{args.numara} numarası birden çok kurulumda var: {', '.join(kimlikler)}."
-                 " Numara iki bilgisayara verilmiş veya bir kayıt taklit olabilir.")
+                 " Numara iki bilgisayara verilmiş veya bir kayıt taklit olabilir. " + baglan.NUMARA_DUZELT)
         if args.hepsi:
             for g in liste:
                 dene("Günlük", goster, g)

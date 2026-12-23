@@ -337,7 +337,27 @@ def bul(args, uyar, anahtar=None):
             uzak = []
     liste = birlestir(yerel, uzak)
     kimlik_uyar(liste, uyar)
+    numara_uyar(liste, uyar)
     return liste
+
+
+# Numara uygulamadan değiştirilemez. Dosyayı src/Core/AtolyeKimligi.cs yazar.
+NUMARA_DUZELT = ("Yanlış olanda yönetici olarak C:\\ProgramData\\KartOnar\\atolye.txt içindeki NUMARA satırını silin,"
+                 " uygulamayı yeniden açıp doğru numarayı girin.")
+
+
+def numara_uyar(liste, uyar):
+    """Farklı kurulumlardaki aynı numarayı bildirir. Tek kurulumun iki yoldan görünmesi sorun değildir."""
+    kurulumlar = {}
+    for b in liste:
+        if b.numara and b.kimlik:
+            kurulumlar.setdefault(b.numara, {}).setdefault(b.kimlik, b.ad)
+    yinelenen = {numara: adlar for numara, adlar in kurulumlar.items() if len(adlar) > 1}
+    for numara, adlar in sorted(yinelenen.items()):
+        uyar(f"{numara} numarası birden çok bilgisayarda var: "
+             + ", ".join(f"{ad} ({kimlik[:8]})" for kimlik, ad in adlar.items()) + ".")
+    if yinelenen:
+        uyar(NUMARA_DUZELT)
 
 
 def kimlik_uyar(liste, uyar):
@@ -365,7 +385,6 @@ def sec(liste, numara):
             if sor("Bilgisayar yalnız tünel kaydında bulundu. Bağlanılsın mı? (e/H): ").lower() != "e":
                 raise ValueError("Bağlantı onaylanmadı.")
         return b
-    print(f"{numara} numarası birden çok bilgisayarda var.", file=sys.stderr)
     print(*tablo(adaylar, time.time(), sirali=True), sep="\n", file=sys.stderr)
     yanit = sor(f"Hangisi? (1-{len(adaylar)}): ")
     if not re.fullmatch("[0-9]{1,4}", yanit) or not 1 <= int(yanit) <= len(adaylar):
