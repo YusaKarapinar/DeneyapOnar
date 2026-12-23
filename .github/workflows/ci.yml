@@ -49,6 +49,7 @@ jobs:
                 scripts/test-kurulum.ps1) ps=true dotnet=true python=true ;;
                 scripts/*.ps1|scripts/*.cmd) ps=true python=true ;;
                 scripts/test_*.py|scripts/payload-hazirla.py) python=true ;;
+                tests/Sozlesme/*.json) ps=true dotnet=true python=true worker=true ;;
                 src/*.cs|tests/*.cs|tests/Sozlesme/golden/*.txt) dotnet=true python=true ;;
                 *) ps=true dotnet=true python=true ;;
               esac

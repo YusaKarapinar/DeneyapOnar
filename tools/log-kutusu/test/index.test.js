@@ -1,5 +1,15 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { readFileSync } from "node:fs";
 import { afterAll, expect, it } from "vitest";
+import { kodUret } from "../src/kod.js";
+
+// C#, PowerShell ve Python testleri de aynı örnekleri okur.
+const ornekler = JSON.parse(
+  readFileSync(
+    new URL("../../../tests/Sozlesme/log-paketi.json", import.meta.url),
+    "utf8",
+  ),
+);
 
 const mf = new Miniflare(
   convertV4MiniflareOptions({
@@ -108,6 +118,33 @@ it.each([
   { otomatik: "true" },
 ])("geçersiz atölye alanı %j", async (alan) => {
   expect((await post(JSON.stringify({ ...paket, ...alan }))).status).toBe(400);
+});
+it.each(ornekler.paketler)("ortak örnek: $ad", async ({ kutu, paket }) => {
+  const ip = { "CF-Connecting-IP": "192.0.2.60" };
+  const r = await post(JSON.stringify(paket), ip);
+  expect(r.status).toBe(kutu ? 201 : 400);
+  if (!kutu) return;
+  const { kod } = await r.json();
+  const kayit = await get("/log/" + kod + "?format=json", ip);
+  expect(await kayit.json()).toEqual(paket);
+});
+it("ortak destek kodları", async () => {
+  const { gecerli, gecersiz, yalnizKutuDuzeltir } = ornekler.kodlar;
+  const oku = async (kod) =>
+    (
+      await get("/log/" + encodeURIComponent(kod), {
+        "CF-Connecting-IP": "192.0.2.61",
+      })
+    ).status;
+  // Biçimi geçerli ama kaydı olmayan kod 404 alır.
+  for (const kod of [...gecerli, ...yalnizKutuDuzeltir])
+    expect(await oku(kod), kod).toBe(404);
+  for (const kod of gecersiz) expect(await oku(kod), kod).toBe(400);
+  // Üretilen kodlar geçerli örneklerdeki harf kümesinin tamamını kullanır.
+  const uretilen = Array.from({ length: 1000 }, kodUret).join("");
+  expect([...new Set(uretilen)].sort()).toEqual(
+    [...new Set(gecerli.join(""))].sort(),
+  );
 });
 it("boyut", async () =>
   expect((await post("x".repeat(1048577))).status).toBe(413));

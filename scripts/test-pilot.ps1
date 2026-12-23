@@ -10,6 +10,9 @@ $islev = $agac.Find({
 }, $true)
 . ([scriptblock]::Create($islev.Extent.Text))
 
+# Log kutusu paketinin butun dillerdeki testlerle ortak ornekleri.
+$ornekler = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../tests/Sozlesme/log-paketi.json')) | ConvertFrom-Json
+
 $girdi = @('Port 22', 'Match User test', ' PasswordAuthentication yes', 'AuthorizedKeysFile .ssh/keys')
 $beklenen = @('PasswordAuthentication no', 'PubkeyAuthentication yes', 'AuthenticationMethods publickey',
     'AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys',
@@ -189,6 +192,25 @@ $sahteKurulum = [scriptblock]::Create("try { throw 'SSH kurulum hatasi' } " + $k
     $sureSatiri = '^Tunel sureleri: kayit \d+[.,]\d sn, baslatma \d+[.,]\d sn, gunluk \d+[.,]\d sn, adres \d+[.,]\d sn$'
     if (!($ekran | Where-Object { "$_" -match $sureSatiri })) { throw "Tunel sureleri eksik: $ekran" }
 
+    # Ortak orneklerdeki gecersiz adres atlanir, sonraki okumadaki gecerli adres bulunur.
+    $siradaki = [Collections.Generic.Queue[string]]::new()
+    function Get-Content { 'INF | ' + $siradaki.Dequeue() + ' |' }
+    foreach ($gecerli in $ornekler.tuneller.gecerli) {
+        $durum.Basladi = $false
+        $siradaki.Clear()
+        $siradaki.Enqueue($gecerli)
+        $adres = & $betik -Exe 'sahte.exe' 6>$null
+        if ($adres -cne $gecerli) { throw "Gecerli tunel adresi bulunamadi: $gecerli" }
+    }
+    # Gunlukte satir sonu adresin parcasi degildir.
+    $durum.Basladi = $false
+    $siradaki.Clear()
+    $gecersizler = @($ornekler.tuneller.gecersiz | Where-Object { $_ -notmatch '\s' })
+    foreach ($gecersiz in $gecersizler) { $siradaki.Enqueue($gecersiz) }
+    $siradaki.Enqueue($gecerli)
+    $adres = & $betik -Exe 'sahte.exe' 6>$null
+    if ($adres -cne $gecerli -or $siradaki.Count) { throw "Gecersiz tunel adresi kabul edildi: $adres" }
+
     # Gorev silinmisse de asil hata zaman asimidir. Yalniz bekleme siniri kisaltilir.
     $metin = $betik.ToString()
     if (!$metin.Contains('TotalSeconds -lt 60')) { throw 'Tunel bekleme siniri bulunamadi.' }
@@ -218,11 +240,12 @@ if ($Protokol -eq 'auto') { return $durum.Ilk }
 return 'https://ornek.trycloudflare.com'
 '@
     $denemeler = [Collections.Generic.List[string]]::new()
-    $durum = @{ Ilk = 'https://ornek.trycloudflare.com.evil'; Post = 0; Hata = $false }
+    $durum = @{ Ilk = 'https://ornek.trycloudflare.com.evil'; Post = 0; Hata = $false; Kod = 'K7M2QX' }
     function whoami { 'pc\ogrenci' }
     function Invoke-RestMethod {
         param($Uri, $Method, $ContentType, $Body, $TimeoutSec)
         if ($Uri -eq 'https://yusakarapinar.github.io/KartOnar/ac.txt') {
+            if ($durum.Dogrudan) { return '$durum.Ilk' }
             return @'
 param([switch]$Tunel, $Protokol, [switch]$AdresDondur)
 if (!$Tunel -or !$AdresDondur) { throw 'Eksik parametre' }
@@ -237,7 +260,7 @@ TunelDene 'sahte.exe' $Protokol $AdresDondur
         if ($durum.Hata) { throw 'Ag yok' }
         if ($Uri -ne 'https://kartonar-log.nisa5403.workers.dev/log' -or $Method -ne 'Post' -or
             $ContentType -ne 'application/json') { throw 'Hatali istek' }
-        return @{ kod = 'K7M2QX' }
+        return @{ kod = $durum.Kod }
     }
     $ekran = (& $betik 6>&1) -join ' '
     if ($ekran -notmatch 'Kuruluyor' -or $ekran -notmatch 'K7M2QX' -or ($denemeler -join ',') -ne 'auto,http2' -or $durum.Post -ne 1 -or
@@ -258,6 +281,53 @@ TunelDene 'sahte.exe' $Protokol $AdresDondur
         & $betik 6>$null
         if (($denemeler -join ',') -ne 'auto,http2') { throw "Gecersiz adres kabul edildi: $etiket" }
     }
+    # Adresi once pilot, sonra kisayol denetler. Ikisi de ortak orneklere uyar.
+    foreach ($tur in 'gecerli', 'gecersiz') {
+        foreach ($adres in $ornekler.tuneller.$tur) {
+            $durum.Ilk = $adres
+            $denemeler.Clear()
+            & $betik 6>$null
+            $beklenenDeneme = if ($tur -eq 'gecerli') { 'auto' } else { 'auto,http2' }
+            if (($denemeler -join ',') -ne $beklenenDeneme) { throw "Pilot tunel adresini yanlis degerlendirdi: $adres" }
+            $durum.Dogrudan = $true
+            $kabul = $true
+            try { & $betik 6>$null }
+            catch {
+                if ($_.Exception.Message -notlike 'Tunel acilamadi.*') { throw }
+                $kabul = $false
+            }
+            $durum.Dogrudan = $false
+            if ($kabul -ne ($tur -eq 'gecerli')) { throw "Kisayol tunel adresini yanlis degerlendirdi: $adres" }
+        }
+    }
+    $durum.Ilk = $ornekler.tuneller.gecerli[0]
+    foreach ($tur in 'gecerli', 'gecersiz', 'yalnizKutuDuzeltir') {
+        foreach ($kod in $ornekler.kodlar.$tur) {
+            $durum.Kod = $kod
+            $ekran = (& $betik 3>&1 6>&1) -join ' '
+            if ($ekran.Contains('Kod alinamadi') -eq ($tur -eq 'gecerli')) { throw "Destek kodu yanlis degerlendirildi: $kod" }
+        }
+    }
+    $durum.Kod = 'K7M2QX'
+
+    # Kisayolun gonderdigi paket ornekle ayni alanlari ve degerleri tasir.
+    function Duzle($paket) {
+        ($paket.PSObject.Properties | Sort-Object Name |
+            ForEach-Object { $_.Name + '=' + (ConvertTo-Json $_.Value -Compress) }) -join "`n"
+    }
+    $uretilenler = @($ornekler.paketler | Where-Object { $_.uretici -eq 'tunel-kod.ps1' })
+    if (!$uretilenler) { throw 'PowerShell paketi ornegi bulunamadi.' }
+    $eskiAd = $env:COMPUTERNAME
+    try {
+        foreach ($ornek in $uretilenler) {
+            function whoami { $ornek.girdi.hesap }
+            $env:COMPUTERNAME = $ornek.paket.bilgisayar
+            $durum.Ilk = $ornek.girdi.adres
+            & $betik 6>$null
+            if ((Duzle $durum.Paket) -cne (Duzle $ornek.paket)) { throw "Paket ornekten farkli: $(Duzle $durum.Paket)" }
+        }
+    } finally { $env:COMPUTERNAME = $eskiAd }
+
     $denemeler.Clear()
     $durum.IndirmeHata = $true
     $durum.Indirme = 0

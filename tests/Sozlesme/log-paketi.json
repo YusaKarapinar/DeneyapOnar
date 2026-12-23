@@ -1,0 +1,146 @@
+{
+  "aciklama": "Log kutusu paketinin ortak örnekleri. C#, PowerShell, JavaScript ve Python testleri bu dosyayı okur. kutu: worker kaydı kabul eder mi. baglan: baglan.py kayıttan ne okur, null ise reddeder. uretici: paketi girdi ile üreten kod.",
+  "kodlar": {
+    "gecerli": ["K7M2QX", "234567", "89ABCD", "EFGHJK", "MNPQRS", "TUVWXY", "ZZZZZZ"],
+    "gecersiz": ["", "K7M2Q", "K7M2QXX", "K7M2Q0", "K7M2Q1", "K7M2QI", "K7M2QL", "K7M2QO", "K7M2QÇ", "K7M2Q!"],
+    "yalnizKutuDuzeltir": ["k7m2qx", "K7M-2QX", "K7M2QX\n"]
+  },
+  "tuneller": {
+    "gecerli": [
+      "https://ornek-tunel.trycloudflare.com",
+      "https://a.trycloudflare.com",
+      "https://7.trycloudflare.com",
+      "https://apix.trycloudflare.com",
+      "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.trycloudflare.com"
+    ],
+    "gecersiz": [
+      "",
+      "http://a.trycloudflare.com",
+      "https://api.trycloudflare.com",
+      "https://trycloudflare.com",
+      "https://-a.trycloudflare.com",
+      "https://a-.trycloudflare.com",
+      "https://A.trycloudflare.com",
+      "https://a.b.trycloudflare.com",
+      "https://a_b.trycloudflare.com",
+      "https://a;id.trycloudflare.com",
+      "https://a.trycloudflare.com/",
+      "https://a.trycloudflare.com:22",
+      "https://a.trycloudflare.com.evil",
+      "https://a.trycloudflareXcom",
+      "https://a.trycloudflare.com\n",
+      "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.trycloudflare.com"
+    ]
+  },
+  "paketler": [
+    {
+      "ad": "tünel kaydı", "kutu": true, "uretici": "Tunel.Olustur",
+      "girdi": { "adres": "https://ornek-tunel.trycloudflare.com", "hesap": "PC-07\\Öğrenci" },
+      "baglan": { "numara": 12, "ad": "PC-07", "hesap": "Öğrenci", "kimlik": "0123456789abcdef0123456789abcdef", "bitis": 1798000000, "tunel": "ornek-tunel.trycloudflare.com" },
+      "paket": {
+        "bilgisayar": "PC-07", "surum": "tunel-kod", "commit": null, "windows": null,
+        "log": "TUNEL https://ornek-tunel.trycloudflare.com\nSSH ssh -o ProxyCommand=\"cloudflared access ssh --hostname ornek-tunel.trycloudflare.com\" \"Öğrenci@ornek-tunel.trycloudflare.com\"\nKULLANICI PC-07\\Öğrenci",
+        "teshis": [], "numara": 12, "kimlik": "0123456789abcdef0123456789abcdef", "bitis": 1798000000, "otomatik": null
+      }
+    },
+    {
+      "ad": "numarasız tünel kaydı", "kutu": true, "uretici": "Tunel.Olustur",
+      "girdi": { "adres": "https://a.trycloudflare.com", "hesap": "pc\\Ali Can" },
+      "baglan": { "numara": null, "ad": "PC", "hesap": "Ali Can", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": {
+        "bilgisayar": "PC", "surum": "tunel-kod", "commit": null, "windows": null,
+        "log": "TUNEL https://a.trycloudflare.com\nSSH ssh -o ProxyCommand=\"cloudflared access ssh --hostname a.trycloudflare.com\" \"Ali Can@a.trycloudflare.com\"\nKULLANICI pc\\Ali Can",
+        "teshis": [], "numara": null, "kimlik": null, "bitis": null, "otomatik": null
+      }
+    },
+    {
+      "ad": "PowerShell tünel kaydı", "kutu": true, "uretici": "tunel-kod.ps1",
+      "girdi": { "adres": "https://ornek.trycloudflare.com", "hesap": "pc\\ogrenci" },
+      "baglan": { "numara": null, "ad": "PC-07", "hesap": "ogrenci", "kimlik": null, "bitis": null, "tunel": "ornek.trycloudflare.com" },
+      "paket": {
+        "bilgisayar": "PC-07", "surum": "tunel-kod",
+        "log": "TUNEL https://ornek.trycloudflare.com\nSSH ssh -o ProxyCommand=\"cloudflared access ssh --hostname ornek.trycloudflare.com\" \"ogrenci@ornek.trycloudflare.com\"\nKULLANICI pc\\ogrenci",
+        "teshis": []
+      }
+    },
+    {
+      "ad": "elle paylaşılan günlük", "kutu": true, "uretici": "LogPaketi", "baglan": null,
+      "paket": {
+        "bilgisayar": "PC-07", "surum": "0.15.0.0", "commit": "0.15.0", "windows": "10.0.26200",
+        "log": "2026-12-23T10:00:00 Tarama\nŞ, \"tırnak\" ve \\ <b>",
+        "teshis": [{ "ad": "CH340", "durum": "Hata", "mesaj": "Sürücü bulunamadı." }, { "ad": "Disk alanı", "durum": "Tamam", "mesaj": "" }],
+        "numara": 12, "kimlik": "0123456789abcdef0123456789abcdef", "bitis": null, "otomatik": null
+      }
+    },
+    {
+      "ad": "otomatik günlük", "kutu": true, "uretici": "LogPaketi", "baglan": null,
+      "paket": {
+        "bilgisayar": "PC-12-otomatik", "surum": "0.15.0.0", "commit": "0.15.0", "windows": "10.0.26200",
+        "log": "--- Oturum 20261223-100000-000-0123456789abcdef0123456789abcdef.log ---\nilk\n",
+        "teshis": [], "numara": 12, "kimlik": "0123456789abcdef0123456789abcdef", "bitis": null, "otomatik": true
+      }
+    },
+    {
+      "ad": "bütün alanlar dolu", "kutu": true, "uretici": "LogPaketi",
+      "baglan": { "numara": 999, "ad": "PC", "hesap": "ali", "kimlik": "0123456789abcdef0123456789abcdef", "bitis": 999999999999, "tunel": "a.trycloudflare.com" },
+      "paket": {
+        "bilgisayar": "PC", "surum": "tunel-kod", "commit": "0.15.0", "windows": "10.0.26200",
+        "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali",
+        "teshis": [{ "ad": "CH340", "durum": "Tamam", "mesaj": "" }],
+        "numara": 999, "kimlik": "0123456789abcdef0123456789abcdef", "bitis": 999999999999, "otomatik": false
+      }
+    },
+    {
+      "ad": "eski sürümün günlüğü", "kutu": true, "baglan": null,
+      "paket": { "bilgisayar": "PC", "surum": "0.5.0.0", "commit": "0.5.0", "windows": "10.0.22631", "log": "eski", "teshis": [{ "ad": "CH340", "durum": "Uyari", "mesaj": "Eski" }] }
+    },
+    {
+      "ad": "eski sürümün teşhissiz günlüğü", "kutu": true, "baglan": null,
+      "paket": { "bilgisayar": "PC", "surum": "0.4.0.0", "log": "" }
+    },
+    {
+      "ad": "iki tünel satırı", "kutu": true, "baglan": null,
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nTUNEL https://b.trycloudflare.com\nKULLANICI ali", "teshis": [] }
+    },
+    {
+      "ad": "kullanıcı satırı yok", "kutu": true, "baglan": null,
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com", "teshis": [] }
+    },
+    {
+      "ad": "geçersiz kullanıcı", "kutu": true, "baglan": null,
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI pc\\-ali", "teshis": [] }
+    },
+    {
+      "ad": "numara sıfır", "kutu": false,
+      "baglan": { "numara": null, "ad": "PC", "hesap": "ali", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali", "numara": 0 }
+    },
+    {
+      "ad": "numara çok büyük", "kutu": false,
+      "baglan": { "numara": null, "ad": "PC", "hesap": "ali", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali", "numara": 1000 }
+    },
+    {
+      "ad": "numara metin", "kutu": false,
+      "baglan": { "numara": null, "ad": "PC", "hesap": "ali", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali", "numara": "12" }
+    },
+    {
+      "ad": "kimlik büyük harfli", "kutu": false,
+      "baglan": { "numara": null, "ad": "PC", "hesap": "ali", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali", "kimlik": "0123456789ABCDEF0123456789ABCDEF" }
+    },
+    {
+      "ad": "bitiş çok büyük", "kutu": false,
+      "baglan": { "numara": null, "ad": "PC", "hesap": "ali", "kimlik": null, "bitis": null, "tunel": "a.trycloudflare.com" },
+      "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali", "bitis": 1000000000000 }
+    },
+    { "ad": "otomatik metin", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "surum": "1", "log": "x", "otomatik": "true" } },
+    { "ad": "günlük yok", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "surum": "tunel-kod" } },
+    { "ad": "günlük sayı", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "surum": "tunel-kod", "log": 1 } },
+    { "ad": "bilgisayar adı boş", "kutu": false, "baglan": null, "paket": { "bilgisayar": "", "surum": "1", "log": "x" } },
+    { "ad": "sürüm yok", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "log": "TUNEL https://a.trycloudflare.com\nKULLANICI ali" } },
+    { "ad": "teşhis satırı eksik", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "surum": "1", "log": "x", "teshis": [{ "ad": "CH340", "durum": "Hata" }] } },
+    { "ad": "teşhis dizi değil", "kutu": false, "baglan": null, "paket": { "bilgisayar": "PC", "surum": "1", "log": "x", "teshis": {} } }
+  ]
+}
