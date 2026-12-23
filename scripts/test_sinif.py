@@ -61,7 +61,7 @@ class SinifTest(unittest.TestCase):
         self.assertEqual(kod, 1)
         self.assertEqual(cikti, [
             "",
-            "  ✓ 1 sağlam   ✗ 1 sorunlu   ? 2 yanıt vermedi   ! 1 denetlenemedi",
+            "  ✓ 1 sağlam   ✗ 1 sorunlu   ? 2 yanıt vermedi   ! 1 bakılamadı",
             "",
             "    No   Bilgisayar   Sürüm    Durum",
             "    " + "─" * 40,
@@ -70,8 +70,8 @@ class SinifTest(unittest.TestCase):
             "         └ Arduino IDE, CH340 (uyarı)",
             "  ? 13   PC-8         -        yanıt vermedi",
             "  ? 14   PC-9         -        yanıt vermedi",
-            "  ! 15   PC-10        -        denetlenemedi",
-            "         └ KartOnar Program Files'a kurulu değil",
+            "  ! 15   PC-10        -        bakılamadı",
+            "         └ KartOnar bu bilgisayarda kurulu değil.",
             "",
             "  Uzak desteği kapalı bilgisayarlar görünmez."])
         self.assertNotIn("\x1b", hata)
@@ -122,14 +122,14 @@ class SinifTest(unittest.TestCase):
                       yanit(*[satir("a", "Hata")] * 41), base64.b64encode(b"1").decode() + "\n"
                       + base64.b64encode(b"[" * 100000).decode()):
             with self.subTest(metin=metin), patch.object(gecmis, "uzakta", return_value=metin):
-                self.assertEqual(sinif.denetle(pc(1, 1)).durum, "denetlenemedi")
+                self.assertEqual(sinif.denetle(pc(1, 1)).durum, "bakılamadı")
 
     def test_ssh_hatasi_yapilacak_isi_soyler(self):
         for metin, numara, beklenen in (
-                ("Host key verification failed.", 12, "baglan 12 ile"),
-                ("Host key verification failed.", None, "elle"),
+                ("Host key verification failed.", 12, "şunu yazın: baglan 12"),
+                ("Host key verification failed.", None, "elle bağlanın"),
                 ("REMOTE HOST IDENTIFICATION HAS CHANGED!\nHost key verification failed.", 12, "taklit olabilir"),
-                ("ali@x: Permission denied (publickey).", 12, "eğitmen anahtarı kabul edilmedi")):
+                ("ali@x: Permission denied (publickey).", 12, "parolası girilmemiş")):
             with self.subTest(metin=metin, numara=numara):
                 self.assertIn(beklenen, sinif.neden(pc(numara, 7), metin))
 

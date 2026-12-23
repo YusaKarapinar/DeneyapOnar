@@ -33,7 +33,7 @@ SORUSUZ = ("-o", "BatchMode=yes")
 # Kart takılı olmaması arayüzde olduğu gibi sorun sayılmaz. Metni src/Core/Kontroller.cs yazar.
 KART_YOK = "Desteklenen kart takılı değil."
 # Durumun işareti ve terminal rengi. Özetteki sıra da budur.
-ISARET = {"sağlam": ("✓", "32"), "sorunlu": ("✗", "31"), "yanıt vermedi": ("?", "33"), "denetlenemedi": ("!", "33")}
+ISARET = {"sağlam": ("✓", "32"), "sorunlu": ("✗", "31"), "yanıt vermedi": ("?", "33"), "bakılamadı": ("!", "33")}
 # Penceredeki adlar (src/Core/Kontroller.cs). Listede olmayan kimlik olduğu gibi yazılır.
 ADLAR = {"port": "COM portu", "arduino-ide": "Arduino IDE", "kutuphaneler": "Atölye kütüphaneleri",
          "sistem": "Sistem", "disk": "Disk alanı", "cakisim": "Çakışan kurulumlar"}
@@ -92,11 +92,11 @@ def neden(b, metin):
     """SSH hatasını eğitmenin yapacağı işe çevirir."""
     if "Host key verification failed" in metin:
         if "IDENTIFICATION HAS CHANGED" in metin:
-            return "sunucu anahtarı değişmiş, bilgisayar taklit olabilir"
-        nasil = f"baglan {b.numara} ile" if b.numara else "elle"
-        return f"sunucu anahtarı henüz onaylanmadı, önce {nasil} bağlanın"
+            return "Bu, daha önce bağlandığınız bilgisayar olmayabilir (taklit olabilir). Bağlanmadan önce kontrol edin."
+        return "Bu bilgisayara ilk kez bağlanılıyor. " + (
+            f"Önce şunu yazın: baglan {b.numara}" if b.numara else "Numarası olmadığı için önce elle bağlanın.")
     if "Permission denied" in metin:
-        return "eğitmen anahtarı kabul edilmedi"
+        return "Bilgisayara girilemedi. Anahtarınızın parolası girilmemiş olabilir, önce parolayı girin."
     return " ".join(metin.split())[:120]
 
 
@@ -104,9 +104,9 @@ def denetle(b):
     try:
         yanit = gecmis.uzakta(b, TESHIS, YANIT_SINIRI, SSH_SURESI, SORUSUZ).strip()
         if yanit == "YOK":
-            return Sonuc(b, "denetlenemedi", "KartOnar Program Files'a kurulu değil")
+            return Sonuc(b, "bakılamadı", "KartOnar bu bilgisayarda kurulu değil.")
         if yanit == "SURE":
-            return Sonuc(b, "yanıt vermedi", "teşhis süresinde bitmedi")
+            return Sonuc(b, "yanıt vermedi", "Kontrol çok uzun sürdü, yeniden deneyin.")
         surum, sorunlar = coz(yanit)
         return Sonuc(b, "sorunlu" if sorunlar else "sağlam", ", ".join(sorunlar), surum)
     except gecmis.YanitYok:
@@ -115,7 +115,7 @@ def denetle(b):
         metin = str(hata)
         if re.search("timed out|No route to host", metin):
             return Sonuc(b, "yanıt vermedi")
-        return Sonuc(b, "denetlenemedi", neden(b, metin))
+        return Sonuc(b, "bakılamadı", neden(b, metin))
 
 
 def hepsini_denetle(liste, ilerle):
