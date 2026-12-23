@@ -124,6 +124,7 @@ Otomatik gönderim (issue #95) aşağıdaki kurallara uyar.
 - Bir etki alanı hesabının adı çözülemezse gönderim yapılmaz ve günlük bekler. Yalın adlar da gizlenir. `deneyap` gibi ürün adıyla aynı olan hesaplar bunun dışındadır, çünkü `<kullanici>:esp32` metni hesabı açığa çıkarırdı.
 - `scripts/gecmis.py` SSH bağlantısını ve bilgisayar seçimini `baglan.py` üzerinden yapar. Uzaktan gelen dosya adı biçimle denetlenir, yanıt boyutu ve süresi sınırlıdır, terminal kaçışları yazdırılmaz.
 - `scripts/sinif.py` bilgisayarları `baglan.py` ile bulur, `gecmis.py`’nin sınırlı SSH çalıştırıcısıyla yalnız `--surum` ve `--teshis --json` çalıştırır. Sunucu anahtarını kendiliğinden kabul etmez. Tünel kayıtlarını kullanmaz, çünkü bunlar taklit edilebilir ve tek tek onay ister.
+- `scripts/hiz.py` günlüklerdeki süre satırlarını aynı SSH yolundan salt okur. Satır biçimi `GunlukSatiri.Sure`’dedir, biri değişirse öteki de değişir. Kullanıcının onay penceresinde geçirdiği süre sayılmaz.
 - Aynı numara uyarısı yalnız eğitmen araçlarındadır. Numara girilirken denetim yapılmaz, çünkü öğrenci bilgisayarı ağda yalnız uzak desteği açık olanları görebilir ve log kutusunun listesi yalnız eğitmene açıktır.
 
 ### 5.4 Hedef kullanıcı profili
