@@ -96,7 +96,7 @@ def neden(b, metin):
         nasil = f"baglan {b.numara} ile" if b.numara else "elle"
         return f"sunucu anahtarı henüz onaylanmadı, önce {nasil} bağlanın"
     if "Permission denied" in metin:
-        return "eğitmen anahtarı kabul edilmedi, ssh-add ~/.ssh/deneyap_ed25519 ile yükleyin"
+        return "eğitmen anahtarı kabul edilmedi"
     return " ".join(metin.split())[:120]
 
 
