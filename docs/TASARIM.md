@@ -29,6 +29,7 @@ Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan d
 ### 2.3 Kapsam dışı
 
 - Çevrimiçi onarım yalnız manifestteki atölye kütüphanelerinin eksiklerini ve gereken bağımlılıkları kurar. Kurulu kütüphaneleri kaldırmak veya yükseltmek kapsam dışıdır.
+- Tarama kütüphane adlarını önce `library.properties` dosyalarından okur. Hepsi bulunursa arduino-cli çalıştırılmaz, çünkü her listelemede bütün kataloğu okur. Eksik veya okunamayan varsa `lib list --json` çalışır. Onarım her zaman arduino-cli’ye sorar.
 - Öğrencinin kendi kodundaki hatalar exe'nin işi değildir. Gerekirse eğitmen SSH ile bakar.
 
 ## 3. Teknoloji
