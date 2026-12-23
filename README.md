@@ -132,13 +132,16 @@ sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 ```
 
 ```text
-1 sağlam, 1 sorunlu, 1 yanıt vermedi
-Uzak desteği kapalı bilgisayarlar görünmez.
+  ✓ 1 sağlam   ✗ 1 sorunlu   ? 1 yanıt vermedi
 
-No  Bilgisayar  Sürüm   Sonuç
-3   PC-03       0.14.1  sağlam
-12  PC-07       0.14.1  sorunlu: arduino-ide, CH340 (uyarı)
-13  PC-08       -       yanıt vermedi
+    No   Bilgisayar   Sürüm    Durum
+    ────────────────────────────────────────
+  ✓ 3    PC-03        0.14.1   sağlam
+  ✗ 12   PC-07        0.14.1   sorunlu
+         └ Arduino IDE, CH340 (uyarı)
+  ? 13   PC-08        -        yanıt vermedi
+
+  Uzak desteği kapalı bilgisayarlar görünmez.
 ```
 
 Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız bilgisayarlar altta ayrıca yazar, aynı numarayı taşıyanlar için uyarı çıkar.

@@ -60,24 +60,30 @@ class SinifTest(unittest.TestCase):
             pc(15, 10): "YOK\r\n"})
         self.assertEqual(kod, 1)
         self.assertEqual(cikti, [
-            "1 sağlam, 1 sorunlu, 2 yanıt vermedi, 1 denetlenemedi",
-            "Uzak desteği kapalı bilgisayarlar görünmez.",
             "",
-            "No  Bilgisayar  Sürüm   Sonuç",
-            "3   PC-3        0.14.1  sağlam",
-            "12  PC-7        0.14.1  sorunlu: arduino-ide, CH340 (uyarı)",
-            "13  PC-8        -       yanıt vermedi",
-            "14  PC-9        -       yanıt vermedi",
-            "15  PC-10       -       denetlenemedi: KartOnar Program Files'a kurulu değil"])
+            "  ✓ 1 sağlam   ✗ 1 sorunlu   ? 2 yanıt vermedi   ! 1 denetlenemedi",
+            "",
+            "    No   Bilgisayar   Sürüm    Durum",
+            "    " + "─" * 40,
+            "  ✓ 3    PC-3         0.14.1   sağlam",
+            "  ✗ 12   PC-7         0.14.1   sorunlu",
+            "         └ Arduino IDE, CH340 (uyarı)",
+            "  ? 13   PC-8         -        yanıt vermedi",
+            "  ? 14   PC-9         -        yanıt vermedi",
+            "  ! 15   PC-10        -        denetlenemedi",
+            "         └ KartOnar Program Files'a kurulu değil",
+            "",
+            "  Uzak desteği kapalı bilgisayarlar görünmez."])
+        self.assertNotIn("\x1b", hata)
         self.assertIn("5/5", hata)
 
     def test_hepsi_saglam(self):
         kod, cikti, _ = self.calistir({pc(3, 3): SAGLAM})
-        self.assertEqual((kod, cikti[0], len(cikti)), (0, "1 sağlam, 0 sorunlu", 5))
+        self.assertEqual((kod, cikti[1]), (0, "  ✓ 1 sağlam"))
 
     def test_numarasiz_ve_ayni_numara(self):
         _, cikti, hata = self.calistir({pc(12, 7): SAGLAM, pc(12, 8): SAGLAM, pc(None, 9): SAGLAM, pc(3, 3): SAGLAM})
-        self.assertEqual(cikti[-1], "Numarası olmayan: PC-9 (192.168.1.9)")
+        self.assertEqual(cikti[-2], "  Numarası olmayan: PC-9 (192.168.1.9)")
         self.assertIn("12 numarası birden çok bilgisayarda var: PC-7 (00000000), PC-8 (00000000).", hata)
 
     def test_bilgisayar_yok(self):
@@ -108,7 +114,7 @@ class SinifTest(unittest.TestCase):
         satirlar = [satir(*s.split(" | ", 2)) for s in
                     (GOLDEN / "port-hata.txt").read_text(encoding="utf-8").splitlines() if " | " in s]
         self.assertEqual(sinif.coz(yanit(*satirlar)), ("0.14.1", []))
-        self.assertEqual(sinif.coz(yanit(satir("port", "Hata", "Olası eşleşmeler: Takılı")))[1], ["port"])
+        self.assertEqual(sinif.coz(yanit(satir("port", "Hata", "Olası eşleşmeler: Takılı")))[1], ["COM portu"])
 
     def test_gecersiz_yanit_saglam_sayilmaz(self):
         for metin in ("", "x", SAGLAM + "ek", yanit(), yanit(satir("a\x1b[2J")), yanit(satir("a", "Yeni")),

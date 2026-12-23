@@ -9,6 +9,7 @@ import argparse
 import base64
 import binascii
 import json
+import os
 import re
 import sys
 import threading
@@ -31,6 +32,11 @@ YANIT_SINIRI = 256 << 10
 SORUSUZ = ("-o", "BatchMode=yes")
 # Kart takılı olmaması arayüzde olduğu gibi sorun sayılmaz. Metni src/Core/Kontroller.cs yazar.
 KART_YOK = "Desteklenen kart takılı değil."
+# Durumun işareti ve terminal rengi. Özetteki sıra da budur.
+ISARET = {"sağlam": ("✓", "32"), "sorunlu": ("✗", "31"), "yanıt vermedi": ("?", "33"), "denetlenemedi": ("!", "33")}
+# Penceredeki adlar (src/Core/Kontroller.cs). Listede olmayan kimlik olduğu gibi yazılır.
+ADLAR = {"port": "COM portu", "arduino-ide": "Arduino IDE", "kutuphaneler": "Atölye kütüphaneleri",
+         "sistem": "Sistem", "disk": "Disk alanı", "cakisim": "Çakışan kurulumlar"}
 
 # Yalnız yöneticinin yazabildiği Program Files kopyası çalıştırılır. Taşınabilir kopya yönetici yetkisiyle açılmaz.
 TESHIS = f"""$ErrorActionPreference='Stop'
@@ -78,7 +84,7 @@ def coz(yanit):
             raise ValueError("Teşhis yanıtı geçersiz.")
         if s["durum"] in ("Tamam", "Bilgi") or s["id"] == "port" and str(s.get("mesaj")).startswith(KART_YOK):
             continue
-        sorunlar.append(s["id"] + (" (uyarı)" if s["durum"] == "Uyari" else ""))
+        sorunlar.append(ADLAR.get(s["id"], s["id"]) + (" (uyarı)" if s["durum"] == "Uyari" else ""))
     return surum, sorunlar
 
 
@@ -133,32 +139,31 @@ def hepsini_denetle(liste, ilerle):
     return [sonuclar[i] for i in range(len(liste))]
 
 
-def ozet(sonuclar):
+def rapor(sonuclar, renkli=False):
+    def boya(metin, kod):
+        return f"\x1b[{kod}m{metin}\x1b[0m" if renkli else metin
+
     adet = Counter(s.durum for s in sonuclar)
-    return ", ".join(f"{adet[d]} {d}" for d in ("sağlam", "sorunlu", "yanıt vermedi", "denetlenemedi")
-                     if adet[d] or d in ("sağlam", "sorunlu"))
-
-
-def rapor(sonuclar):
-    yield ozet(sonuclar)
-    yield "Uzak desteği kapalı bilgisayarlar görünmez."
     yield ""
-    satirlar = [("No", "Bilgisayar", "Sürüm", "Sonuç")]
-    satirlar += [(str(s.bilgisayar.numara or "-"), s.bilgisayar.ad, s.surum,
-                  s.durum + (": " + s.ayrinti if s.ayrinti else "")) for s in sonuclar]
-    enler = [max(map(len, sutun)) for sutun in zip(*satirlar)]
-    for satir in satirlar:
-        yield "  ".join(h.ljust(en) for h, en in zip(satir, enler)).rstrip()
+    yield "  " + "   ".join(boya(f"{ISARET[d][0]} {adet[d]} {d}", ISARET[d][1]) for d in ISARET if adet[d])
+    yield ""
+    basliklar = ("No", "Bilgisayar", "Sürüm", "Durum")
+    satirlar = [(str(s.bilgisayar.numara or "-"), s.bilgisayar.ad, s.surum, s.durum) for s in sonuclar]
+    enler = [max(map(len, sutun)) for sutun in zip(basliklar, *satirlar)]
 
-    def yerler(secilen):
-        return ", ".join(f"{b.ad} ({b.ip})" for b in secilen)
-    bilgisayarlar = [s.bilgisayar for s in sonuclar]
-    notlar = []
-    if numarasiz := [b for b in bilgisayarlar if b.numara is None]:
-        notlar.append("Numarası olmayan: " + yerler(numarasiz))
-    if notlar:
-        yield ""
-        yield from notlar
+    def diz(satir):
+        return "   ".join(h.ljust(en) for h, en in zip(satir, enler)).rstrip()
+    yield "    " + boya(diz(basliklar), "1")
+    yield "    " + boya("─" * (sum(enler) + 9), "2")
+    for s, satir in zip(sonuclar, satirlar):
+        isaret, renk = ISARET[s.durum]
+        yield f"  {boya(isaret, renk)} " + diz(satir[:3] + ("",)).ljust(sum(enler[:3]) + 9) + boya(s.durum, renk)
+        if s.ayrinti:
+            yield " " * (enler[0] + 7) + boya("└ " + s.ayrinti, renk)
+    yield ""
+    if numarasiz := [s.bilgisayar for s in sonuclar if s.bilgisayar.numara is None]:
+        yield "  Numarası olmayan: " + ", ".join(f"{b.ad} ({b.ip})" for b in numarasiz)
+    yield boya("  Uzak desteği kapalı bilgisayarlar görünmez.", "2")
 
 
 def main():
@@ -167,18 +172,27 @@ def main():
                         help=f"taranacak özel ağ, en çok /{baglan.EN_GENIS}; yinelenebilir")
     args = parser.parse_args()
 
+    canli = sys.stderr.isatty()
+
     def uyar(metin):
-        print(metin, file=sys.stderr)
+        print(("\r\x1b[K" if canli else "") + metin, file=sys.stderr)
+
+    def ilerle(metin):
+        # Terminalde tek satır yenilenir.
+        print("\r\x1b[K" + metin if canli else metin, end="" if canli else "\n", file=sys.stderr, flush=True)
 
     try:
         # Tünel kayıtlarına bakılmaz. Log kutusuna herkes kayıt ekleyebilir, tek tek onay gerekirdi.
+        ilerle("Bilgisayarlar aranıyor…")
         liste = baglan.birlestir(baglan.yerelde_bul(args.ag or baglan.aglar(uyar), uyar), [])
         if not liste:
             uyar("Uzak desteği açık bilgisayar bulunamadı. Uzak desteği kapalı bilgisayarlar görünmez.")
             return 1
         baglan.kimlik_uyar(liste, uyar)
-        sonuclar = hepsini_denetle(liste, uyar)
-        print(*rapor(sonuclar), sep="\n")
+        sonuclar = hepsini_denetle(liste, ilerle)
+        if canli:
+            ilerle("")
+        print(*rapor(sonuclar, sys.stdout.isatty() and not os.environ.get("NO_COLOR")), sep="\n")
         baglan.numara_uyar(liste, uyar)
         return 0 if all(s.durum == "sağlam" for s in sonuclar) else 1
     except KeyboardInterrupt:
