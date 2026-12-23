@@ -16,7 +16,7 @@ namespace KartOnar
     /// </summary>
     internal sealed class HedefKilidi : IDisposable
     {
-        private const uint Oku = 0x80000000, Yaz = 0x40000000, SilmeErisimi = 0x00010000, OznitelikYaz = 0x00000100;
+        private const uint OkumaErisimi = 0x80000000, Yaz = 0x40000000, SilmeErisimi = 0x00010000, OznitelikYaz = 0x00000100;
         private const uint KapanincaSil = 0x04000000;
         private readonly Stack<SafeFileHandle> kilitler = new Stack<SafeFileHandle>();
         private readonly string yol;
@@ -85,17 +85,23 @@ namespace KartOnar
         }
 
         /// <summary>Dosyayı yeri doğrulanan tanıtıcıdan okur. Dosya bağlantıysa hata verir.</summary>
-        internal static string MetinOku(string dosya)
+        internal static string MetinOku(string dosya) => Oku(dosya, akim =>
+        {
+            using (var oku = new StreamReader(akim, Encoding.UTF8)) return oku.ReadToEnd();
+        });
+
+        /// <summary>Büyük dosyayı belleğe almadan, <see cref="MetinOku"/> ile aynı denetimlerden sonra okutur.</summary>
+        internal static T Oku<T>(string dosya, Func<Stream, T> islem)
         {
             // Okurken dizinde başka dosyaların yazılmasına ve taşınmasına engel olunmaz.
             using (var kilit = new HedefKilidi(dosya, FileShare.ReadWrite))
             {
                 if (!File.Exists(kilit.yol)) throw new FileNotFoundException("Dosya bulunamadı: " + dosya, dosya);
-                using (var akim = kilit.Ac(FileMode.Open, Oku, FileAccess.Read, FileShare.Read))
+                using (var akim = kilit.Ac(FileMode.Open, OkumaErisimi, FileAccess.Read, FileShare.Read))
                 {
                     kilit.YeriDogrula(akim);
                     kilit.TekAdDogrula(akim);
-                    using (var oku = new StreamReader(akim, Encoding.UTF8)) return oku.ReadToEnd();
+                    return islem(akim);
                 }
             }
         }
@@ -110,6 +116,13 @@ namespace KartOnar
                 // Denetimden sonra başka süreç silmiş olabilir.
                 catch (IOException) when (!File.Exists(kilit.yol)) { }
             }
+        }
+
+        /// <summary>Dizini içindekilerle birlikte siler. Bağlantı izlenmez. Dizin yoksa bir şey yapmaz.</summary>
+        internal static void DizinSil(string dizin)
+        {
+            using (var kilit = new HedefKilidi(dizin, FileShare.ReadWrite))
+                if (Directory.Exists(kilit.yol)) YedekIslemi.Sil(kilit.yol, kilit.gercekDizin);
         }
 
         /// <summary>
@@ -127,7 +140,7 @@ namespace KartOnar
                 else File.Delete(yol);
                 return;
             }
-            using (var oge = YedekIslemi.CreateFile(yol, Oku | SilmeErisimi | OznitelikYaz,
+            using (var oge = YedekIslemi.CreateFile(yol, OkumaErisimi | SilmeErisimi | OznitelikYaz,
                 icerik == null ? FileShare.ReadWrite | FileShare.Delete : FileShare.ReadWrite,
                 IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero))
             {
@@ -156,7 +169,7 @@ namespace KartOnar
 
         private void Kopyala(Stream oku, string sha, Action acilinca)
         {
-            using (var yaz = Ac(FileMode.CreateNew, Oku | Yaz | SilmeErisimi, FileAccess.ReadWrite, FileShare.None))
+            using (var yaz = Ac(FileMode.CreateNew, OkumaErisimi | Yaz | SilmeErisimi, FileAccess.ReadWrite, FileShare.None))
             {
                 try
                 {
@@ -184,7 +197,7 @@ namespace KartOnar
         {
             using (var k = new HedefKilidi(kaynak))
             using (var h = new HedefKilidi(hedef))
-            using (var oku = k.Ac(FileMode.Open, Oku | SilmeErisimi | OznitelikYaz, FileAccess.Read, FileShare.Read))
+            using (var oku = k.Ac(FileMode.Open, OkumaErisimi | SilmeErisimi | OznitelikYaz, FileAccess.Read, FileShare.Read))
             {
                 k.YeriDogrula(oku);
                 k.TekAdDogrula(oku);

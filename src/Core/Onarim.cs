@@ -183,7 +183,7 @@ namespace KartOnar
         }
 
         internal void KutuphaneleriOnar(CancellationToken iptal, Action<string> adim) =>
-            new AtolyeKutuphaneleri(profil, manifest, komut, arduino, iptal, kalpAtisi)
+            new AtolyeKutuphaneleri(profil, manifest, komut, arduino, iptal, kalpAtisi, log)
                 .Onar(AdimYurutucu(iptal, adim));
 
         private void Kopyala(string kaynak, string hedef, string sha, YedekIslemi islem)

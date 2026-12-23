@@ -149,7 +149,7 @@ namespace KartOnar
             catch (Exception hata) { log("Dizin temizlenemedi " + yol + " • " + hata.Message); }
         }
 
-        private static void Sil(string yol, string gercekUst) => HedefKilidi.OgeSil(yol, gercekUst, gercek =>
+        internal static void Sil(string yol, string gercekUst) => HedefKilidi.OgeSil(yol, gercekUst, gercek =>
         {
             foreach (var girdi in Directory.GetFileSystemEntries(yol))
             {
