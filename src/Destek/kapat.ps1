@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-param([switch]$YalnizTunel)
+param([switch]$YalnizTunel, [switch]$Dene)
 $ErrorActionPreference = 'Stop'
 $hatalar = @()
 $sureler = [Collections.Generic.List[string]]::new()
@@ -26,6 +26,8 @@ function Bitir($Hatalar) {
     try { Write-Host ('Kapatma sureleri: ' + ($sureler -join ', ')) } catch { }
     if ($Hatalar.Count) { throw ($Hatalar -join ' / ') }
 }
+# Uygulama destegi acmadan once betigin bu bilgisayarda calisabildigini sinar. Buraya kadar hicbir sey degismez.
+if ($Dene) { return }
 # Hizmet, gorev ve uygulama ayni anda kapatabilir; betikler sirayla calisir. Uygulama da acilisin sonunda bu kilidi bekler.
 # Kilit alinamazsa (dizin yok veya baglanti, bir dakika doldu) kapatma yine yapilir.
 function BaglantiMi($Yol) {

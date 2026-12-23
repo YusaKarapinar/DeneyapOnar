@@ -234,6 +234,10 @@ foreach ($ad in 'KartOnar-SSH-Tunel', 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure'
             Assert.True(new WindowsHizmeti("sshd", TimeSpan.FromMinutes(1)).CalisiyorMu());
 
             TunelAc(komut, () => { });
+            // Deneme hiçbir şeyi kapatmaz.
+            DestekTests.PowerShell($"& '{betik}' -Dene");
+            Assert.True(tunel.CalisiyorMu());
+            Assert.True(WindowsSshOrtami.TunelIziBul(kok));
             // Yalnız tünel kapatılınca süre hizmeti kalır.
             DestekTests.PowerShell($"& '{betik}' -YalnizTunel");
             Assert.Equal(1060, new WindowsHizmeti(UzakDestek.TunelAdi, TimeSpan.FromMinutes(1)).SorguKodu());

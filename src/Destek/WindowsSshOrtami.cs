@@ -234,15 +234,15 @@ namespace KartOnar
             return betik;
         }
 
-        public void KapatBetigiCalistir() => KapatBetigiCalistir(false);
-        public void TunelDurdur() => KapatBetigiCalistir(true);
+        public void KapatBetigiCalistir() => KapatBetigiCalistir("");
+        public void TunelDurdur() => KapatBetigiCalistir(" -YalnizTunel");
+        public void KapatBetiginiDene() => KapatBetigiCalistir(" -Dene");
         public bool TunelIziVar() => TunelIziBul(kok);
 
-        private void KapatBetigiCalistir(bool yalnizTunel)
+        private void KapatBetigiCalistir(string anahtar)
         {
             var istek = new KomutIstegi(KomutAraci.PowerShell, ps,
-                kapatArgumanlari + "\"" + betik + "\"" +
-                (yalnizTunel ? " -YalnizTunel" : ""))
+                kapatArgumanlari + "\"" + betik + "\"" + anahtar)
             {
                 SureSiniri = SureSiniri,
                 CiktiyiLogla = false

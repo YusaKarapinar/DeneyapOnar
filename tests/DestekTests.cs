@@ -287,7 +287,20 @@ public class DestekTests
         var ortam = new SahteSsh { TunelIzi = () => iz ?? throw new TimeoutException("sürüyor") };
         new UzakDestek(ortam, _ => { }).Ac();
         Assert.Equal(beklenen, ortam.DurdurmaSayisi);
+        // Betik her açılışta, tünelle veya denemeyle, bir kez çalışır.
+        Assert.Equal(1 - beklenen, ortam.DenemeSayisi);
         Assert.Equal("doğrula", ortam.Sira[^1]);
+    }
+
+    [Fact]
+    public void KapatmaBetigiCalisamiyorsaDestekAcilmaz()
+    {
+        var ortam = new SahteSsh { TunelIzi = () => false, BetikEngelli = true, KapatmaHatasi = true };
+        var hata = Assert.Throws<InvalidOperationException>(new UzakDestek(ortam, _ => { }).Ac);
+        Assert.Contains("betik çalıştırma devre dışı", hata.Message);
+        // Güvenlik duvarına ve sshd'ye hiç dokunulmaz; yalnız acil kapatma denenir.
+        Assert.Equal("betik betik kapat", string.Join(" ", ortam.Sira));
+        Assert.Null(ortam.Protokol);
     }
 
     [Theory]
@@ -679,6 +692,13 @@ public class DestekTests
             return "INF | https://bir-iki.trycloudflare.com |";
         }
         public void TunelDurdur() => DurdurmaSayisi++;
+        public int DenemeSayisi;
+        public bool BetikEngelli;
+        public void KapatBetiginiDene()
+        {
+            DenemeSayisi++;
+            if (BetikEngelli) throw new InvalidOperationException("betik çalıştırma devre dışı");
+        }
         public Func<bool> TunelIzi = () => true;
         public bool TunelIziVar() => TunelIzi();
 

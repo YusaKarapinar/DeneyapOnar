@@ -53,6 +53,8 @@ namespace KartOnar
         void OpenSshMsiKullan(Action<Func<string, int>> kur);
         string KapatBetigiHazirla();
         void KapatBetigiCalistir();
+        /// <summary>Kapatma betiğini hiçbir şey değiştirmeden çalıştırır. Betikler engelliyse hata verir.</summary>
+        void KapatBetiginiDene();
         void SshDizininiSertlestir(Action durdur);
         bool SilinmeBayragiVar();
         bool AyarVar { get; }
@@ -406,16 +408,20 @@ namespace KartOnar
 
         private void EskiTuneliKapat()
         {
+            var izVar = true;
             try
             {
-                if (!ortam.TunelIziVar())
-                {
-                    log("Kapatılacak eski tünel yok.");
-                    return;
-                }
+                izVar = ortam.TunelIziVar();
             }
             catch (Exception hata) { log("Eski tünel önceden denetlenemedi. " + hata.Message); }
-            ortam.TunelDurdur();
+            if (izVar)
+            {
+                ortam.TunelDurdur();
+                return;
+            }
+            log("Kapatılacak eski tünel yok.");
+            // Kapanışın bütün yolları bu betiği kullanır. Çalışamadığı bilgisayarda (ör. grup ilkesi) destek açılmaz.
+            Adim("Kapatma betiğinin çalıştığını doğrula", ortam.KapatBetiginiDene);
         }
 
         private void AcilKapat()

@@ -151,7 +151,7 @@ Açılışta cloudflared dosyası SSH adımlarıyla aynı anda hazırlanır. Tü
 Açılış süresini kısaltan kurallar (issue #112) güvenlik sırasını değiştirmez.
 
 - Bileşen sorgusu onay penceresi açılırken başlar, çünkü yalnız okur. Sonuç yalnız o onayın açılışında kullanılır, vazgeçilirse atılır. Sorgu bitmeden klasör hazırlığı dahil hiçbir şey değişmez. `sshd` hizmetinin durumu ve silinme işareti onaydan sonra okunur. Komut satırında onay olmadığı için sorgu açılışın içinde kalır.
-- Eski tünelin hizmeti, görevi, süreci ve kaydı yoksa `kapat.ps1 -YalnizTunel` çalışmaz. Biri varsa, okunamazsa veya başka bir kapatma sürüyorsa çalışır ve sırasını bekler.
+- Eski tünelin hizmeti, görevi, süreci ve kaydı yoksa `kapat.ps1 -YalnizTunel` çalışmaz. Biri varsa, okunamazsa veya başka bir kapatma sürüyorsa çalışır ve sırasını bekler. Atlanınca betik `-Dene` ile, hiçbir şey değiştirmeden çalıştırılır. Kapanışın bütün yolları bu betiği kullandığı için betiğin engellendiği bilgisayarda destek açılmaz.
 - Hazırlık engeli, yerel ağ kuralı ve doğrulama tek PowerShell sürecinde, ayrı betikler olarak sırayla çalışır (`PowerShellOturumu`). Uygulama her betiğin sonucunu bekler; süre hizmeti denetimi yine engelin kaldırılmasından hemen önce ve sonradır. Süreç kapanır veya yanıt vermezse adım başarısız sayılır, süreç öldürülür ve destek kapatılır. Kapatma betiği ayrı süreçtir.
 - Yedek görevler Görev Zamanlayıcı'ya XML ile kaydedilir. Windows CI, sonucu `Register-ScheduledTask` ile oluşan görevle karşılaştırır.
 - Güvenlik duvarı kuralları `HNetCfg` ile oluşturulmaz. `kapat.ps1` kuralı `-Name` ile arar, o yolla oluşan kuralı bulamaz.
