@@ -228,6 +228,15 @@ namespace KartOnar
             return sonuc;
         }
 
+        /// <summary>İki listenin başında birebir aynı kalan adımların sayısı.</summary>
+        public static int AyniAdimSayisi(IReadOnlyList<TeknikAdim> eski, IReadOnlyList<TeknikAdim> yeni)
+        {
+            int i = 0;
+            while (i < eski.Count && i < yeni.Count && eski[i].Kimlik == yeni[i].Kimlik &&
+                eski[i].Durum == yeni[i].Durum && eski[i].HamMetin == yeni[i].HamMetin) i++;
+            return i;
+        }
+
         private static (string Baslik, GunlukEtiketi Etiket) Gorunum(GunlukKaydi k)
         {
             switch (k.Tur)
