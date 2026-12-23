@@ -1,9 +1,15 @@
 # KartOnar
 
-Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, `deneyap:esp32` ve `arduino:avr` kart paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
+Atölye bilgisayarlarında Arduino IDE, kart ve sürücü sorunlarını bulup onaran Windows 11 uygulaması. Arayüzü Türkçedir.
+
+- **Denetler:** sürücüler, COM portu, Arduino IDE, kart paketleri, atölye kütüphaneleri, disk alanı ve çakışan kurulumlar.
+- **Onarır:** IDE’yi kurar veya ayarlarını sıfırlar, `deneyap:esp32` ve `arduino:avr` kart paketlerini, CP210x ve CH340 sürücülerini ve eksik kütüphaneleri kurar. Seri portu tutan programı gösterir, onayınızla kapatır.
+- **Eğitmene yardım eder:** sınıftaki bilgisayarlara uzaktan bağlanma, hepsinin durumunu tek ekranda görme ve aynı işlemi birçoğunda çalıştırma.
+
+KartOnar’ın doğrudan indirdiği paketler kurulmadan önce SHA256 ile doğrulanır.
 
 - **Kullanım:** [İndirme](#windowsta-indir), [Teşhis](#teşhis), [Onarım](#onarım), [Güncelleme](#güncelleme), [Günlüğü paylaş](#günlüğü-paylaş), [Sorun bildirme](#sorun-bildirme), [Atölye numarası](#atölye-numarası), [Uzak destek](#uzak-destek)
-- **Eğitmen:** [Bilgisayara bağlanma](#bilgisayara-bağlanma), [Toplu işlem](#toplu-işlem), [Günlükleri okuma](#günlükleri-okuma), [Sınıfta ortak indirme](#sınıfta-ortak-indirme), [Flaş paketi](#flaş-paketi-hazırlama), [Çevrimdışı içerik](#çevrimdışı-içerik), [Komut satırı](#komut-satırı)
+- **Eğitmen:** [Eğitmen komutları](#eğitmen-komutları), [Bilgisayara bağlanma](#bilgisayara-bağlanma), [Sınıfın durumu](#sınıfın-durumunu-görme), [Toplu işlem](#toplu-işlem), [Günlükleri okuma](#günlükleri-okuma), [Süreler](#nerede-zaman-harcanıyor), [Sınıfta ortak indirme](#sınıfta-ortak-indirme), [Flaş paketi](#flaş-paketi-hazırlama), [Çevrimdışı içerik](#çevrimdışı-içerik), [Komut satırı](#komut-satırı)
 - **Geliştirici:** [Derleme](#linux-üzerinde-derleme), [Windows doğrulaması](#windows-11-doğrulama-planı), [Eski addan geçiş](#eski-addan-geçiş)
 
 ## Windows’ta indir
@@ -85,12 +91,33 @@ irm yusakarapinar.github.io/KartOnar/t.txt|iex
 
 Betik bilgisayar adını, Windows kullanıcı adını ve tünel adresini log kutusuna gönderir. Kodu bilenler bu bilgileri okuyabilir. Altı karakterli kodu yalnız eğitmenle paylaşın. Kod alınamazsa ekrandaki adresi iletin. Tünel iki saat sonra kendiliğinden kapanır.
 
-## Bilgisayara bağlanma
+## Eğitmen komutları
 
-**Numarayla bağlanmak için** eğitmen, `ssh` ve `~/.ssh/deneyap_ed25519` anahtarının bulunduğu bilgisayarda depo kökünden şu komutları kullanır (Python 3.11 veya üstü).
+Komutlar eğitmenin bilgisayarında çalışır. Python 3.11 veya üstü, `ssh` ve `~/.ssh/deneyap_ed25519` anahtarı gerekir. Öğrenci bilgisayarında uzak destek açık olmalıdır. Yalnız `gecmis`, log kutusuna gönderilmiş günlükleri destek kapalıyken de gösterir.
+
+| Komut | Ne yapar |
+|---|---|
+| `sinif` | Bütün bilgisayarların durumunu gösterir |
+| `baglan 12` | 12 numaralı bilgisayara bağlanır |
+| `toplu 12,15 onar CH340` | Aynı işlemi seçilen bilgisayarlarda çalıştırır |
+| `gecmis 12` | 12 numaranın günlüklerini gösterir |
+| `hiz` | Uygulamanın en çok nerede beklettiğini gösterir |
+
+Linux’ta komutları her terminalde kısa adıyla kullanmak için depo kökünde bir kez şunu çalıştırın, sonra yeni bir terminal açın.
 
 ```sh
-alias baglan='python3 -I scripts/baglan.py'
+for k in baglan sinif toplu gecmis hiz; do
+  echo "alias $k='python3 -I \"$PWD/scripts/$k.py\"'"
+done >> ~/.bashrc
+```
+
+Kısayol kurmadan da çalışır: `python3 -I scripts/sinif.py`.
+
+## Bilgisayara bağlanma
+
+**Numarayla bağlanmak için** eğitmen şu komutları kullanır.
+
+```sh
 baglan                     # uzak desteği açık bilgisayarları listeler
 baglan 12                  # 12 numaralı bilgisayara bağlanır
 baglan --ag 10.20.4.0/22   # taranacak ağı elle verir
@@ -123,10 +150,9 @@ Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramDa
 
 ## Sınıfın durumunu görme
 
-**Bütün bilgisayarları tek ekranda görmek için** `baglan` ile aynı bilgisayarda şu komutları kullanın.
+**Bütün bilgisayarları tek ekranda görmek için** şu komutu kullanın.
 
 ```sh
-alias sinif='python3 -I scripts/sinif.py'
 sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 ```
 
@@ -135,8 +161,8 @@ sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 
     No   Bilgisayar   Sürüm    Durum
     ────────────────────────────────────────
-  ✓ 3    PC-03        0.14.1   sağlam
-  ✗ 12   PC-07        0.14.1   sorunlu
+  ✓ 3    PC-03        0.15.0   sağlam
+  ✗ 12   PC-07        0.15.0   sorunlu
          └ Arduino IDE, CH340 (uyarı)
   ? 13   PC-08        -        yanıt vermedi
 
@@ -149,10 +175,9 @@ Anahtar parolalıysa araç parolayı başta bir kez sorar ve 4 saat hatırlar. B
 
 ## Toplu işlem
 
-**Aynı işi birden çok bilgisayarda yapmak için** `sinif` ile aynı bilgisayarda şu komutları kullanın.
+**Aynı işi birden çok bilgisayarda yapmak için** şu komutları kullanın.
 
 ```sh
-alias toplu='python3 -I scripts/toplu.py'
 toplu 12,15,20-25 teshis     # yalnız denetler
 toplu 12,15 onar CH340       # verilen bileşeni onarır
 toplu hepsi onar hepsi       # bulunan bütün bilgisayarlarda hatalı bileşenleri onarır
@@ -167,10 +192,9 @@ Sonuçlar `sinif` ile aynı görünümde yazar, altında ne yapılacağı bulunu
 
 ## Günlükleri okuma
 
-**Bir bilgisayarın günlüklerini görmek için** aynı bilgisayarda şu komutları kullanın.
+**Bir bilgisayarın günlüklerini görmek için** şu komutları kullanın.
 
 ```sh
-alias gecmis='python3 -I scripts/gecmis.py'
 gecmis 12            # 12 numaranın günlüklerini listeler, seçileni gösterir
 gecmis 12 --hepsi    # hepsini sormadan yazdırır
 ```
@@ -179,10 +203,9 @@ Son 7 günün otomatik ve elle gönderilmiş günlükleri log kutusundan gelir. 
 
 ## Nerede zaman harcanıyor
 
-**Uygulamanın en çok nerede beklettiğini görmek için** aynı bilgisayarda şu komutları kullanın.
+**Uygulamanın en çok nerede beklettiğini görmek için** şu komutları kullanın.
 
 ```sh
-alias hiz='python3 -I scripts/hiz.py'
 hiz                  # uzak desteği açık bütün bilgisayarlar
 hiz 12 --son 5       # 12 numaranın son 5 günlüğü
 hiz --dosya a.log    # eldeki günlük
