@@ -360,7 +360,7 @@ namespace KartOnar
             { return false; }
         });
 
-        // arduino-cli dizini bulunan aracı kurulu sayar (1.6.1, commands/service_platform_install.go), boş olsa da indirmez.
+        // arduino-cli dizini bulunan aracı kurulu sayar (1.6.1), boş olsa da indirmez.
         // Böylece yalnız Deneyap Kart G'nin derleyicisi ve hata ayıklama araçları inmez.
         private void AraclariAtla(KartDizini kart)
         {

@@ -80,8 +80,9 @@ namespace KartOnar
         {
             Yollar.Yazilabilir(profil, yol);
             if (Directory.Exists(yol)) return;
-            AltDizin(Path.GetDirectoryName(yol));
-            using (new HedefKilidi(yol))
+            var ust = Path.GetDirectoryName(yol);
+            AltDizin(ust);
+            using (HedefKilidi.Sabitle(ust))
                 Directory.CreateDirectory(yol);
         }
 

@@ -278,9 +278,16 @@ public sealed class KartOnarimTests
         var kart = KartDizini.Dogrula(new MemoryStream(Encoding.UTF8.GetBytes(json)), p);
         Assert.Equal(10, kart.BeklenenBoyut(new Dictionary<string, long>()));
 
+        var araclar = Path.Combine(o.Hedef.Arduino15, "packages", "deneyap", "tools");
+        bool? hazir = null;
+        o.Komutta = k =>
+        {
+            if (k.Arguman.Contains(" core install ")) hazir = Directory.Exists(Path.Combine(araclar, "esp-rv32", "2"));
+        };
+
         o.Motor().KartKur(p, default, _ => { }, _ => new MemoryStream(Encoding.UTF8.GetBytes(json)));
 
-        var araclar = Path.Combine(o.Hedef.Arduino15, "packages", "deneyap", "tools");
+        Assert.True(hazir);
         // arduino-cli boş dizini kurulu sayar. İzin yazılmaz.
         Assert.Equal([Path.Combine(araclar, "esp-rv32", "2")], Directory.GetDirectories(araclar, "*", SearchOption.AllDirectories)
             .Where(d => Path.GetFileName(d) != "esp-rv32"));
