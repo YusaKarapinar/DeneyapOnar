@@ -28,8 +28,8 @@ namespace KartOnar
             public Arac[] toolsDependencies;
         }
         public Uretici[] packages;
-        private Platform dogrulanan;
         private bool guvenilir;
+        private Arac[] kurulacak, atlanan = Array.Empty<Arac>();
 
         /// <summary>İçerik manifestteki indexSha256 ile aynı mı? Değilse adlar ve özetler öğrenciden gelmiş olabilir.</summary>
         internal bool Guvenilir => guvenilir;
@@ -55,10 +55,10 @@ namespace KartOnar
 
         internal long? BeklenenBoyut(IReadOnlyDictionary<string, long> mevcut, KartDizini ek = null)
         {
-            if (dogrulanan.toolsDependencies == null) return null;
+            if (kurulacak == null) return null;
             var sayilan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long toplam = 0;
-            foreach (var bag in dogrulanan.toolsDependencies)
+            foreach (var bag in kurulacak)
             {
                 var secim = WindowsArsivi(bag, ek);
                 if (string.IsNullOrEmpty(secim?.archiveFileName) || !long.TryParse(secim.size, out var boyut) || boyut <= 0)
@@ -81,6 +81,13 @@ namespace KartOnar
                 ?? sistemler.FirstOrDefault(s => Regex.IsMatch(s.host ?? "", @"^i[3456]86-.*(mingw32|cygwin)"));
         }
 
+        /// <summary>Kurulmayacak araçların Arduino15 altındaki dizinleri.</summary>
+        internal IEnumerable<string> AtlananDizinler() =>
+            atlanan.Where(b => new[] { b.packager, b.name, b.version }.All(SadeAd)).Select(AracDizini);
+
+        private static string AracDizini(Arac bag) =>
+            Path.Combine("packages", bag.packager, "tools", bag.name, bag.version);
+
         internal sealed class GerekenArac
         {
             public string Dizin, Dosya, Sha;
@@ -96,7 +103,7 @@ namespace KartOnar
         /// </summary>
         internal IEnumerable<GerekenArac> GerekenAraclar(KartDizini ek, IEnumerable<YerlesikArac> yerlesik)
         {
-            var baglar = guvenilir ? dogrulanan.toolsDependencies : null;
+            var baglar = guvenilir ? kurulacak : null;
             foreach (var bag in baglar ?? Array.Empty<Arac>())
             {
                 var arsiv = WindowsArsivi(bag, ek?.guvenilir == true ? ek : null);
@@ -104,7 +111,7 @@ namespace KartOnar
                 if (!ozet.Success || !new[] { bag.packager, bag.name, bag.version, arsiv.archiveFileName }.All(SadeAd)) continue;
                 yield return new GerekenArac
                 {
-                    Dizin = Path.Combine("packages", bag.packager, "tools", bag.name, bag.version),
+                    Dizin = AracDizini(bag),
                     Dosya = arsiv.archiveFileName,
                     Sha = ozet.Groups[1].Value,
                     Boyut = long.TryParse(arsiv.size, out var boyut) && boyut > 0 ? boyut : (long?)null
@@ -137,7 +144,10 @@ namespace KartOnar
                 !string.Equals(platform.checksum, "SHA-256:" + paket.sha256, StringComparison.OrdinalIgnoreCase)
                 || platform.archiveFileName != Path.GetFileName(new Uri(paket.url).AbsolutePath))
                 throw new InvalidDataException("Kart dizini manifest ile uyuşmuyor: " + paket.id);
-            dizin.dogrulanan = platform;
+            var atlanacak = new HashSet<string>(paket.atlananAraclar ?? Array.Empty<string>(), StringComparer.Ordinal);
+            var baglar = platform.toolsDependencies?.ToLookup(b => atlanacak.Contains(b.name ?? ""));
+            dizin.kurulacak = baglar?[false].ToArray();
+            dizin.atlanan = baglar?[true].ToArray() ?? dizin.atlanan;
             return dizin;
         }
     }

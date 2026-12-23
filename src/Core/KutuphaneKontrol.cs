@@ -110,7 +110,9 @@ namespace KartOnar
             {
                 var eksik = EksikleriBul(calistir);
                 if (eksik.Length == 0) return eksik;
-                yap("Kütüphane dizini güncelleniyor", () => calistir("update-index"));
+                bool taze = KatalogTaze();
+                void Guncelle() => yap("Kütüphane dizini güncelleniyor", () => calistir("update-index"));
+                if (!taze) Guncelle();
                 var veri = Yollar.Yazilabilir(profil,
                     Path.Combine(profil.Arduino15, GeciciOnEk + Guid.NewGuid().ToString("N")));
                 try
@@ -118,9 +120,17 @@ namespace KartOnar
                     string yaml = null;
                     yap("Kütüphane kataloğu hazırlanıyor", () =>
                     {
-                        foreach (var kalan in Directory.GetDirectories(profil.Arduino15, GeciciOnEk + "*")) GeciciyiSil(kalan);
+                        // Aynı anda süren başka bir onarımın dizinine dokunulmaz.
+                        foreach (var kalan in Directory.GetDirectories(profil.Arduino15, GeciciOnEk + "*"))
+                            if (!Yeni(Directory.GetLastWriteTimeUtc(kalan))) GeciciyiSil(kalan);
                         yaml = KucukKatalogHazirla(veri, eksik);
                     });
+                    if (yaml == null && taze)
+                    {
+                        // Yeni inmiş dosya bozuk olabilir.
+                        Guncelle();
+                        yap("Kütüphane kataloğu hazırlanıyor", () => yaml = KucukKatalogHazirla(veri, eksik));
+                    }
                     if (yaml != null)
                         yap(eksik.Length + " kütüphane kuruluyor", () => LibCalistir(cli, yaml,
                             "install --no-overwrite " + string.Join(" ", eksik.Select(ad => "\"" + ad + "\""))));
@@ -131,6 +141,15 @@ namespace KartOnar
                 finally { GeciciyiSil(veri); }
                 return eksik;
             });
+        }
+
+        // arduino-cli eksik kataloğu kart kurulumunda da indirir; aynı onarımda ikinci kez indirilmez.
+        private bool KatalogTaze() => Yeni(File.GetLastWriteTimeUtc(Path.Combine(profil.Arduino15, "library_index.json")));
+
+        private static bool Yeni(DateTime yazma)
+        {
+            var yas = DateTime.UtcNow - yazma;
+            return yas >= TimeSpan.Zero && yas < TimeSpan.FromHours(1);
         }
 
         /// <summary>

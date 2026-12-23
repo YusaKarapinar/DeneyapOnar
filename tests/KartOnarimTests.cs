@@ -259,4 +259,50 @@ public sealed class KartOnarimTests
         Assert.Equal("eski", File.ReadAllText(platform));
         Assert.Empty(Directory.GetFiles(veri, "*.yaml"));
     }
+
+    [Fact]
+    public void KartGVeHataAyiklamaAraclariKurulmaz()
+    {
+        using var o = new OnarimOrtami();
+        var p = o.Liste.Bul("deneyap:esp32");
+        Assert.Equal(["esp-rv32", "esp32c3-libs", "riscv32-esp-elf-gdb", "xtensa-esp-elf-gdb", "openocd-esp32"], p.atlananAraclar);
+        // Adı yol olan araç atlanmaz; dizinin dışına klasör açılmasın.
+        var json = """
+            {"packages":[{"name":"deneyap","platforms":[{"architecture":"esp32","version":"SURUM",
+            "archiveFileName":"DOSYA","checksum":"SHA-256:HASH","toolsDependencies":[
+            {"packager":"deneyap","name":"esp-x32","version":"1"},{"packager":"deneyap","name":"esp-rv32","version":"2"},
+            {"packager":"..","name":"openocd-esp32","version":"3"}]}],"tools":[
+            {"name":"esp-x32","version":"1","systems":[{"host":"i686-mingw32","size":"10","archiveFileName":"x"}]},
+            {"name":"esp-rv32","version":"2","systems":[{"host":"i686-mingw32","size":"700","archiveFileName":"rv"}]}]}]}
+            """.Replace("SURUM", p.version).Replace("DOSYA", DosyaAdi(p.url)).Replace("HASH", p.sha256);
+        var kart = KartDizini.Dogrula(new MemoryStream(Encoding.UTF8.GetBytes(json)), p);
+        Assert.Equal(10, kart.BeklenenBoyut(new Dictionary<string, long>()));
+
+        o.Motor().KartKur(p, default, _ => { }, _ => new MemoryStream(Encoding.UTF8.GetBytes(json)));
+
+        var araclar = Path.Combine(o.Hedef.Arduino15, "packages", "deneyap", "tools");
+        // arduino-cli boş dizini kurulu sayar. İzin yazılmaz.
+        Assert.Equal([Path.Combine(araclar, "esp-rv32", "2")], Directory.GetDirectories(araclar, "*", SearchOption.AllDirectories)
+            .Where(d => Path.GetFileName(d) != "esp-rv32"));
+        Assert.DoesNotContain(o.HazirlananDizinler, d => d.Yol.StartsWith(araclar));
+        Assert.DoesNotContain(Directory.GetDirectories(o.Hedef.Arduino15, "openocd*", SearchOption.AllDirectories), _ => true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KartDizinleriManifestleAyniysaYenidenIndirilmez(bool ikincisiAyni)
+    {
+        using var o = new OnarimOrtami();
+        Directory.CreateDirectory(o.Hedef.Arduino15);
+        foreach (var p in o.Liste.packages.Where(p => p.index != null))
+        {
+            var veri = OnarimOrtami.Dizin(p);
+            File.WriteAllBytes(Path.Combine(o.Hedef.Arduino15, DosyaAdi(p.index)), veri);
+            p.indexSha256 = ikincisiAyni || p.id != "arduino:avr" ? Ozet(veri) : Ozet([1]);
+        }
+        Kart(o);
+        Assert.Equal(ikincisiAyni ? 0 : 1, o.Komutlar.Count(k => k.Arguman.EndsWith("core update-index")));
+        Assert.Contains(" core install ", o.Komutlar.Last().Arguman);
+    }
 }

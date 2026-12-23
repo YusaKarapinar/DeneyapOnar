@@ -346,6 +346,35 @@ namespace KartOnar
             }
         }
 
+        // Önceki adım dizinleri indirdiyse ve ikisi de manifestteki özetle aynıysa yeniden indirilmez.
+        private bool KartDizinleriGuncel() => manifest.packages.Where(p => p.index != null).All(p =>
+        {
+            var yol = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Path.GetFileName(new Uri(p.index).AbsolutePath)));
+            if (!File.Exists(yol)) return false;
+            try
+            {
+                using (var akim = File.OpenRead(yol)) return KartDizini.Oku(akim, p).Guvenilir;
+            }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
+                hata is System.Runtime.Serialization.SerializationException)
+            { return false; }
+        });
+
+        // arduino-cli dizini bulunan aracı kurulu sayar (1.6.1, commands/service_platform_install.go), boş olsa da indirmez.
+        // Böylece yalnız Deneyap Kart G'nin derleyicisi ve hata ayıklama araçları inmez.
+        private void AraclariAtla(KartDizini kart)
+        {
+            try
+            {
+                foreach (var dizin in kart.AtlananDizinler()) arduino.AltDizin(Path.Combine(profil.Arduino15, dizin));
+            }
+            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
+                hata is InvalidDataException || hata is System.ComponentModel.Win32Exception)
+            {
+                log(GunlukSatiri.Bilgi("Kullanılmayan kart araçları da kurulacak. " + hata.Message));
+            }
+        }
+
         private void KartKur(Paket paket, YedekIslemi islem, CancellationToken iptal,
             Func<string, Stream> dizinAc)
         {
@@ -369,13 +398,14 @@ namespace KartOnar
             try
             {
                 var arg = "--config-file \"" + yaml + "\" core ";
-                if (!depo.Cevrimdisi)
+                if (!depo.Cevrimdisi && !KartDizinleriGuncel())
                     komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, arg + "update-index") { KalpAtisi = kalpAtisi, KullaniciOturumu = true });
                 iptal.ThrowIfCancellationRequested();
                 var dizin = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15,
                     Path.GetFileName(new Uri(paket.index).AbsolutePath)));
                 KartDizini kart;
                 using (var akim = dizinAc(dizin)) kart = KartDizini.Dogrula(akim, paket);
+                AraclariAtla(kart);
                 if (!depo.Cevrimdisi) AraclariSiniftanAl(kart, paket, staging, islem, iptal);
                 PaketDeposu.Dogrula(Path.Combine(staging, Path.GetFileName(arsiv)), paket.sha256);
                 var parca = paket.id.Split(':');

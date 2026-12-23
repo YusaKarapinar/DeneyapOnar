@@ -164,7 +164,8 @@ def platform_plani(manifest, dizinler):
         platform = platformlar[0]
         bagimliliklar = (platform.get("toolsDependencies") or []) + (platform.get("discoveryDependencies") or []) + \
             (platform.get("monitorDependencies") or [])
-        for dep in bagimliliklar:
+        atlanan = p.get("atlananAraclar", [])
+        for dep in (d for d in bagimliliklar if d["name"] not in atlanan):
             adaylar = araclar.get((dep["packager"], dep["name"]), [])
             if dep.get("version"):
                 adaylar = [t for t in adaylar if t["version"] == dep["version"]]

@@ -11,6 +11,8 @@ namespace KartOnar
         public string id, version, url, index, indexSha256, sha256, inf;
         public long? size;
         public string[] usb;
+        /// <summary>Atölyede kullanılmadığı için kurulmayan kart araçları.</summary>
+        public string[] atlananAraclar;
     }
 
     /// <summary>arduino-cli'nin kendiliğinden kurduğu aracın sabitlenmiş Windows arşivi.</summary>
