@@ -52,6 +52,11 @@ namespace KartOnar
                     var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz, duyuru: WindowsAtolye.Duyuru);
                     return destek.KomutCalistir(secim.Hedef, secim.Protokol);
                 }
+                if (secim.Islem == "--kart-dene")
+                {
+                    Yaz(oturum.KartDene(secim.Hedef, SeriHat.Sor, Yaz, CancellationToken.None));
+                    return 0;
+                }
 
                 var teshis = oturum.Tara();
                 if (secim.Islem == "--logu-gonder")

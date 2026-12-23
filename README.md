@@ -204,6 +204,7 @@ Yükseltilmiş PowerShell’de WinExe çıktısını beklemek için aşağıdaki
 .\KartOnar.exe --teshis --json | ConvertFrom-Json
 .\KartOnar.exe --onar arduino:avr | Out-Host
 .\KartOnar.exe --onar hepsi --json | ForEach-Object { $_ | ConvertFrom-Json }
+.\KartOnar.exe --kart-dene | Out-Host
 .\KartOnar.exe --uzak-destek durum | Out-Host
 Start-Process .\KartOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandardOutput log-sonuc.txt
 ~~~
@@ -211,6 +212,8 @@ Start-Process .\KartOnar.exe -ArgumentList --logu-gonder -Wait -RedirectStandard
 `--surum` yalnız sürüm numarasını yazdırır. `--guncelle [--kontrol] [--on-surum]` GitHub Releases üzerinden çalışır. `--kontrol` dosya değiştirmeden `Güncel: 0.2.0` veya `Yeni sürüm var: 0.3.0` yazdırır. `--on-surum` ön sürümleri de değerlendirir. Kontrol bayrağı olmadan yeni sürüm varsa SHA256 ve çalışabilirlik doğrulanır, exe değiştirilir ve pencere açılmadan `Güncellendi: 0.2.0 → 0.3.0` yazdırılır. Ağ, özet veya çalıştırma hatasında çıkış kodu 1 olur.
 
 `--onar` her adımın başında `[2/3] Arduino IDE` biçiminde bir satır yazdırır. Onarım hedefleri port, arduino-ide, deneyap:esp32, arduino:avr, CP210x, CH340, kutuphaneler ve hepsi değerleridir. hepsi yalnız hatalı satırları onarır; eski sürücüyü güncellemek için CP210x veya CH340 hedefini verin. Süreç kapatılması gerekiyorsa komut durur. `--zorla` ve `--json` seçenekleri onarım hedefinden sonra, herhangi bir sırada birer kez kullanılabilir. Zorla kapatma kaydedilmemiş çalışmaları kaybettirebilir. --uzak-destek ac desteği açar, --uzak-destek kapat geçerli SSH oturumunu da kesebilir.
+
+`--kart-dene [COMn]` takılı karta küçük bir deneme kodu yükler ve kartın yanıtını okur. **Karttaki kod silinir ve onay sorulmaz.** Kod hiçbir pini kullanmaz, karta bağlı motor veya röle çalışmaz. Derleme ve yükleme öğrencinin oturumunda, Arduino IDE’nin kullandığı araçlarla yapılır, bu yüzden kart paketi de sınanmış olur. Birden çok kart takılıysa port verilmelidir. Aynı USB kimliğini ve çipi taşıyan başka ESP32 kartları ayırt edilemez, onların kodu da silinir. Hata iletisi hangi aşamada kaldığını söyler: derleme, yükleme veya yanıt. Kart çalışıyorsa çıkış kodu 0, değilse 1 olur.
 
 Metin kipinde indirme ilerlemesi her %10 basamağında veya 5 saniyede bir ve indirme sonunda yazılır. Kalan süre yalnız boyutu bilinen aktarım içindir. İlk 2 saniyede, 256 KB aktarılmadan veya son 5 saniyedeki hız 1 KB/sn altındayken tahmin gösterilmez. Kurulumda geçen süre gösterilir.
 

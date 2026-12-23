@@ -135,6 +135,7 @@
   "boards": [
     {
       "name": "Deneyap Kart",
+      "fqbn": "deneyap:esp32:deneyapkart",
       "chip": "CP210x",
       "usb": [
         "10C4:EA60"
@@ -142,6 +143,7 @@
     },
     {
       "name": "Deneyap Kart 1A",
+      "fqbn": "deneyap:esp32:deneyapkart1A",
       "chip": "CP210x",
       "usb": [
         "10C4:EA60"
@@ -149,6 +151,7 @@
     },
     {
       "name": "Deneyap Kart 1A v2",
+      "fqbn": "deneyap:esp32:deneyapkart1Av2",
       "chip": "ESP32-S3 USB CDC",
       "usb": [
         "303A:8147",
@@ -157,6 +160,7 @@
     },
     {
       "name": "Arduino Uno R3",
+      "fqbn": "arduino:avr:uno",
       "chip": "ATmega16U2",
       "usb": [
         "2341:0043",
@@ -168,6 +172,7 @@
     },
     {
       "name": "Arduino Uno klon",
+      "fqbn": "arduino:avr:uno",
       "chip": "CH340",
       "usb": [
         "1A86:7523"

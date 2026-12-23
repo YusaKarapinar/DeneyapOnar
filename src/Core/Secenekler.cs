@@ -9,7 +9,7 @@ namespace KartOnar
         public bool Json, Zorla, Kontrol, OnSurum;
 
         public bool Yazan => (Islem == "--guncelle" && !Kontrol) ||
-            Islem == "--onar" || (Islem == "--uzak-destek" && Hedef == "ac");
+            Islem == "--onar" || Islem == "--kart-dene" || (Islem == "--uzak-destek" && Hedef == "ac");
 
         public OnarimHedefi HedefSec() =>
             Hedef == "hepsi" ? OnarimHedefi.Tumu() : OnarimHedefi.Tek(Hedef);
@@ -32,6 +32,8 @@ namespace KartOnar
                     s.Kontrol = args.Contains("--kontrol");
                     s.OnSurum = args.Contains("--on-surum");
                     return args.Length == 1 + (s.Kontrol ? 1 : 0) + (s.OnSurum ? 1 : 0) ? s : null;
+                case "--kart-dene":
+                    return args.Length == 1 || (args.Length == 2 && KartDenemesi.PortAdi(s.Hedef)) ? s : null;
                 case "--surum":
                 case "--logu-gonder":
                 case "--bildir":
