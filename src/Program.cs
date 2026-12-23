@@ -135,16 +135,21 @@ namespace KartOnar
         private async Task DestegiDegistir(bool baslat, bool yalnizTunel = false)
         {
             var sure = new SureKaydi(yalnizTunel ? "Tünel denemesi" : baslat ? "Uzak destek açılışı" : "Uzak destek kapanışı");
-            if (!ekran.Baslat(EkranIslemi.Destek, () => yalnizTunel
-                ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. " +
-                    "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
-                : Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
-                "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
-                "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
-                "Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
-                "Destek açıkken aynı yerel ağdaki cihazlar da tünel adresi dışındaki bu bilgileri görebilir. " +
-                "Kodu yalnızca eğitmeninle paylaş." :
-                "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat"))) return;
+            BilesenSorgusu bilesen = null;
+            if (!ekran.Baslat(EkranIslemi.Destek, () =>
+            {
+                if (baslat && !yalnizTunel) bilesen = uzakDestek.BilesenSorgula();
+                return yalnizTunel
+                    ? Onay("Eğitmenin internet üzerinden yönetici olarak bağlanabilecek. Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. " +
+                        "Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. Yerel bağlantı ve kalan süre değişmez.", "Yeniden dene")
+                    : Onay(baslat ? "Eğitmenin bu bilgisayara yönetici olarak bağlanabilir. Yerel ağ ve internet üzerinden bağlantı açılacak. " +
+                    "Bağlantı için eğitmenin anahtarı gerekir. Destek iki saat sonra veya bilgisayar yeniden başladığında kapanır. " +
+                    "SSH ayarları ve yönetici anahtarları yedeklenip değiştirilecek. Mevcut SSH bağlantıları kesilebilir. " +
+                    "Bilgisayar adı, Windows hesap adı, tünel adresi, atölye numarası, kurulum kimliği ve kapanış zamanı paylaşım sunucusuna gönderilir. Destek kodunu bilen herkes bu bilgileri 7 gün okuyabilir. " +
+                    "Destek açıkken aynı yerel ağdaki cihazlar da tünel adresi dışındaki bu bilgileri görebilir. " +
+                    "Kodu yalnızca eğitmeninle paylaş." :
+                    "Uzak destek kapatılırsa etkin bağlantılar kesilebilir.", baslat ? "Desteği aç" : "Desteği kapat");
+            })) return;
             sure.Isaretle("onay");
             DurumuUygula();
             log.Adlandir(oturum.SonTeshis?.Manifest);
@@ -162,10 +167,16 @@ namespace KartOnar
                 {
                     if (!yalnizTunel)
                     {
+                        // Sorgu bitmeden klasör hazırlığı dahil hiçbir şey değişmez.
+                        if (bilesen != null)
+                        {
+                            bilesen.Bekle();
+                            sure.Isaretle("bileşen sorgusu");
+                        }
                         // Kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
                         oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
                         sure.Isaretle("klasör");
-                        return uzakDestek.Degistir(baslat, sure.Isaretle);
+                        return uzakDestek.Degistir(baslat, sure.Isaretle, bilesen);
                     }
                     // Tam hazırlık eski SSH görevlerini taşıyabilir. Mevcut dizinleri yalnız doğrula.
                     KorumaliDizin.Dogrula(KorumaliDizin.Kok);

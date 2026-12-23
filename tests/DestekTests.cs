@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using KartOnar;
 using Xunit;
 
@@ -272,10 +275,67 @@ public class DestekTests
         Assert.Equal("auto", ortam.Protokol);
         Assert.Equal(1, ortam.DurdurmaSayisi);
         Assert.Equal("betik görev", string.Join(" ", ortam.Sira));
-        var kayit = Assert.Single(ortam.Gorevler);
-        var gorev = WindowsSshOrtami.KapanisGorevleriBetigi(kayit.Betik, kayit.Bitis);
-        Assert.Matches(@"KartOnar-SSH-Acilis .*?-AtStartup.*?-Force", gorev);
-        Assert.Contains("KartOnar-SSH-Sure", gorev);
+        Assert.Single(ortam.Gorevler);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    [InlineData(null, 1)] // Okunamadı veya kapatma sürüyor.
+    public void EskiTunelBetigiYalnizKesinYokkenAtlanir(bool? iz, int beklenen)
+    {
+        var ortam = new SahteSsh { TunelIzi = () => iz ?? throw new TimeoutException("sürüyor") };
+        new UzakDestek(ortam, _ => { }).Ac();
+        Assert.Equal(beklenen, ortam.DurdurmaSayisi);
+        Assert.Equal("doğrula", ortam.Sira[^1]);
+    }
+
+    [Theory]
+    [InlineData("InstallPending", 0, false)]
+    [InlineData("Installed", 1072, false)] // Sorgudan sonra hizmet silinmeye başladı.
+    [InlineData("Installed", 0, true)]
+    public void OnaySirasindakiSorguKullanilirHizmetYenidenOkunur(string durum, int hizmetKodu, bool acilir)
+    {
+        var ortam = new SahteSsh { Bilesen = durum, HizmetKodu = 0 };
+        var log = new List<string>();
+        using var oturum = new UzakDestekOturumu(yaz => { yaz?.Invoke("sorgu satırı"); return ortam; }, log.Add,
+            Array.Empty<TcpConnectionInformation>, null, null, null);
+        var sorgu = oturum.BilesenSorgula();
+        sorgu.Bekle();
+        Assert.Empty(log);
+        Assert.Empty(ortam.Sira);
+        // Yalnız onay sırasında okunan değer kullanılır.
+        ortam.Bilesen = "ikinci kez sorulmamalı";
+        ortam.HizmetKodu = hizmetKodu;
+        if (acilir) oturum.Degistir(true, null, sorgu);
+        else Assert.Contains(UzakDestek.BekleyenKurulum,
+            Assert.Throws<InvalidOperationException>(() => oturum.Degistir(true, null, sorgu)).Message);
+        Assert.Contains("OpenSSH.Server • " + durum, log);
+        Assert.Equal(acilir, ortam.Sira.Contains("engel"));
+    }
+
+    [Fact]
+    public async Task VazgecilenSorguYeniOnayinSorgusuylaCakismaz()
+    {
+        using var birak = new ManualResetEventSlim();
+        var log = new List<string>();
+        var sira = 0;
+        using var oturum = new UzakDestekOturumu(yaz =>
+        {
+            var no = Interlocked.Increment(ref sira);
+            yaz("sorgu " + no);
+            if (no > 1) return new SahteSsh { Bilesen = "yeni" };
+            if (!birak.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            throw new IOException("eski sorgunun hatası");
+        }, log.Add, Array.Empty<TcpConnectionInformation>, null, null, null);
+        oturum.BilesenSorgula();
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref sira) == 1, 5000));
+        var yeni = oturum.BilesenSorgula();
+        await Task.Delay(200);
+        Assert.Equal(1, Volatile.Read(ref sira));
+        birak.Set();
+        Assert.Equal("yeni", yeni.Sonuc());
+        Assert.Equal("sorgu 2", Assert.Single(log));
     }
 
     [Theory]
@@ -302,10 +362,15 @@ public class DestekTests
     public void GorevdekiYedekPayiGercekBitiseEklenmez()
     {
         var bitis = new DateTimeOffset(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
-        var betik = WindowsSshOrtami.KapanisGorevleriBetigi("kapat.ps1", bitis);
-        Assert.Contains(".LocalDateTime.AddMinutes(2)", betik);
-        var aciklama = System.Text.RegularExpressions.Regex.Match(betik, "-Description '([^']+)'").Groups[1].Value;
+        var gorev = XDocument.Parse(WindowsSshOrtami.KapanisGoreviXml(@"C:\a & b\kapat.ps1", bitis));
+        string Deger(string ad) => gorev.Descendants().Single(e => e.Name.LocalName == ad).Value;
+        var aciklama = Deger("Description");
         var tetik = bitis.LocalDateTime.AddMinutes(2);
+        Assert.Equal(tetik, DateTimeOffset.Parse(Deger("StartBoundary"), CultureInfo.InvariantCulture).LocalDateTime);
+        Assert.EndsWith(@"-File ""C:\a & b\kapat.ps1""", Deger("Arguments"));
+        var acilis = WindowsSshOrtami.KapanisGoreviXml("kapat.ps1", null);
+        Assert.Contains("<BootTrigger />", acilis);
+        Assert.DoesNotContain("Description", acilis);
         Assert.Equal(bitis.LocalDateTime, new SureGorevi(aciklama, tetik).Bitis);
         // Eski sürümün ve pilotun görevinde açıklama yoktur; tetikleme anı bitiştir.
         Assert.Equal(tetik, new SureGorevi(null, tetik).Bitis);
@@ -614,6 +679,29 @@ public class DestekTests
             return "INF | https://bir-iki.trycloudflare.com |";
         }
         public void TunelDurdur() => DurdurmaSayisi++;
+        public Func<bool> TunelIzi = () => true;
+        public bool TunelIziVar() => TunelIzi();
+
+        private bool duvarHazir;
+
+        private sealed class DuvarOturumu : IDisposable
+        {
+            public SahteSsh Ortam;
+            public void Dispose() => Ortam.duvarHazir = false;
+        }
+
+        public IDisposable GuvenlikDuvariniHazirla()
+        {
+            Assert.False(duvarHazir);
+            duvarHazir = true;
+            return new DuvarOturumu { Ortam = this };
+        }
+
+        private void DuvarAdimi(string ad)
+        {
+            Assert.True(duvarHazir);
+            Sira.Add(ad);
+        }
         public void TunelAdresiYaz(string adres)
         {
             Anlik.TunelAdresi = adres;
@@ -623,13 +711,13 @@ public class DestekTests
         public string OpenSshDurumuOku() => Bilesen;
         public int HizmetSorguKoduOku() => HizmetKodu;
         public string HizmetYoluOku() => Path.GetFullPath("sshd.exe");
-        public void HazirlikEngeliKoy() => Sira.Add("engel");
+        public void HazirlikEngeliKoy() => DuvarAdimi("engel");
         public void HizmetiDurdur() => Sira.Add("durdur");
         public void HizmetiYenidenBaslat() => Sira.Add("yenile");
         public void YerelAgKuraliniAyarla()
         {
             YerelAdimi?.Invoke();
-            Sira.Add("yerel");
+            DuvarAdimi("yerel");
         }
 
         public void HizmetiBaslat()
@@ -654,7 +742,7 @@ public class DestekTests
 
         public void YerelAgiDogrulaVeEngeliKaldir()
         {
-            Sira.Add("doğrula");
+            DuvarAdimi("doğrula");
             if (DuvarKapali) throw new InvalidOperationException("Windows Guvenlik Duvari kapali");
         }
 
@@ -711,10 +799,7 @@ public class DestekTests
         var kayit = Assert.Single(ortam.Gorevler);
         Assert.Equal(@"C:\KartOnar\kapat.ps1", kayit.Betik);
         Assert.Equal(simdi.AddHours(2), kayit.Bitis);
-        var gorev = WindowsSshOrtami.KapanisGorevleriBetigi(kayit.Betik, kayit.Bitis);
-        Assert.Contains("2026-12-19T22:45:00.0000000Z", gorev);
-        Assert.Contains("KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup)", gorev);
-        Assert.Contains("KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son)", gorev);
+        Assert.Contains("2026-12-19T22:45:00.0000000Z", WindowsSshOrtami.KapanisGoreviXml(kayit.Betik, kayit.Bitis));
         var son = WindowsSshOrtami.YerelAgiDogrulaVeEngeliKaldirBetigi;
         Assert.Contains("ActiveStore", son);
         Assert.Contains("RemoteAddress -notcontains 'LocalSubnet'", son);
@@ -726,7 +811,7 @@ public class DestekTests
         Assert.Equal("betik engel izin izin başlat ayar yerel görev yenile doğrula", string.Join(" ", ortam.Sira));
         var yeni = ortam.Gorevler[^1];
         Assert.Equal(simdi.AddHours(2), yeni.Bitis);
-        Assert.Contains("2026-12-19T23:15:00.0000000Z", WindowsSshOrtami.KapanisGorevleriBetigi(yeni.Betik, yeni.Bitis));
+        Assert.Contains("2026-12-19T23:15:00.0000000Z", WindowsSshOrtami.KapanisGoreviXml(yeni.Betik, yeni.Bitis));
     }
 
     [Fact]

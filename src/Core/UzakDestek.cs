@@ -30,6 +30,11 @@ namespace KartOnar
         void HizmetiDurdur();
         void HizmetiBaslat();
         void HizmetiYenidenBaslat();
+        /// <summary>
+        /// Üç güvenlik duvarı adımının kullanacağı süreci başlatır; kural değiştirmez. Adımlardan önce çağrılır,
+        /// dönen nesne adımlardan sonra kapatılır.
+        /// </summary>
+        IDisposable GuvenlikDuvariniHazirla();
         void HazirlikEngeliKoy();
         void YerelAgKuraliniAyarla();
         void YerelAgiDogrulaVeEngeliKaldir();
@@ -42,6 +47,8 @@ namespace KartOnar
         string TunelProgramiHazirla(Action<string> log, Action<IndirmeDurumu> indirme, CancellationToken iptal);
         string TunelBaslat(string exe, string protokol);
         void TunelDurdur();
+        /// <summary>Eski tünelin hizmeti, görevi, süreci veya kaydı var mı? Okunamazsa veya kapatma sürüyorsa hata verir.</summary>
+        bool TunelIziVar();
         void TunelAdresiYaz(string adres);
         void OpenSshMsiKullan(Action<Func<string, int>> kur);
         string KapatBetigiHazirla();
@@ -208,6 +215,8 @@ namespace KartOnar
         public bool YenidenBaslat { get; private set; }
         /// <summary>Süre ölçümü için biten aşamanın adını alır.</summary>
         internal Action<string> Asama { get; set; }
+        /// <summary>Verilirse bileşen durumu buradan alınır; onay penceresi açıkken başlayan sorgunun sonucudur.</summary>
+        internal Func<string> BilesenDurumu { get; set; }
 
         /// <param name="etkinAdim">Yapılan adımın ekranda gösterilecek adını alır. Günlüğe yazılmaz.</param>
         /// <param name="indirme">Verilirse ilerleme satır satır loglanmaz, yalnız sonuç yazılır.</param>
@@ -271,7 +280,8 @@ namespace KartOnar
         {
             // Yavaş olsa da atlanmaz. sshd hizmeti varken de bileşen InstallPending veya
             // UninstallPending olabilir; hizmet kaydı ve DeleteFlag bunu göstermez.
-            var durum = ortam.OpenSshDurumuOku();
+            // Hizmet kaydı ve DeleteFlag, bileşen daha önce sorgulanmış olsa da burada okunur.
+            var durum = (BilesenDurumu ?? ortam.OpenSshDurumuOku)();
             log("OpenSSH.Server • " + durum);
             if (Bekliyor(durum, 0) || ortam.SilinmeBayragiVar())
                 throw new InvalidOperationException(BekleyenKurulum);
@@ -383,11 +393,29 @@ namespace KartOnar
                 }
                 return;
             }
-            Adim("OpenSSH kurulum durumunu denetle", "OpenSSH durumu denetleniyor…", OnKontrol);
-            string betik = null;
-            Adim("Kapatma betiğini hazırla", "Kapatma betiği hazırlanıyor…", () => betik = ortam.KapatBetigiHazirla());
+            // Süreç, ilk kullanımdan önceki denetimler sürerken açılır.
+            using (ortam.GuvenlikDuvariniHazirla())
             using (var iptal = new CancellationTokenSource())
+            {
+                Adim("OpenSSH kurulum durumunu denetle", "OpenSSH durumu denetleniyor…", OnKontrol);
+                string betik = null;
+                Adim("Kapatma betiğini hazırla", "Kapatma betiği hazırlanıyor…", () => betik = ortam.KapatBetigiHazirla());
                 Ac(protokol, betik, iptal);
+            }
+        }
+
+        private void EskiTuneliKapat()
+        {
+            try
+            {
+                if (!ortam.TunelIziVar())
+                {
+                    log("Kapatılacak eski tünel yok.");
+                    return;
+                }
+            }
+            catch (Exception hata) { log("Eski tünel önceden denetlenemedi. " + hata.Message); }
+            ortam.TunelDurdur();
         }
 
         private void AcilKapat()
@@ -417,7 +445,7 @@ namespace KartOnar
             {
                 // Yerel TCP engeli, eski bir tünelin loopback erişimini kesmez.
                 etkinAdim("Eski tünel kapatılıyor…");
-                ortam.TunelDurdur();
+                EskiTuneliKapat();
                 // Yalnız dosya hazırlanır. Tünel, SSH doğrulandıktan sonra başlar.
                 program = TunelPrograminiHazirla(gunluk, iptal.Token);
                 Adim("İlk başlatma sırasında TCP 22 erişimini engelle", duvarAdimi, ortam.HazirlikEngeliKoy);
