@@ -138,7 +138,7 @@ def uzakta(b, betik, sinir, sure_siniri=None, secenekler=()):
     ssh, *kalan = baglan.ssh_komutu(b)
     kod = base64.b64encode(betik.encode("utf-16-le")).decode("ascii")
     komut = [ssh, "-T", "-o", "ConnectTimeout=15", *secenekler, *kalan,
-             "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand " + kod]
+             baglan.POWERSHELL + " -NoLogo -NoProfile -NonInteractive -EncodedCommand " + kod]
     with subprocess.Popen(komut, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as surec:
         doldu = threading.Event()
 
