@@ -129,14 +129,23 @@ def kutudan(numara, anahtar, uyar):
 
 # --- SSH ---
 
-def uzakta(b, betik, sinir):
+class YanitYok(ValueError):
+    """Bilgisayar süresi içinde yanıt vermedi."""
+
+
+def uzakta(b, betik, sinir, sure_siniri=None, secenekler=()):
     """Betiği çalıştırır. Çıktının boyutu ve süresi sınırlıdır, karşı tarafın hata metni temizlenir."""
     ssh, *kalan = baglan.ssh_komutu(b)
     kod = base64.b64encode(betik.encode("utf-16-le")).decode("ascii")
-    komut = [ssh, "-T", "-o", "ConnectTimeout=15", *kalan,
+    komut = [ssh, "-T", "-o", "ConnectTimeout=15", *secenekler, *kalan,
              "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand " + kod]
     with subprocess.Popen(komut, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as surec:
-        sure = threading.Timer(SSH_SINIRI, surec.kill)
+        doldu = threading.Event()
+
+        def durdur():
+            doldu.set()
+            surec.kill()
+        sure = threading.Timer(sure_siniri or SSH_SINIRI, durdur)
         sure.start()
         try:
             with ThreadPoolExecutor(1) as havuz:
@@ -155,6 +164,8 @@ def uzakta(b, betik, sinir):
             if surec.poll() is None:
                 surec.kill()
     if surec.returncode:
+        if doldu.is_set():
+            raise YanitYok("SSH ile okunamadı. Süre doldu.")
         raise ValueError("SSH ile okunamadı. " + temizle(hata.decode("utf-8", "replace")).strip())
     return veri.decode("ascii", "replace")
 

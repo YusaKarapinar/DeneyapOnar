@@ -123,6 +123,7 @@ Otomatik gönderim (issue #95) aşağıdaki kurallara uyar.
 - Kutu, otomatik kayıtlara daha düşük sınır uygular (IP başına 10 dakikada 40, günde 350). Kalan haklar destek koduna ve elle paylaşıma ayrılır.
 - Bir etki alanı hesabının adı çözülemezse gönderim yapılmaz ve günlük bekler. Yalın adlar da gizlenir. `deneyap` gibi ürün adıyla aynı olan hesaplar bunun dışındadır, çünkü `<kullanici>:esp32` metni hesabı açığa çıkarırdı.
 - `scripts/gecmis.py` SSH bağlantısını ve bilgisayar seçimini `baglan.py` üzerinden yapar. Uzaktan gelen dosya adı biçimle denetlenir, yanıt boyutu ve süresi sınırlıdır, terminal kaçışları yazdırılmaz.
+- `scripts/sinif.py` bilgisayarları `baglan.py` ile bulur, `gecmis.py`’nin sınırlı SSH çalıştırıcısıyla yalnız `--surum` ve `--teshis --json` çalıştırır. Sunucu anahtarını kendiliğinden kabul etmez. Tünel kayıtlarını kullanmaz, çünkü bunlar taklit edilebilir ve tek tek onay ister.
 
 ### 5.4 Hedef kullanıcı profili
 

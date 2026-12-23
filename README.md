@@ -121,6 +121,30 @@ Pilot betiği varsayılan olarak yalnız yerel SSH açar. Tünel için yönetici
 
 Bu işlem mevcut yönetici anahtarlarını ve SSH yapılandırmasını ProgramData\ssh içinde .bak uzantısıyla yedekler. Kapatma önceki SSH ayarlarını veya diğer TCP 22 izin kurallarını geri yüklemez. Yalnız bu yönetim biçimi için ayrılmış atölye bilgisayarlarında kullanın. Anahtar izinleri [Microsoft Windows OpenSSH kılavuzuna](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh-server-configuration) göre SID ile ayarlanır. Özel Include veya sertifika ayarları varsa otomatik değişiklik durur.
 
+## Sınıfın durumunu görme
+
+**Bütün bilgisayarları tek ekranda görmek için** `baglan` ile aynı bilgisayarda şu komutları kullanın.
+
+```sh
+alias sinif='python3 -I scripts/sinif.py'
+ssh-add ~/.ssh/deneyap_ed25519   # anahtar parolalıysa bir kez
+sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
+```
+
+```text
+1 sağlam, 1 sorunlu, 1 yanıt vermedi
+Uzak desteği kapalı bilgisayarlar görünmez.
+
+No  Bilgisayar  Sürüm   Sonuç
+3   PC-03       0.14.1  sağlam
+12  PC-07       0.14.1  sorunlu: arduino-ide, CH340 (uyarı)
+13  PC-08       -       yanıt vermedi
+```
+
+Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız ve aynı numarayı taşıyan bilgisayarlar altta ayrıca yazar.
+
+Araç soru sormaz. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “denetlenemedi” olur. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
+
 ## Günlükleri okuma
 
 **Bir bilgisayarın günlüklerini görmek için** aynı bilgisayarda şu komutları kullanın.

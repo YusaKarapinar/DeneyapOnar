@@ -43,8 +43,8 @@ KIMLIK = r"[0-9a-f]{32}"
 AD = r"\w[\w.-]{0,62}"
 HESAP = r"[\w][\w. -]*"
 TUNEL = r"(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com"
-# Biçim src/Core/AtolyeKimligi.cs içindeki AtolyeDuyurusu ile ortaktır.
-DUYURU = re.compile(rf"SSH-2\.0-\S+ KartOnar/1 (-|[1-9][0-9]{{0,2}}) ({KIMLIK}) ([0-9]{{1,12}})"
+# Biçim src/Core/AtolyeKimligi.cs içindeki AtolyeDuyurusu ile ortaktır. MSI ile kurulan sshd araya kendi adını yazar.
+DUYURU = re.compile(rf"SSH-2\.0-\S+(?: Win32-OpenSSH-GitHub)? KartOnar/1 (-|[1-9][0-9]{{0,2}}) ({KIMLIK}) ([0-9]{{1,12}})"
                     r" ([A-Za-z0-9_-]+) ([A-Za-z0-9_-]+)")
 
 
@@ -336,12 +336,16 @@ def bul(args, uyar, anahtar=None):
             uyar(f"Tünel kayıtları okunamadı, yalnız yerel ağ gösteriliyor. {hata}")
             uzak = []
     liste = birlestir(yerel, uzak)
+    kimlik_uyar(liste, uyar)
+    return liste
+
+
+def kimlik_uyar(liste, uyar):
     kimlikler = Counter(b.kimlik for b in liste if b.kimlik)
     yinelenen = sorted(k[:8] for k, adet in kimlikler.items() if adet > 1)
     if yinelenen:
         uyar("Aynı kimlik birden çok kayıtta var, biri taklit olabilir: " + ", ".join(yinelenen)
              + ". Emin değilseniz destek kodunu kullanın.")
-    return liste
 
 
 def sor(metin):
