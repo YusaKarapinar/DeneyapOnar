@@ -18,13 +18,13 @@ namespace KartOnar
         private readonly IOnarimOrtami ortam;
 
         internal ArduinoAraclari(Profil profil, Manifest manifest, ISistem sistem, IOnarimOrtami ortam,
-            Action<string> log, Action<IndirmeDurumu> indirme = null, bool siniftan = true)
+            Action<string> log, Action<IndirmeDurumu> indirme = null)
         {
             this.profil = profil;
             this.manifest = manifest;
             this.sistem = sistem;
             this.ortam = ortam;
-            Kaynak = new PaketKaynagi(manifest, ortam, log, indirme, siniftan);
+            Kaynak = new PaketKaynagi(manifest, ortam, log, indirme);
         }
 
         internal PaketKaynagi Kaynak { get; }
@@ -36,7 +36,8 @@ namespace KartOnar
         private static IEnumerable<string> IdeDizinleri(IEnumerable<IdeKurulum> kurulumlar) => kurulumlar
             .Where(k => !string.IsNullOrWhiteSpace(k.Dizin) && k.Surum != null).Select(k => k.Dizin);
 
-        internal string Cli(PaketDeposu depo)
+        /// <summary>Uygun bir IDE ile gelen arduino-cli. Yoksa null döner, indirmez.</summary>
+        internal string KuruluCli()
         {
             var kurulumlar = sistem.IdeKurulumlari().ToArray();
             foreach (var dizin in new[] { ortam.GenelIdeDizini, profil.IdeKurulum }.Concat(IdeDizinleri(kurulumlar)).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -47,6 +48,14 @@ namespace KartOnar
                     && Version.TryParse(k.Surum, out var surum) && surum < EnDusukCliUyumluIde)) continue;
                 if (File.Exists(cli)) return cli;
             }
+            return null;
+        }
+
+        /// <summary>Kurulu arduino-cli, yoksa doğrulanmış paketten açılan.</summary>
+        internal string Cli(PaketDeposu depo)
+        {
+            var kurulu = KuruluCli();
+            if (kurulu != null) return kurulu;
             var zip = depo.Al(manifest.Bul("arduino-cli"));
             var hedef = Path.Combine(Path.GetDirectoryName(zip), "arduino-cli.exe");
             Yollar.BaglantiEngelle(hedef);

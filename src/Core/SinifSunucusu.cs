@@ -42,6 +42,9 @@ namespace KartOnar
 
         internal static TimeSpan SureSiniri(long bayt) => TimeSpan.FromSeconds(BaslangicPayiSn + (double)bayt / EnAzOrtalamaHiz);
 
+        /// <summary>Arama yapıldıysa Var beklemeden yanıt verir.</summary>
+        internal bool Arandi => arandi;
+
         internal bool Var(CancellationToken iptal)
         {
             if (!arandi)

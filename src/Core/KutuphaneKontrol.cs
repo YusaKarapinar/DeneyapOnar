@@ -21,6 +21,7 @@ namespace KartOnar
         private readonly Action<TimeSpan> kalpAtisi;
         private long? hazirlikMs;
         private long komutMs;
+        private string not;
 
         internal AtolyeKutuphaneleri(Profil profil, Manifest manifest, IKomut komut, ArduinoAraclari arduino,
             CancellationToken iptal, Action<TimeSpan> kalpAtisi = null)
@@ -33,14 +34,14 @@ namespace KartOnar
             this.kalpAtisi = kalpAtisi;
         }
 
-        // Teşhis iptal edilemez ve ilerleme göstermez. Sınıf sunucusunu aramaz, ondan indirmez.
+        // Teşhis iptal edilemez ve ilerleme göstermez. Ağdan bir şey indirmez, sınıf sunucusunu aramaz.
         internal static KutuphaneKontrol Teshis(Profil profil, Manifest manifest, ISistem sistem, IKomut komut, IOnarimOrtami ortam) =>
             new AtolyeKutuphaneleri(profil, manifest, komut,
-                new ArduinoAraclari(profil, manifest, sistem, ortam, _ => { }, siniftan: false), CancellationToken.None).Kontrol();
+                new ArduinoAraclari(profil, manifest, sistem, ortam, _ => { }), CancellationToken.None).Kontrol();
 
         internal KutuphaneKontrol Kontrol() =>
             new KutuphaneKontrol(depo.Cevrimdisi, Tara, profil.YoneticiyeDonuldu,
-                () => hazirlikMs == null ? null : $"hazırlık {hazirlikMs} ms, komut {komutMs} ms");
+                () => hazirlikMs == null ? null : $"hazırlık {hazirlikMs} ms, komut {komutMs} ms", () => not);
 
         private string KutuphaneDizini()
         {
@@ -54,11 +55,18 @@ namespace KartOnar
             var dizin = KutuphaneDizini();
             if (!Directory.Exists(dizin)) return manifest.kutuphaneler;
             // arduino-cli her listelemede bütün kütüphane kataloğunu okur. Hepsi klasörde bulunursa çalıştırılmaz,
-            // eksik veya okunamayan varsa kararı o verir.
-            var eksik = manifest.kutuphaneler.Except(KlasordekiAdlar(dizin), StringComparer.OrdinalIgnoreCase);
-            return eksik.Any() ? Komutlarla(EksikleriBul) : Array.Empty<string>();
+            // eksik veya okunamayan varsa kararı o verir. Kurulu değilse indirilmez, klasörden okunan geçerli olur.
+            var adlar = KlasordekiAdlar(dizin).ToArray();
+            var eksik = manifest.kutuphaneler.Except(adlar, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (eksik.Length == 0) return eksik;
+            var cli = arduino.KuruluCli();
+            if (cli != null) return Komutlarla(cli, true, EksikleriBul);
+            var okunamayan = adlar.Count(ad => ad == null);
+            if (okunamayan > 0) not = $"Adı okunamayan klasör: {okunamayan}. Eksik görünen kütüphane kurulu olabilir.";
+            return eksik;
         }
 
+        // Adı okunamayan klasör için null verir.
         private static IEnumerable<string> KlasordekiAdlar(string dizin)
         {
             foreach (var klasor in new DirectoryInfo(dizin).EnumerateDirectories())
@@ -74,7 +82,7 @@ namespace KartOnar
                 catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
                     hata is InvalidDataException || hata is Win32Exception)
                 { /* Bu kütüphane bulunmamış sayılır. */ }
-                if (ad != null) yield return ad;
+                yield return ad;
             }
         }
 
@@ -92,7 +100,7 @@ namespace KartOnar
             if (depo.Cevrimdisi) throw new InvalidOperationException("Çevrimdışı kütüphane onarımı desteklenmiyor.");
             if (profil.YoneticiyeDonuldu) throw new InvalidOperationException("Hedef oturum belirlenemedi.");
             KutuphaneDizini();
-            Komutlarla(calistir =>
+            Komutlarla(arduino.Cli(depo), false, calistir =>
             {
                 var eksik = EksikleriBul(calistir);
                 if (eksik.Length == 0) return eksik;
@@ -103,10 +111,11 @@ namespace KartOnar
             });
         }
 
-        private string[] Komutlarla(Func<LibKomutu, string[]> islem)
+        // arduino-cli eksik kart ve kütüphane dizinlerini açılışta kendisi indirir. Hata verirse uyarıp sürer
+        // (arduino-cli 1.6.1, commands/instances.go). agsiz bu yüzden erişilemeyen bir proxy yazar.
+        private string[] Komutlarla(string cli, bool agsiz, Func<LibKomutu, string[]> islem)
         {
             var saat = Stopwatch.StartNew();
-            var cli = arduino.Cli(depo);
             arduino.Dizin(profil.Arduino15);
             var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
             KomutSonucu Calistir(string arg)
@@ -122,7 +131,7 @@ namespace KartOnar
                 KalpAtisi = kalpAtisi,
                 CiktiyiLogla = arg != "list --json"
             });
-            HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, false));
+            HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, manifest.Bul("deneyap:esp32").index, agsiz));
             hazirlikMs = saat.ElapsedMilliseconds;
             try { return islem(Calistir); }
             finally { HedefKilidi.DosyaSil(Yollar.Yazilabilir(profil, yaml)); }
@@ -135,6 +144,7 @@ namespace KartOnar
         public KontrolBolumu Bolum => KontrolBolumu.Kurulum;
         private readonly bool cevrimdisi;
         private readonly Func<string> sureAyrintisi;
+        private readonly Func<string> not;
         /// <summary>CLI hazırlığı ve komut süreleri. Komut çalışmadıysa null.</summary>
         internal string SureAyrintisi => sureAyrintisi?.Invoke();
         public bool Onarilabilir { get; }
@@ -142,8 +152,9 @@ namespace KartOnar
         public string Ad => "Atölye kütüphaneleri";
 
         public KutuphaneKontrol(bool cevrimdisi, Func<string[]> eksikleriBul, bool yoneticiyeDonuldu = false,
-            Func<string> sureAyrintisi = null)
+            Func<string> sureAyrintisi = null, Func<string> not = null)
         {
+            this.not = not;
             this.sureAyrintisi = sureAyrintisi;
             this.cevrimdisi = cevrimdisi;
             Onarilabilir = !cevrimdisi && !yoneticiyeDonuldu;
@@ -156,7 +167,7 @@ namespace KartOnar
             if (!Onarilabilir) return new Sonuc(Durum.Uyari, "Kütüphaneler için hedef oturum belirlenemedi.");
             var eksikler = eksikleriBul();
             return eksikler.Length == 0 ? new Sonuc(Durum.Tamam, "Atölye kütüphaneleri kurulu.")
-                : new Sonuc(Durum.Hata, "Eksik: " + string.Join(", ", eksikler));
+                : new Sonuc(Durum.Hata, "Eksik: " + string.Join(", ", eksikler) + (not?.Invoke() is string ek ? " • " + ek : ""));
         }
 
         public void Onar(OnarimMotoru motor, CancellationToken iptal, Action<string> adim) =>
