@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -49,9 +51,36 @@ namespace KartOnar
 
         private string[] Tara()
         {
-            if (!Directory.Exists(KutuphaneDizini())) return manifest.kutuphaneler;
-            return Komutlarla(EksikleriBul);
+            var dizin = KutuphaneDizini();
+            if (!Directory.Exists(dizin)) return manifest.kutuphaneler;
+            // arduino-cli her listelemede bütün kütüphane kataloğunu okur. Hepsi klasörde bulunursa çalıştırılmaz,
+            // eksik veya okunamayan varsa kararı o verir.
+            var eksik = manifest.kutuphaneler.Except(KlasordekiAdlar(dizin), StringComparer.OrdinalIgnoreCase);
+            return eksik.Any() ? Komutlarla(EksikleriBul) : Array.Empty<string>();
         }
+
+        private static IEnumerable<string> KlasordekiAdlar(string dizin)
+        {
+            foreach (var klasor in new DirectoryInfo(dizin).EnumerateDirectories())
+            {
+                // arduino-cli de gizli klasörleri saymaz.
+                if (klasor.Name.StartsWith(".", StringComparison.Ordinal)) continue;
+                string ad = null;
+                try
+                {
+                    var bilgi = new FileInfo(Path.Combine(klasor.FullName, "library.properties"));
+                    if (bilgi.Exists && bilgi.Length <= 64 * 1024) ad = KutuphaneAdi(HedefKilidi.MetinOku(bilgi.FullName));
+                }
+                catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
+                    hata is InvalidDataException || hata is Win32Exception)
+                { /* Bu kütüphane bulunmamış sayılır. */ }
+                if (ad != null) yield return ad;
+            }
+        }
+
+        private static string KutuphaneAdi(string metin) =>
+            metin.Split('\n').Select(s => s.Split(new[] { '=' }, 2))
+                .LastOrDefault(p => p.Length == 2 && p[0].Trim() == "name")?[1].Trim();
 
         private delegate KomutSonucu LibKomutu(string arg);
 

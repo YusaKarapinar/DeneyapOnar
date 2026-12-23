@@ -49,6 +49,29 @@ public class KutuphaneTests
         Assert.Empty(ortam.Komutlar);
     }
 
+    [Theory]
+    [InlineData("name= Deneyap Servo \r\nversion=1.1.1\r\n", "Servo", 0)]
+    [InlineData("version=1.1.1\nname=deneyap servo", "Servo", 0)]
+    [InlineData("name=Başka", "Deneyap Servo", 1)]
+    [InlineData("#name=Deneyap Servo", "Servo", 1)]
+    [InlineData("name=Deneyap Servo", ".Servo", 1)]
+    [InlineData(null, "Deneyap Servo", 1)]
+    public void HepsiKlasordeBulunursaKomutCalismaz(string ozellikler, string klasor, int komutSayisi)
+    {
+        using var ortam = new OnarimOrtami { KutuphaneJson = Json };
+        ortam.Liste.kutuphaneler = ["Deneyap Servo"];
+        var dizin = Path.Combine(Yollar.Eskiz(ortam.Hedef), "libraries", klasor);
+        Directory.CreateDirectory(dizin);
+        if (ozellikler != null) File.WriteAllText(Path.Combine(dizin, "library.properties"), ozellikler);
+        var arduino = new ArduinoAraclari(ortam.Hedef, ortam.Liste, ortam, ortam, ortam.Log);
+
+        var sonuc = new AtolyeKutuphaneleri(ortam.Hedef, ortam.Liste, ortam, arduino, default).Kontrol().Calistir();
+
+        // Klasörden anlaşılamayanı arduino-cli bulur.
+        Assert.Equal(Durum.Tamam, sonuc.Durum);
+        Assert.Equal(komutSayisi, ortam.Komutlar.Count);
+    }
+
     [Fact]
     public void ListelemeHatasindaYamlSilinir()
     {
