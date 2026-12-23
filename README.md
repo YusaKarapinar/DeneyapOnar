@@ -157,6 +157,19 @@ gecmis 12 --hepsi    # hepsini sormadan yazdırır
 
 Son 7 günün otomatik ve elle gönderilmiş günlükleri log kutusundan gelir. Bunun için `EGITMEN_ANAHTARI` kullanılır, yoksa anahtar sorulur. Uzak destek açıksa bilgisayardaki son 50 günlük de `baglan` ile aynı yoldan, SSH ile okunur. Araç uzakta yalnız `C:\ProgramData\KartOnar\logs` klasörünü okur ve her günlüğün son 1 MB'ını gösterir. Bu günlüklerde adlar gizlenmez. Her satırda kurulum kimliğinin ilk 8 karakteri yazar, aynı numara birden çok kurulumda varsa araç uyarır. Log kutusuna herkes kayıt ekleyebilir, bu yüzden kutudaki bir günlüğün gerçekten o bilgisayardan geldiği kesin değildir.
 
+## Nerede zaman harcanıyor
+
+**Uygulamanın en çok nerede beklettiğini görmek için** aynı bilgisayarda şu komutları kullanın.
+
+```sh
+alias hiz='python3 -I scripts/hiz.py'
+hiz                  # uzak desteği açık bütün bilgisayarlar
+hiz 12 --son 5       # 12 numaranın son 5 günlüğü
+hiz --dosya a.log    # eldeki günlük
+```
+
+Uygulama açılış, tarama ve uzak destek sürelerini günlüğe kendisi yazar. Araç bu satırları toplar, en uzun süren işlemi üstte gösterir ve onu parçalarına ayırır. Yeni ölçüm başlatmaz. Onay penceresinde geçen süre sayılmaz. Farklı sürümlerin günlükleri karışabilir, “son” sütunu en yeni ölçümdür.
+
 ## Sınıfta ortak indirme
 
 **Sınıfta ortak indirme** için eğitmen Linux veya Windows’ta depo kökünden `python scripts/dagit.py` çalıştırır (Python 3). Güvenlik duvarında yalnız sınıf ağı için gelen UDP ve TCP 42842 trafiğine izin verin. “Dağıtım hazır” yazınca öğrenci aşağıdaki komutu aynen kullanır. Sunucu önce OpenSSH MSI ve cloudflared’i, ardından küçükten büyüğe manifestteki paketleri ve kart araçlarını indirir. Toplam yaklaşık 1,9 GB’tır. Her dosya SHA256 ile doğrulanır ve hazır olunca sunulur. “Bitti” yazısını beklemeden kullanılabilir, ancak hazır olmayan dosyayı öğrenci bilgisayarı internetten indirir. Bu nedenle sunucuyu dersten önce çalıştırıp “Bitti” yazısını beklemek en çok kazancı sağlar. Ctrl+C ile kapatın.
