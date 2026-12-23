@@ -248,7 +248,6 @@ namespace KartOnar
             }
         }
 
-        /// <summary>Kurulum öncesi: yol bağlantı değil ve yalnız Yöneticiler/SYSTEM yazabilir.</summary>
         /// <summary>Uzak desteğin kullandığı var olan dizinleri ve kapatma betiğini doğrular, hiçbirini değiştirmez.</summary>
         internal static void DestekDizinleriniDogrula()
         {
@@ -258,6 +257,7 @@ namespace KartOnar
             Dogrula(Path.Combine(Kok, "kapat.ps1"));
         }
 
+        /// <summary>Kurulum öncesi: yol bağlantı değil ve yalnız Yöneticiler/SYSTEM yazabilir.</summary>
         public static void Dogrula(string yol)
         {
             Yollar.BaglantiEngelle(yol);
