@@ -141,7 +141,7 @@ No  Bilgisayar  Sürüm   Sonuç
 13  PC-08       -       yanıt vermedi
 ```
 
-Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 16 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız ve aynı numarayı taşıyan bilgisayarlar altta ayrıca yazar.
+Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız ve aynı numarayı taşıyan bilgisayarlar altta ayrıca yazar.
 
 Araç soru sormaz. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “denetlenemedi” olur. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
 

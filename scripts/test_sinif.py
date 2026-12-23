@@ -2,6 +2,7 @@ import base64
 import io
 import ipaddress
 import json
+import re
 import subprocess
 import sys
 import time
@@ -111,7 +112,9 @@ class SinifTest(unittest.TestCase):
 
     def test_gecersiz_yanit_saglam_sayilmaz(self):
         for metin in ("", "x", SAGLAM + "ek", yanit(), yanit(satir("a\x1b[2J")), yanit(satir("a", "Yeni")),
-                      yanit("a"), yanit(satir("a"), surum="\x1b[2J"), yanit({"id": "a"})):
+                      yanit("a"), yanit(satir("a"), surum="\x1b[2J"), yanit({"id": "a"}),
+                      yanit(*[satir("a", "Hata")] * 41), base64.b64encode(b"1").decode() + "\n"
+                      + base64.b64encode(b"[" * 100000).decode()):
             with self.subTest(metin=metin), patch.object(gecmis, "uzakta", return_value=metin):
                 self.assertEqual(sinif.denetle(pc(1, 1)).durum, "denetlenemedi")
 
@@ -137,7 +140,33 @@ class SinifTest(unittest.TestCase):
         self.assertNotIn("StrictHostKeyChecking", " ".join(self.komut))
         betik = base64.b64decode(self.komut[-1].split()[-1]).decode("utf-16-le")
         self.assertIn("'--teshis --json'", betik)
-        self.assertNotIn("--onar", betik)
+        # Komut yalnız okur; uygulama başka bir işlemle çağrılmaz.
+        self.assertEqual(re.findall(r"=Calistir '(.*)'", betik), ["--surum", "--teshis --json"])
+        self.assertEqual(betik.count("Calistir"), 3)
+
+    def test_uzakta_suren_teshis(self):
+        with patch.object(gecmis, "uzakta", return_value="SURE\r\n"):
+            self.assertEqual(sinif.denetle(pc(1, 1)).durum, "yanıt vermedi")
+
+    def test_iptal_siradakini_baslatmaz(self):
+        baslayan = []
+
+        def denetle(b):
+            baslayan.append(b)
+            time.sleep(0.05)
+            return sinif.Sonuc(b, "sağlam")
+
+        def kes(_):
+            raise KeyboardInterrupt
+        with (patch.object(sinif, "denetle", denetle), patch.object(sinif, "AYNI_ANDA", 1),
+              self.assertRaises(KeyboardInterrupt)):
+            sinif.hepsini_denetle([pc(n, n) for n in range(1, 20)], kes)
+        self.assertLess(len(baslayan), 4)
+
+    def test_ayni_kimlik_uyarisi(self):
+        bir = pc(3, 3)
+        _, _, hata = self.calistir({bir: SAGLAM, baglan.replace(bir, ip="192.168.1.99"): SAGLAM})
+        self.assertIn("taklit olabilir", hata)
 
     def test_sure_asimi_ayirt_edilir(self):
         asil = subprocess.Popen

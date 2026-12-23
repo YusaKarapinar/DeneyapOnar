@@ -134,4 +134,3 @@ Windows CI geçti ama aşağıdakiler gerçek bilgisayarda denenmedi. Hepsi #123
 - Komut satırından açılan destek, destek kodu istemeli mi? (#124)
 - İncelemeler kalıcı olarak Neon'a mı verilsin?
 - İş durumu panosu hâlâ kullanılıyor mu?
-- Bu geceki iki retro dosyası commit edilsin mi?

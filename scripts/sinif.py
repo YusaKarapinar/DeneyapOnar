@@ -11,6 +11,7 @@ import binascii
 import json
 import re
 import sys
+import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -21,7 +22,8 @@ sys.path.append(str(Path(__file__).resolve().parent))
 import baglan
 import gecmis
 
-AYNI_ANDA = 16
+AYNI_ANDA = 48  # Bir sınıf tek seferde denetlenir, takılan bilgisayarlar sırayı tıkamaz.
+SATIR_SINIRI = 40
 TESHIS_SURESI = 150
 SSH_SURESI = TESHIS_SURESI + 30
 YANIT_SINIRI = 256 << 10
@@ -66,7 +68,8 @@ def coz(yanit):
         satirlar = json.loads(teshis)
     except (binascii.Error, ValueError, RecursionError) as hata:
         raise ValueError("Teşhis yanıtı geçersiz.") from hata
-    if not (re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", surum) and isinstance(satirlar, list) and satirlar):
+    if not (re.fullmatch(r"[0-9A-Za-z.+-]{1,40}", surum) and isinstance(satirlar, list)
+            and 0 < len(satirlar) <= SATIR_SINIRI):
         raise ValueError("Teşhis yanıtı geçersiz.")
     sorunlar = []
     for s in satirlar:
@@ -111,14 +114,21 @@ def denetle(b):
 
 def hepsini_denetle(liste, ilerle):
     sonuclar = {}
+    dur = threading.Event()
+
+    def calis(b):
+        # Ctrl+C açık bağlantıları kapatınca boşalan iş parçacığı sıradakini başlatmasın.
+        return None if dur.is_set() else denetle(b)
     havuz = ThreadPoolExecutor(AYNI_ANDA)
     try:
-        isler = {havuz.submit(denetle, b): i for i, b in enumerate(liste)}
+        isler = {havuz.submit(calis, b): i for i, b in enumerate(liste)}
         for adet, biten in enumerate(as_completed(isler), 1):
             sonuclar[isler[biten]] = biten.result()
             ilerle(f"{adet}/{len(liste)} bilgisayar denetlendi")
+    except KeyboardInterrupt:
+        dur.set()
+        raise
     finally:
-        # Ctrl+C sırada bekleyen bilgisayarları başlatmaz.
         havuz.shutdown(cancel_futures=True)
     return [sonuclar[i] for i in range(len(liste))]
 
