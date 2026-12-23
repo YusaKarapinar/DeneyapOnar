@@ -9,6 +9,8 @@ import tempfile
 import uuid
 from pathlib import Path
 
+import baglan
+
 BETIK = Path(__file__).with_suffix(".ps1")
 
 
@@ -28,7 +30,7 @@ def al(hedef, cikti, kos=subprocess.run):
     klasor = "KartOnar-goruntu-" + uuid.uuid4().hex
 
     def ssh(komut, kontrol=True):
-        kos(["ssh", *ortak, "--", hedef, f'powershell -NoProfile -ExecutionPolicy Bypass {komut}'], check=kontrol)
+        kos(["ssh", *ortak, "--", hedef, f'{baglan.POWERSHELL} -NoProfile -ExecutionPolicy Bypass {komut}'], check=kontrol)
 
     ssh(f'-Command "New-Item -ItemType Directory {klasor} | Out-Null"')
     try:

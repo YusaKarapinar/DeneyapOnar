@@ -60,6 +60,8 @@ class Bilgisayar:
     tunel: str | None = None
 
 
+# Uzak kabuk cmd.exe veya PowerShell olabilir. Boşluksuz tam yol ikisinde de tırnaksız çalışır.
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 # Duyuru taklit edilebilir; sahte sunucu parola isteyemez, SSH ajanını kullanamaz ve başka anahtarları göremez.
 ANAHTAR = Path.home() / ".ssh/deneyap_ed25519"
 GUVENLI = ("-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no")

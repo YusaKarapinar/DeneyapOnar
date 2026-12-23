@@ -118,19 +118,21 @@ def denetle(b):
         return Sonuc(b, "bakılamadı", neden(b, metin))
 
 
-def hepsini_denetle(liste, ilerle):
+def hepsini_denetle(liste, ilerle, islem=None, ayni_anda=None, eylem="denetlendi"):
+    """İşlemi, verilmezse denetimi, sınırlı sayıda bilgisayarda aynı anda çalıştırır."""
+    islem = islem or denetle
     sonuclar = {}
     dur = threading.Event()
 
     def calis(b):
         # Ctrl+C açık bağlantıları kapatınca boşalan iş parçacığı sıradakini başlatmasın.
-        return None if dur.is_set() else denetle(b)
-    havuz = ThreadPoolExecutor(AYNI_ANDA)
+        return None if dur.is_set() else islem(b)
+    havuz = ThreadPoolExecutor(ayni_anda or AYNI_ANDA)
     try:
         isler = {havuz.submit(calis, b): i for i, b in enumerate(liste)}
         for adet, biten in enumerate(as_completed(isler), 1):
             sonuclar[isler[biten]] = biten.result()
-            ilerle(f"{adet}/{len(liste)} bilgisayar denetlendi")
+            ilerle(f"{adet}/{len(liste)} bilgisayar {eylem}")
     except KeyboardInterrupt:
         dur.set()
         raise
@@ -139,13 +141,13 @@ def hepsini_denetle(liste, ilerle):
     return [sonuclar[i] for i in range(len(liste))]
 
 
-def rapor(sonuclar, renkli=False):
+def rapor(sonuclar, renkli=False, isaretler=ISARET):
     def boya(metin, kod):
         return f"\x1b[{kod}m{metin}\x1b[0m" if renkli else metin
 
     adet = Counter(s.durum for s in sonuclar)
     yield ""
-    yield "  " + "   ".join(boya(f"{ISARET[d][0]} {adet[d]} {d}", ISARET[d][1]) for d in ISARET if adet[d])
+    yield "  " + "   ".join(boya(f"{isaretler[d][0]} {adet[d]} {d}", isaretler[d][1]) for d in isaretler if adet[d])
     yield ""
     basliklar = ("No", "Bilgisayar", "Sürüm", "Durum")
     satirlar = [(str(s.bilgisayar.numara or "-"), s.bilgisayar.ad, s.surum, s.durum) for s in sonuclar]
@@ -156,7 +158,7 @@ def rapor(sonuclar, renkli=False):
     yield "    " + boya(diz(basliklar), "1")
     yield "    " + boya("─" * (sum(enler) + 9), "2")
     for s, satir in zip(sonuclar, satirlar):
-        isaret, renk = ISARET[s.durum]
+        isaret, renk = isaretler[s.durum]
         yield f"  {boya(isaret, renk)} " + diz(satir[:3] + ("",)).ljust(sum(enler[:3]) + 9) + boya(s.durum, renk)
         if s.ayrinti:
             yield " " * (enler[0] + 7) + boya("└ " + s.ayrinti, renk)
@@ -166,20 +168,30 @@ def rapor(sonuclar, renkli=False):
     yield boya("  Uzak desteği kapalı bilgisayarlar görünmez.", "2")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--ag", action="append", type=baglan.ag_secenegi, metavar="192.168.1.0/24",
-                        help=f"taranacak özel ağ, en çok /{baglan.EN_GENIS}; yinelenebilir")
-    args = parser.parse_args()
+def yaz(sonuclar, isaretler=ISARET):
+    print(*rapor(sonuclar, sys.stdout.isatty() and not os.environ.get("NO_COLOR"), isaretler), sep="\n")
 
+
+def ekran():
+    """Uyarı ve ilerleme yazan işlevleri verir. Terminalde ilerleme tek satırda yenilenir, boş metin onu siler."""
     canli = sys.stderr.isatty()
 
     def uyar(metin):
         print(("\r\x1b[K" if canli else "") + metin, file=sys.stderr)
 
     def ilerle(metin):
-        # Terminalde tek satır yenilenir.
-        print("\r\x1b[K" + metin if canli else metin, end="" if canli else "\n", file=sys.stderr, flush=True)
+        if canli or metin:
+            print("\r\x1b[K" + metin if canli else metin, end="" if canli else "\n", file=sys.stderr, flush=True)
+    return uyar, ilerle
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--ag", action="append", type=baglan.ag_secenegi, metavar="192.168.1.0/24",
+                        help=f"taranacak özel ağ, en çok /{baglan.EN_GENIS}; yinelenebilir")
+    args = parser.parse_args()
+
+    uyar, ilerle = ekran()
 
     try:
         # Tünel kayıtlarına bakılmaz. Log kutusuna herkes kayıt ekleyebilir, tek tek onay gerekirdi.
@@ -190,9 +202,8 @@ def main():
             return 1
         baglan.kimlik_uyar(liste, uyar)
         sonuclar = hepsini_denetle(liste, ilerle)
-        if canli:
-            ilerle("")
-        print(*rapor(sonuclar, sys.stdout.isatty() and not os.environ.get("NO_COLOR")), sep="\n")
+        ilerle("")
+        yaz(sonuclar)
         baglan.numara_uyar(liste, uyar)
         return 0 if all(s.durum == "sağlam" for s in sonuclar) else 1
     except KeyboardInterrupt:

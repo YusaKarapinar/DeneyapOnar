@@ -3,7 +3,7 @@
 Windows 11 için Türkçe WinForms teşhis ve onarım aracı. IDE ayarlarını sıfırlar, gerektiğinde IDE kurar, `deneyap:esp32` ve `arduino:avr` kart paketlerini onarır. Seri portu tutan süreci gösterir. Süreç kapatma onay gerektirir. CP210x ve CH340 sürücülerini Microsoft Update Catalog CAB'larından doğrulayarak kurar; kurulu sürücü manifest sürümünden eskiyse uyarır.
 
 - **Kullanım:** [İndirme](#windowsta-indir), [Teşhis](#teşhis), [Onarım](#onarım), [Güncelleme](#güncelleme), [Günlüğü paylaş](#günlüğü-paylaş), [Sorun bildirme](#sorun-bildirme), [Atölye numarası](#atölye-numarası), [Uzak destek](#uzak-destek)
-- **Eğitmen:** [Bilgisayara bağlanma](#bilgisayara-bağlanma), [Günlükleri okuma](#günlükleri-okuma), [Sınıfta ortak indirme](#sınıfta-ortak-indirme), [Flaş paketi](#flaş-paketi-hazırlama), [Çevrimdışı içerik](#çevrimdışı-içerik), [Komut satırı](#komut-satırı)
+- **Eğitmen:** [Bilgisayara bağlanma](#bilgisayara-bağlanma), [Toplu işlem](#toplu-işlem), [Günlükleri okuma](#günlükleri-okuma), [Sınıfta ortak indirme](#sınıfta-ortak-indirme), [Flaş paketi](#flaş-paketi-hazırlama), [Çevrimdışı içerik](#çevrimdışı-içerik), [Komut satırı](#komut-satırı)
 - **Geliştirici:** [Derleme](#linux-üzerinde-derleme), [Windows doğrulaması](#windows-11-doğrulama-planı), [Eski addan geçiş](#eski-addan-geçiş)
 
 ## Windows’ta indir
@@ -146,6 +146,24 @@ sinif                            # --ag 10.20.4.0/22 ile ağ elle verilebilir
 Araç yerel ağda uzak desteği açık bilgisayarları `baglan` ile aynı yoldan bulur ve aynı anda en çok 48 tanesinde `--teshis` çalıştırır. Onarım yapmaz. Tünel kayıtlarına bakmaz. Yalnız `C:\Program Files\KartOnar` altına kurulu uygulama kullanılır, taşınabilir kopya çalıştırılmaz. Takılı kart olmaması sorun sayılmaz. Numarasız bilgisayarlar altta ayrıca yazar, aynı numarayı taşıyanlar için uyarı çıkar.
 
 Anahtar parolalıysa araç parolayı başta bir kez sorar ve 4 saat hatırlar. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın, yoksa sonuç “bakılamadı” olur. Bütün bilgisayarlar sağlamsa çıkış kodu 0, değilse 1 olur.
+
+## Toplu işlem
+
+**Aynı işi birden çok bilgisayarda yapmak için** `sinif` ile aynı bilgisayarda şu komutları kullanın.
+
+```sh
+alias toplu='python3 -I scripts/toplu.py'
+toplu 12,15,20-25 teshis     # yalnız denetler
+toplu 12,15 onar CH340       # verilen bileşeni onarır
+toplu hepsi onar hepsi       # bulunan bütün bilgisayarlarda hatalı bileşenleri onarır
+toplu hepsi guncelle         # KartOnar'ı günceller
+```
+
+Araç bilgisayarları `sinif` gibi yerel ağda bulur, listeyi ve işlemi gösterir, onay almadan başlamaz. Aynı numarayı veya kurulum kimliğini taşıyan kayıtları kendiliğinden seçmez, hangisi olduğunu sorar. Bir bilgisayara ilk kez bağlanacaksanız önce `baglan 12` ile sunucu anahtarını onaylayın. Bileşen adları [Komut satırı](#komut-satırı) bölümündedir.
+
+Onarım ve güncelleme aynı anda en çok 4 bilgisayarda çalışır. Onarım en çok 2 saat (uzak desteğin süresi), güncelleme 15 dakika beklenir. `--zorla` kullanılmaz. Arduino IDE açıksa o bilgisayarda onarım başarısız olabilir, önce kapattırın.
+
+Sonuçlar `sinif` ile aynı görünümde yazar, altında ne yapılacağı bulunur. Yalnız başarısız olanlar için yeniden deneme sorulur. Bağlantı koparsa veya süre dolarsa sonuç “bilinmiyor” olur, çünkü iş bilgisayarda sürüyor ya da yarım kalmış olabilir. Bunlar yeniden denenmez, önce `toplu 12 teshis` ile bakın. Bütün işlemler başarılıysa çıkış kodu 0, değilse 1 olur. Teşhiste sorun bulunması başarısızlık sayılmaz.
 
 ## Günlükleri okuma
 
