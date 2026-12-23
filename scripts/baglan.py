@@ -61,11 +61,47 @@ class Bilgisayar:
 
 
 # Duyuru taklit edilebilir; sahte sunucu parola isteyemez, SSH ajanını kullanamaz ve başka anahtarları göremez.
+ANAHTAR = Path.home() / ".ssh/deneyap_ed25519"
 GUVENLI = ("-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey", "-o", "ForwardAgent=no")
 
 
+def anahtari_ac():
+    """Atölye anahtarı kilitliyse parolasını bir kez sorar. Anahtar 4 saat bütün terminallerde açık kalır."""
+    acik_anahtar = Path(f"{ANAHTAR}.pub")
+    dizin = os.environ.get("XDG_RUNTIME_DIR")
+    if not (acik_anahtar.exists() and dizin and sys.stdin.isatty()):
+        return
+
+    def ekle(*arg, **k):
+        return subprocess.run(["ssh-add", *map(str, arg)], check=False, **k).returncode
+    sessiz = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if ekle("-T", acik_anahtar, **sessiz) == 0:
+        return
+    soket = Path(dizin, "kartonar-ssh.sock")
+    os.environ["SSH_AUTH_SOCK"] = str(soket)
+    if ekle("-l", **sessiz) == 2:  # Aracı çalışmıyor.
+        soket.unlink(missing_ok=True)
+        subprocess.run(["ssh-agent", "-a", str(soket), "-t", "4h"], check=False, **sessiz)
+    if ekle("-T", acik_anahtar, **sessiz):
+        print("Atölye bilgisayarlarına girmek için anahtar parolanızı yazıp Enter'a basın.\n"
+              "Yazarken ekranda görünmez. 4 saat yeniden sorulmaz.", file=sys.stderr)
+        ekle("-q", ANAHTAR)
+
+
+def calistir(main):
+    """Komut satırı girişi. Bilgisayara bağlanmayacak çağrıda parola sorulmaz."""
+    try:
+        if not {"-h", "--help", "--dosya", "--yalniz-yazdir"}.intersection(sys.argv):
+            anahtari_ac()
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except OSError:
+        pass  # ssh-add yoksa parolayı ssh sorar.
+    sys.exit(main())
+
+
 def ssh_komutu(b):
-    komut = ["ssh", "-i", str(Path.home() / ".ssh/deneyap_ed25519"), *GUVENLI]
+    komut = ["ssh", "-i", str(ANAHTAR), *GUVENLI]
     if b.kimlik:
         # Sunucu anahtarı IP'ye değil kuruluma bağlanır; adres değişince denetim sürer.
         komut += ["-o", f"HostKeyAlias=kartonar-{b.kimlik}"]
@@ -430,4 +466,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    calistir(main)
