@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 
 namespace KartOnar
 {
+    // Pencerenin izlediği destek durumu, kodu ve eğitmen bağlantısı. Desteği DestekAkisi değiştirir.
     // Durum değişiklikleri çağıranın bağlamında, SSH ve HTTP işlemleri arka planda yürür.
     internal sealed class UzakDestekOturumu : IDisposable
     {
@@ -12,10 +13,8 @@ namespace KartOnar
         private readonly Func<ILogAktarici> aktarici;
         private readonly Func<string> kimlik;
         private readonly string kodDosyasi;
-        private readonly Action<string> etkinAdim;
-        private readonly Action<IndirmeDurumu> indirme;
         private readonly Func<AtolyeBilgisi> atolye;
-        private readonly Func<DateTimeOffset, string> duyuru;
+        private readonly DestekAkisi akis;
         private readonly EgitmenBaglantisi egitmen;
         private readonly TunelKoduDurumu kod = new TunelKoduDurumu();
         private int okumaSirasi;
@@ -27,13 +26,10 @@ namespace KartOnar
         public UzakDestekOturumu(Func<Action<string>, ISshOrtami> ortamOlustur, Action<string> kaydet,
             Func<TcpConnectionInformation[]> baglantilar,
             Func<ILogAktarici> aktarici, Func<string> kimlik, string kodDosyasi,
-            Action<string> etkinAdim = null, Action<IndirmeDurumu> indirme = null,
-            Func<AtolyeBilgisi> atolye = null, Func<DateTimeOffset, string> duyuru = null)
+            Func<AtolyeBilgisi> atolye = null, DestekAkisi akis = null)
         {
             this.atolye = atolye;
-            this.duyuru = duyuru;
-            this.etkinAdim = etkinAdim;
-            this.indirme = indirme;
+            this.akis = akis;
             this.ortamOlustur = ortamOlustur;
             this.kaydet = kaydet;
             this.aktarici = aktarici;
@@ -55,26 +51,16 @@ namespace KartOnar
 
         public void Dispose() => kapandi = true;
 
-        public void TuneliYenidenDene(Action<string> asama = null) =>
-            new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme) { Asama = asama }.TuneliYenidenDene();
+        public void TuneliYenidenDene(Action<string> asama = null) => akis.Yurut(DestekIslemi.TunelDene, asama: asama);
+
+        public bool Degistir(bool baslat, Action<string> asama = null, BilesenSorgusu bilesen = null) =>
+            akis.Yurut(baslat ? DestekIslemi.Ac : DestekIslemi.Kapat, asama: asama, bilesen: bilesen);
 
         private BilesenSorgusu sonSorgu;
 
         /// <summary>Onay penceresi açılırken çağrılır. Tünel açıkken yalnız süre yenileneceği için sorgu gerekmez, null döner.</summary>
         public BilesenSorgusu BilesenSorgula() => Durum?.TunelAdresi != null ? null
             : sonSorgu = new BilesenSorgusu(ortamOlustur, kaydet, sonSorgu);
-
-        public bool Degistir(bool baslat, Action<string> asama = null, BilesenSorgusu bilesen = null)
-        {
-            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru)
-            {
-                Asama = asama,
-                BilesenDurumu = bilesen == null ? (Func<string>)null : bilesen.Sonuc
-            };
-            if (baslat) islem.Ac(); else islem.Kapat();
-            kaydet(GunlukSatiri.DestekBitti(baslat));
-            return islem.YenidenBaslat;
-        }
 
         public Task Yokla(DateTime simdi, bool degisiyor)
         {

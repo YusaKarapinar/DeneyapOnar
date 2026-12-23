@@ -69,6 +69,23 @@ namespace KartOnar
             return sonuc;
         }
 
+        internal static int DestekCalistir(Secenekler secim, DestekAkisi akis, Action<string> cikti, Action<string> yaz)
+        {
+            var yenidenBaslat = false;
+            if (secim.Hedef != "durum")
+            {
+                var ac = secim.Hedef == "ac";
+                if (!ac) yaz("Uyarı: SSH kapatılıyor. Mevcut SSH bağlantınız kesilecek.");
+                try { yenidenBaslat = akis.Yurut(ac ? DestekIslemi.Ac : DestekIslemi.Kapat, secim.Protokol); }
+                // Hatayı günlüğe akış yazdı.
+                catch (Exception hata) { return HataYaz(secim, hata, cikti); }
+            }
+            var durum = akis.DurumOku();
+            var simdi = DateTime.Now;
+            yaz(durum.Metin(simdi));
+            return durum.CikisKodu(secim.Hedef, yenidenBaslat, simdi);
+        }
+
         internal static int TeshisSonucunuYaz(Secenekler secim, Oturum oturum, Action<string> cikti)
         {
             void Yaz(string satir) { cikti(satir); oturum.Kaydet(satir); }

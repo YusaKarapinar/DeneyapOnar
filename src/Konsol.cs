@@ -49,8 +49,10 @@ namespace KartOnar
                 oturum.Kaydet($"{Environment.MachineName} " + string.Join(" ", args));
                 if (secim.Islem == "--uzak-destek")
                 {
-                    var destek = new UzakDestek(new WindowsSshOrtami(Yaz), Yaz, duyuru: WindowsAtolye.Duyuru);
-                    return destek.KomutCalistir(secim.Hedef, secim.Protokol);
+                    // Çalışma dizini yukarıda, oturum günlüğü açılırken hazırlandı.
+                    var akis = new DestekAkisi(logla => new WindowsSshOrtami(logla), Yaz, s => oturum.Kaydet(s),
+                        hazirla: null, KorumaliDizin.DestekDizinleriniDogrula, duyuru: WindowsAtolye.Duyuru);
+                    return DestekCalistir(secim, akis, Console.WriteLine, Yaz);
                 }
 
                 var teshis = oturum.Tara();

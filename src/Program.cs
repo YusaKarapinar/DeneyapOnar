@@ -51,7 +51,9 @@ namespace KartOnar
             uzakDestek = new UzakDestekOturumu(logla => new WindowsSshOrtami(logla), Kaydet,
                 WindowsSshOrtami.BaglantilariOku, () => new HttpLogAktarici(Manifest.Oku().logUrl),
                 WindowsAtolye.Hesap, Path.Combine(KorumaliDizin.Kok, "tunel-kod.txt"),
-                DestekAdimi, DestekIndirmesi, WindowsAtolye.Dosya.Oku, WindowsAtolye.Duyuru);
+                WindowsAtolye.Dosya.Oku, new DestekAkisi(logla => new WindowsSshOrtami(logla), Kaydet, Kaydet,
+                yazan => oturum.CalismaDiziniHazirla(yazan, yeniLogDosyasi: false), KorumaliDizin.DestekDizinleriniDogrula,
+                DestekAdimi, DestekIndirmesi, WindowsAtolye.Duyuru));
             uzakDestek.GorunumDegisti += DestekGoster;
             Disposed += (s, e) => uzakDestek.Dispose();
             Text = "KartOnar";
@@ -157,44 +159,26 @@ namespace KartOnar
             if (baslat) BaglantiyiGoster();
             DestekGoster();
             geriBildirim.Text = "";
-            bilgi.Text = yalnizTunel ? "Tünel yeniden deneniyor…" : GunlukSatiri.DestekBasladi(baslat);
-            log.Ekle($"{DateTime.Now:s} {bilgi.Text}");
+            var islem = yalnizTunel ? DestekIslemi.TunelDene : baslat ? DestekIslemi.Ac : DestekIslemi.Kapat;
+            bilgi.Text = DestekAkisi.Basladi(islem);
             // İleti kutusu, gerçek destek durumu ekrana yazıldıktan sonra açılır.
             Action ileti = null;
             try
             {
                 var yenidenBaslat = await Task.Run(() =>
                 {
-                    if (!yalnizTunel)
-                    {
-                        // Sorgu bitmeden klasör hazırlığı dahil hiçbir şey değişmez.
-                        if (bilesen != null)
-                        {
-                            bilesen.Bekle();
-                            sure.Isaretle("bileşen sorgusu");
-                        }
-                        // Kapatma acil yoldur, hazırlık hatasında uyarıyla sürer.
-                        oturum.CalismaDiziniHazirla(yazan: baslat, yeniLogDosyasi: false);
-                        sure.Isaretle("klasör");
-                        return uzakDestek.Degistir(baslat, sure.Isaretle, bilesen);
-                    }
-                    // Tam hazırlık eski SSH görevlerini taşıyabilir. Mevcut dizinleri yalnız doğrula.
-                    KorumaliDizin.Dogrula(KorumaliDizin.Kok);
-                    KorumaliDizin.Dogrula(KorumaliDizin.LogDizini);
-                    KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "cache"));
-                    KorumaliDizin.Dogrula(Path.Combine(KorumaliDizin.Kok, "kapat.ps1"));
+                    if (!yalnizTunel) return uzakDestek.Degistir(baslat, sure.Isaretle, bilesen);
                     uzakDestek.TuneliYenidenDene(sure.Isaretle);
                     return false;
                 });
                 if (IsDisposed) return;
-                bilgi.Text = yalnizTunel ? "Tünel denemesi tamamlandı." : GunlukSatiri.DestekBitti(baslat);
+                bilgi.Text = DestekAkisi.Bitti(islem);
                 if (yenidenBaslat) ileti = () => MessageBox.Show(this, GunlukSatiri.WindowsBaslat, Text);
             }
             catch (Exception hata)
             {
                 if (IsDisposed) return;
-                bilgi.Text = "Uzak destek işlemi başarısız.";
-                log.Ekle($"{DateTime.Now:s} {bilgi.Text} {hata.Message}");
+                bilgi.Text = GunlukSatiri.DestekBasarisiz;
                 ileti = () => MessageBox.Show(this, hata.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally

@@ -151,6 +151,8 @@ Profil köküne göre AppData\Local\Arduino15, AppData\Roaming\arduino-ide ve Ap
 
 Açılışta cloudflared dosyası SSH adımlarıyla aynı anda hazırlanır. Tünel ancak yerel ağ kuralı doğrulanıp hazırlık engeli kalktıktan sonra başlar. SSH adımı başarısız olursa önce destek kapatılır, sonra indirme iptal edilir ve yarım dosya silinir. İndirme satırları tünel adımına kadar bekletilir, bu nedenle günlükteki saatleri indirmenin değil yazılmanın saatidir. Port filtreleri kural başına değil tek sorguda okunur. Yalnız yerel portlarında tam olarak 22 bulunan TCP izin kuralları devre dışı bırakılır; 20-25 gibi aralıklar kapsam dışıdır. `Get-WindowsCapability` denetimi yavaş olsa da atlanmaz, çünkü hizmet kaydı bekleyen bileşen işlemini göstermez. Sorgu tam bileşen adıyla yapılır, joker ad ölçümde daha yavaştı.
 
+Açma, kapatma ve tüneli yeniden deneme sırasını `DestekAkisi` yürütür. Pencere ve komut satırı aynı akışı çağırır, akış başlangıç, bitiş ve hata satırlarını oturum günlüğüne yazar. Pencere yalnız onay alır ve sonucu gösterir. Komut satırı destek kodu istemez.
+
 Açılış süresini kısaltan kurallar (issue #112) güvenlik sırasını değiştirmez.
 
 - Bileşen sorgusu onay penceresi açılırken başlar, çünkü yalnız okur. Sonuç yalnız o onayın açılışında kullanılır, vazgeçilirse atılır. Sorgu bitmeden klasör hazırlığı dahil hiçbir şey değişmez. `sshd` hizmetinin durumu ve silinme işareti onaydan sonra okunur. Komut satırında onay olmadığı için sorgu açılışın içinde kalır.
