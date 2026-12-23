@@ -154,11 +154,13 @@ namespace KartOnar
             var destek = uzakDestek.Durum;
             bool acik = destek?.Acik == true;
             adres.Text = destek?.Ag.Replace("bilinmiyor", "Bilinmiyor") ?? Environment.MachineName + " • Wi-Fi Bilinmiyor\nIPv4 Bilinmiyor";
-            destekBilgi.Text = ekran.DestekDegisiyor ? destekMesaji : destek == null ? "Erişim doğrulanamadı" :
+            // Metin tek seferde yazılır; satır sayısı arada değişirse bütün pencere her saniye yeniden yerleşir.
+            var destekMetni = ekran.DestekDegisiyor ? destekMesaji : destek == null ? "Erişim doğrulanamadı" :
                 !acik ? "●  Destek kapalı" : destek.Bitis == null ? "Açık · Süre bilinmiyor" :
                 destek.Bitis <= simdi ? "Kapanış bekleniyor" : "●  " + (destek.Bitis.Value - simdi).ToString(@"hh\:mm\:ss") + " kaldı";
             ac.Text = acik ? "Bağlantıyı göster" : "Uzak desteği aç";
-            if (acik && uzakDestek.EgitmenBagli) destekBilgi.Text += Environment.NewLine + "Eğitmen bağlandı";
+            if (acik && uzakDestek.EgitmenBagli) destekMetni += Environment.NewLine + "Eğitmen bağlandı";
+            destekBilgi.Text = destekMetni;
             var gorunum = uzakDestek.Gorunum(simdi, ekran.DestekDegisiyor);
             kapat.Visible = gorunum.KapatGorunur;
             if (baglanti == null) return;
