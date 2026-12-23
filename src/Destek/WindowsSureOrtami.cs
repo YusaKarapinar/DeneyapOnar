@@ -15,17 +15,13 @@ namespace KartOnar
     internal sealed class WindowsSureOrtami : ISureOrtami
     {
         private readonly string ad, kok;
-        private readonly IKomut komut;
-        private readonly Action<string> log;
         private readonly WindowsHizmeti hizmet;
 
         /// <param name="kok">Kapatma kilidinin bulunduğu klasör.</param>
-        public WindowsSureOrtami(string ad, string kok, IKomut komut, Action<string> log)
+        public WindowsSureOrtami(string ad, string kok)
         {
             this.ad = ad;
             this.kok = kok;
-            this.komut = komut;
-            this.log = log;
             hizmet = new WindowsHizmeti(ad, TimeSpan.FromMinutes(1));
         }
 
@@ -73,15 +69,22 @@ namespace KartOnar
             zamanlayici.Connect();
             try
             {
-                var gorev = zamanlayici.GetFolder(@"\").GetTask("KartOnar-SSH-Sure");
+                var gorev = zamanlayici.GetFolder(@"\").GetTask(WindowsSshOrtami.SureGoreviAdi);
                 return new SureGorevi((string)gorev.Definition.RegistrationInfo.Description, (DateTime)gorev.NextRunTime);
             }
             catch (COMException) { return null; }
             catch (FileNotFoundException) { return null; }
         }
 
-        public void GorevleriKaydet(string betik, DateTimeOffset bitis) =>
-            WindowsSshOrtami.Ps(komut, WindowsSshOrtami.KapanisGorevleriBetigi(betik, bitis), log, "ScheduledTasks");
+        public void GorevleriKaydet(string betik, DateTimeOffset bitis)
+        {
+            dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
+            zamanlayici.Connect();
+            var klasor = zamanlayici.GetFolder(@"\");
+            // 6: oluştur veya güncelle, 5: hizmet hesabı.
+            klasor.RegisterTask(WindowsSshOrtami.AcilisGorevi, WindowsSshOrtami.KapanisGoreviXml(betik, null), 6, UzakDestek.Sistem, null, 5);
+            klasor.RegisterTask(WindowsSshOrtami.SureGoreviAdi, WindowsSshOrtami.KapanisGoreviXml(betik, bitis), 6, UzakDestek.Sistem, null, 5);
+        }
 
         public void KapatmayiBekle(TimeSpan sinir)
         {

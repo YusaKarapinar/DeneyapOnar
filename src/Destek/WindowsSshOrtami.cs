@@ -32,10 +32,14 @@ namespace KartOnar
         {
             this.log = log ?? (_ => { });
             komut = new Komut(this.log);
-            sure = new DestekSuresi(new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, kok, komut, this.log), this.log);
+            sure = new DestekSuresi(new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, kok), this.log);
         }
 
         private string Ps(string kod, string modul) => Ps(komut, kod, log, modul);
+
+        private PowerShellOturumu duvar;
+
+        public IDisposable GuvenlikDuvariniHazirla() => duvar = new PowerShellOturumu(ps, "NetSecurity", SureSiniri, log);
 
         // Adımların içindeki hizmet süreleri günlükte ayrı görünür.
         private void Hizmet(string islem, Action yap)
@@ -49,16 +53,16 @@ namespace KartOnar
 
         public int HizmetSorguKoduOku() => sshd.SorguKodu();
 
-        public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State", "Dism");
+        public string OpenSshDurumuOku() => Ps("(Get-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0').State", "Dism");
 
         public string HizmetYoluOku() => sshd.Yol();
 
-        public void HazirlikEngeliKoy() => Ps(HazirlikEngeliKoyBetigi, "NetSecurity");
+        public void HazirlikEngeliKoy() => duvar.Calistir(HazirlikEngeliKoyBetigi);
 
-        public void YerelAgKuraliniAyarla() => Ps(YerelAgKuraliniAyarlaBetigi, "NetSecurity");
+        public void YerelAgKuraliniAyarla() => duvar.Calistir(YerelAgKuraliniAyarlaBetigi);
 
         public void YerelAgiDogrulaVeEngeliKaldir() =>
-            sure.EngeliKaldir(() => Ps(YerelAgiDogrulaVeEngeliKaldirBetigi, "NetSecurity"));
+            sure.EngeliKaldir(() => duvar.Calistir(YerelAgiDogrulaVeEngeliKaldirBetigi));
 
         public void HizmetiYenidenBaslat() => Hizmet("yeniden başlatma", sshd.ElleBaslatYapVeYenidenBaslat);
 
@@ -230,14 +234,15 @@ namespace KartOnar
             return betik;
         }
 
-        public void KapatBetigiCalistir() => KapatBetigiCalistir(false);
-        public void TunelDurdur() => KapatBetigiCalistir(true);
+        public void KapatBetigiCalistir() => KapatBetigiCalistir("");
+        public void TunelDurdur() => KapatBetigiCalistir(" -YalnizTunel");
+        public void KapatBetiginiDene() => KapatBetigiCalistir(" -Dene");
+        public bool TunelIziVar() => TunelIziBul(kok);
 
-        private void KapatBetigiCalistir(bool yalnizTunel)
+        private void KapatBetigiCalistir(string anahtar)
         {
             var istek = new KomutIstegi(KomutAraci.PowerShell, ps,
-                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + betik + "\"" +
-                (yalnizTunel ? " -YalnizTunel" : ""))
+                kapatArgumanlari + "\"" + betik + "\"" + anahtar)
             {
                 SureSiniri = SureSiniri,
                 CiktiyiLogla = false

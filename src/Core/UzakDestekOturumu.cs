@@ -58,9 +58,19 @@ namespace KartOnar
         public void TuneliYenidenDene(Action<string> asama = null) =>
             new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme) { Asama = asama }.TuneliYenidenDene();
 
-        public bool Degistir(bool baslat, Action<string> asama = null)
+        private BilesenSorgusu sonSorgu;
+
+        /// <summary>Onay penceresi açılırken çağrılır. Tünel açıkken yalnız süre yenileneceği için sorgu gerekmez, null döner.</summary>
+        public BilesenSorgusu BilesenSorgula() => Durum?.TunelAdresi != null ? null
+            : sonSorgu = new BilesenSorgusu(ortamOlustur, kaydet, sonSorgu);
+
+        public bool Degistir(bool baslat, Action<string> asama = null, BilesenSorgusu bilesen = null)
         {
-            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru) { Asama = asama };
+            var islem = new UzakDestek(ortamOlustur(kaydet), kaydet, null, etkinAdim, indirme, duyuru)
+            {
+                Asama = asama,
+                BilesenDurumu = bilesen == null ? (Func<string>)null : bilesen.Sonuc
+            };
             if (baslat) islem.Ac(); else islem.Kapat();
             kaydet(GunlukSatiri.DestekBitti(baslat));
             return islem.YenidenBaslat;

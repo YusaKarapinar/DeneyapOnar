@@ -80,6 +80,35 @@ $kurallar | Select-Object -First 25 | ForEach-Object {
         }
     }
 
+    [Fact]
+    public void PowerShellOturumuBetikleriAyniSurecteSiraylaCalistirir()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var exe = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+        var log = new System.Collections.Generic.List<string>();
+        using var oturum = new PowerShellOturumu(exe, "NetSecurity", TimeSpan.FromMinutes(2), log.Add);
+        Assert.Equal("True", oturum.Calistir("[bool](Get-Module NetSecurity)"));
+        Assert.StartsWith("Süre • PowerShell • başlatma ", log[1]);
+        var surec = oturum.Calistir("$iz = 'kalmaz'; $PID");
+        Assert.Equal(surec, oturum.Calistir("[Console]::WriteLine('araya giren'); $PID"));
+        Assert.Equal("ğüşiöç\r\n[]", oturum.Calistir("'ğüşiöç'; \"[$iz]\""));
+        // Modül komutunun sonlandırmayan hatası da adımı durdurur; süreç sonraki adım için kalır.
+        foreach (var hatali in new[] { "throw 'x ğ'", "Get-NetFirewallRule -Name KartOnar-Yok; 'sonrası'", "if (" })
+            Assert.Throws<InvalidOperationException>(() => oturum.Calistir(hatali));
+        Assert.Contains("x ğ", Assert.Throws<InvalidOperationException>(() => oturum.Calistir("throw 'x ğ'")).Message);
+        Assert.Equal(surec, oturum.Calistir("$PID"));
+
+        // Kapanan süreçte sonraki betik çalışmış sayılmaz.
+        Assert.Throws<IOException>(() => oturum.Calistir("exit 0"));
+        Assert.ThrowsAny<Exception>(() => oturum.Calistir("'x'"));
+
+        using var takilan = new PowerShellOturumu(exe, "NetSecurity", TimeSpan.FromSeconds(20), null);
+        var no = int.Parse(takilan.Calistir("$PID"));
+        Assert.Throws<TimeoutException>(() => takilan.Calistir("Start-Sleep 300"));
+        // Süresi dolan betik arkada çalışmayı sürdürmez.
+        Assert.Throws<ArgumentException>(() => Process.GetProcessById(no));
+    }
+
     internal const string HizmetKaynagi = @"
 $kaynak = @'
 using System.ServiceProcess;
@@ -127,7 +156,7 @@ Add-Type -TypeDefinition $kaynak -ReferencedAssemblies System.ServiceProcess -Ou
     }
 
     // Gerçek hizmet, kayıt defteri, görev ve kilitle çalışan süre modülü.
-    internal static DestekSuresi GercekSure(string ad, string kok) => new(new WindowsSureOrtami(ad, kok, new GercekKomut(), null));
+    internal static DestekSuresi GercekSure(string ad, string kok) => new(new WindowsSureOrtami(ad, kok));
 
     // Tünel yerine, adresini günlüğe yazan sahte cloudflared hizmeti çalışır. Diğer her şey gerçektir.
     [Fact]
@@ -155,7 +184,11 @@ using System.IO;
 using System.ServiceProcess;
 public class SahteTunel : ServiceBase {{
     static string[] arg;
-    static void Main(string[] a) {{ arg = a; Run(new SahteTunel()); }}
+    static void Main(string[] a) {{
+        arg = a;
+        if (a[0] == ""bekle"") System.Threading.Thread.Sleep(30000);
+        else Run(new SahteTunel());
+    }}
     protected override void OnStart(string[] a) {{
         if (arg[0] == ""dur"") new System.Threading.Thread(() => {{ System.Threading.Thread.Sleep(500); System.Environment.Exit(1); }}).Start();
         else File.WriteAllText(arg[0], ""INF | https://bir-iki.trycloudflare.com |"");
@@ -189,6 +222,7 @@ foreach ($ad in 'KartOnar-SSH-Tunel', 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure'
             Assert.Contains("adres almadan durdu", Assert.Throws<InvalidOperationException>(() =>
                 TunelAc($"\"{cloudflared}\" dur", () => { })).Message);
 
+            Assert.True(WindowsSshOrtami.TunelIziBul(kok));
             Assert.Equal("https://bir-iki.trycloudflare.com", TunelAc(komut, () => { }));
             Assert.StartsWith(GunlukSatiri.TunelSureleriBasi, Assert.Single(log));
             Assert.True(tunel.CalisiyorMu());
@@ -200,9 +234,28 @@ foreach ($ad in 'KartOnar-SSH-Tunel', 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure'
             Assert.True(new WindowsHizmeti("sshd", TimeSpan.FromMinutes(1)).CalisiyorMu());
 
             TunelAc(komut, () => { });
+            // Deneme hiçbir şeyi kapatmaz.
+            DestekTests.PowerShell($"& '{betik}' -Dene");
+            Assert.True(tunel.CalisiyorMu());
+            Assert.True(WindowsSshOrtami.TunelIziBul(kok));
             // Yalnız tünel kapatılınca süre hizmeti kalır.
             DestekTests.PowerShell($"& '{betik}' -YalnizTunel");
             Assert.Equal(1060, new WindowsHizmeti(UzakDestek.TunelAdi, TimeSpan.FromMinutes(1)).SorguKodu());
+            // Dört izden yalnız biri bile betiği çalıştırmaya yeter.
+            Assert.False(WindowsSshOrtami.TunelIziBul(kok));
+            File.WriteAllText(Path.Combine(kok, "tunel.txt"), "");
+            Assert.True(WindowsSshOrtami.TunelIziBul(kok));
+            File.Delete(Path.Combine(kok, "tunel.txt"));
+            DestekTests.PowerShell("Register-ScheduledTask -TaskName KartOnar-SSH-Tunel -Action (New-ScheduledTaskAction -Execute 'cmd.exe') | Out-Null");
+            Assert.True(WindowsSshOrtami.TunelIziBul(kok));
+            DestekTests.PowerShell("Unregister-ScheduledTask -TaskName KartOnar-SSH-Tunel -Confirm:$false");
+            using (var surec = Process.Start(new ProcessStartInfo(cloudflared, "bekle") { UseShellExecute = false }))
+            {
+                Assert.True(WindowsSshOrtami.TunelIziBul(kok));
+                surec.Kill();
+                surec.WaitForExit();
+            }
+            Assert.False(WindowsSshOrtami.TunelIziBul(kok));
             Assert.NotNull(sure.BitisOku());
 
             TunelAc(komut, () => { });
@@ -216,6 +269,8 @@ foreach ($ad in 'KartOnar-SSH-Tunel', 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure'
                 System.Threading.Thread.Sleep(5000);
                 Assert.True(tunel.CalisiyorMu());
                 Assert.True(sshd.CalisiyorMu());
+                // Süren kapatmada "iz yok" denmez; betik çalışıp sırasını bekler.
+                Assert.Throws<TimeoutException>(() => WindowsSshOrtami.TunelIziBul(kok));
             }
             // Betik kilidi süre hizmetini kaldırana kadar bırakmaz.
             Bekle(() => !sshd.CalisiyorMu(), 60, Gunluk);
@@ -239,20 +294,40 @@ Remove-NetFirewallRule -Name KartOnar-SSH"));
         }
     }
 
+    private const string GorevleriSil = "Get-ScheduledTask -TaskPath '\\' -TaskName KartOnar-SSH-Acilis, KartOnar-SSH-Sure -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false; exit 0";
+
+    // Görevlerin v0.13'e kadar kaydedildiği yol. Yeni kaydın karşılaştırıldığı örnektir.
+    private static string PowerShellGorevleri(string betik, DateTimeOffset bitis) =>
+        @"$son = [DateTimeOffset]::Parse('" + SureGorevi.Zaman(bitis) + @"',[CultureInfo]::InvariantCulture).LocalDateTime.AddMinutes(" + SureGorevi.YedekPayiDakika + @")
+" + WindowsSshOrtami.GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
+Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force -Description '" + SureGorevi.Aciklama(bitis) + "' | Out-Null";
+
     [Fact]
     public void SureGorevindenGercekBitisOkunur()
     {
         if (!OperatingSystem.IsWindows() || !AtilabilirWindows) return;
         var bitis = DateTimeOffset.Now.AddHours(1);
-        var ortam = new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, @"C:\yok", new GercekKomut(), null);
+        var ortam = new WindowsSureOrtami(UzakDestek.SureHizmetiAdi, @"C:\yok");
+        const string oku = @"
+foreach ($ad in 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure') { Export-ScheduledTask -TaskPath '\' -TaskName $ad }
+$z = New-Object -ComObject Schedule.Service; $z.Connect()
+foreach ($ad in 'KartOnar-SSH-Acilis', 'KartOnar-SSH-Sure') { $z.GetFolder('\').GetTask($ad).GetSecurityDescriptor(7) }";
         try
         {
+            DestekTests.PowerShell(PowerShellGorevleri(@"C:\yok\kapat.ps1", bitis));
+            var beklenen = DestekTests.PowerShell(oku);
+            // İlk kayıt var olan görevlerin üstüne, ikincisi boş yere yazılır. İkisi de cmdlet'lerin sonucuyla aynıdır.
+            // Windows klasörü bir yolda "System32", diğerinde "system32" yazar; bu yüzden harf büyüklüğüne bakılmaz.
             ortam.GorevleriKaydet(@"C:\yok\kapat.ps1", bitis);
+            Assert.Equal(beklenen, DestekTests.PowerShell(oku), StringComparer.OrdinalIgnoreCase);
+            DestekTests.PowerShell(GorevleriSil);
+            ortam.GorevleriKaydet(@"C:\yok\kapat.ps1", bitis);
+            Assert.Equal(beklenen, DestekTests.PowerShell(oku), StringComparer.OrdinalIgnoreCase);
             Assert.Equal(bitis.LocalDateTime, ortam.GorevOku()?.Bitis);
         }
         finally
         {
-            DestekTests.PowerShell("Get-ScheduledTask -TaskPath '\\' -TaskName KartOnar-SSH-Acilis, KartOnar-SSH-Sure -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false");
+            DestekTests.PowerShell(GorevleriSil);
         }
         Assert.Null(ortam.GorevOku());
     }

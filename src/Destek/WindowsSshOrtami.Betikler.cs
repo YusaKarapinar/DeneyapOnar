@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using Microsoft.Win32;
 
@@ -54,18 +56,80 @@ namespace KartOnar
             return son < 0 ? "" : cikti.Substring(son + 1).Trim();
         }
 
-        private static string GorevOrtak(string betik) =>
+        internal static string GorevOrtak(string betik) =>
             @"$eylem = New-ScheduledTaskAction -Execute (Join-Path $PSHOME 'powershell.exe') -Argument '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File """ +
                 betik.Replace("'", "''") + @"""'
 $ayar = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $hesap = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
 ";
 
-        internal static string KapanisGorevleriBetigi(string betik, DateTimeOffset bitis)
+        // Yedek kapanış görevleri. kapat.ps1 aynı adları siler.
+        internal const string AcilisGorevi = "KartOnar-SSH-Acilis", SureGoreviAdi = "KartOnar-SSH-Sure";
+
+        private const string kapatArgumanlari = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ";
+
+        /// <summary>Register-ScheduledTask'ın aynı ayarlarla ürettiği görev tanımı. Windows CI iki yolu karşılaştırır.</summary>
+        /// <param name="bitis">Verilirse süre görevi, verilmezse açılış görevi.</param>
+        internal static string KapanisGoreviXml(string betik, DateTimeOffset? bitis)
         {
-            return @"$son = [DateTimeOffset]::Parse('" + SureGorevi.Zaman(bitis) + @"',[CultureInfo]::InvariantCulture).LocalDateTime.AddMinutes(" + SureGorevi.YedekPayiDakika + @")
-" + GorevOrtak(betik) + @"Register-ScheduledTask -TaskName KartOnar-SSH-Acilis -Trigger (New-ScheduledTaskTrigger -AtStartup) -Principal $hesap -Action $eylem -Settings $ayar -Force | Out-Null
-Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTrigger -Once -At $son) -Principal $hesap -Action $eylem -Settings $ayar -Force -Description '" + SureGorevi.Aciklama(bitis) + "' | Out-Null";
+            // Saat dilimi yazılır; tetikleme anı bilgisayarın diline ve biçimine bağlı değildir.
+            var tetik = bitis == null ? "<BootTrigger />" : "<TimeTrigger><StartBoundary>" +
+                bitis.Value.ToLocalTime().AddMinutes(SureGorevi.YedekPayiDakika)
+                    .ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture) + "</StartBoundary></TimeTrigger>";
+            var aciklama = bitis == null ? "" : "<RegistrationInfo><Description>" + SureGorevi.Aciklama(bitis.Value) +
+                "</Description></RegistrationInfo>";
+            return @"<Task version=""1.3"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">" + aciklama +
+                "<Triggers>" + tetik + @"</Triggers>
+<Principals><Principal id=""Author""><UserId>" + UzakDestek.Sistem + @"</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+<Settings>
+<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+<StartWhenAvailable>true</StartWhenAvailable>
+<IdleSettings><Duration>PT10M</Duration><WaitTimeout>PT1H</WaitTimeout><StopOnIdleEnd>true</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+<UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>
+<RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
+</Settings>
+<Actions Context=""Author""><Exec><Command>" + SecurityElement.Escape(ps) + "</Command><Arguments>" +
+                SecurityElement.Escape(kapatArgumanlari + "\"" + betik + "\"") + "</Arguments></Exec></Actions></Task>";
+        }
+
+        /// <summary>
+        /// Desteğin kapatılması gereken bir tünel kalıntısı var mı? Yalnız kesin "yok" yanıtı false döndürür; diğer
+        /// hatalar yukarı gider. Süren kapatma da hata verir, çünkü beklemeyi kapat.ps1 yapar.
+        /// </summary>
+        internal static bool TunelIziBul(string kok)
+        {
+            var kilit = Path.Combine(kok, KapatmaKilidi.Dosya);
+            Yollar.BaglantiEngelle(kilit);
+            KapatmaKilidi.Bekle(kilit, TimeSpan.Zero);
+            var hizmetKodu = new WindowsHizmeti(UzakDestek.TunelAdi, TimeSpan.FromMinutes(1)).SorguKodu();
+            if (hizmetKodu != 1060) return true;
+            // Yola bakılmaz: başka klasördeki cloudflared yalnız betiği çalıştırır, betik yolu kendi denetler.
+            var surecler = Process.GetProcessesByName("cloudflared-windows-amd64");
+            foreach (var surec in surecler) surec.Dispose();
+            if (surecler.Length > 0) return true;
+            // File.Exists okuma hatasında da false döndürür.
+            try
+            {
+                File.GetAttributes(Path.Combine(kok, "tunel.txt"));
+                return true;
+            }
+            catch (FileNotFoundException) { }
+            dynamic zamanlayici = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
+            zamanlayici.Connect();
+            return GorevVar(zamanlayici.GetFolder(@"\"), UzakDestek.TunelAdi);
+        }
+
+        private static bool GorevVar(dynamic klasor, string ad)
+        {
+            try
+            {
+                klasor.GetTask(ad);
+                return true;
+            }
+            catch (FileNotFoundException) { return false; }
+            catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { return false; }
         }
 
         /// <summary>
@@ -85,13 +149,7 @@ Register-ScheduledTask -TaskName KartOnar-SSH-Sure -Trigger (New-ScheduledTaskTr
             zamanlayici.Connect();
             var kok = zamanlayici.GetFolder(@"\");
             foreach (var ad in new[] { "DeneyapOnar-SSH-Acilis", "DeneyapOnar-SSH-Sure" })
-                try
-                {
-                    kok.GetTask(ad);
-                    return true;
-                }
-                catch (FileNotFoundException) { }
-                catch (COMException hata) when (hata.ErrorCode == unchecked((int)0x80070002)) { }
+                if (GorevVar(kok, ad)) return true;
             return false;
         }
 
