@@ -22,9 +22,9 @@ public sealed class KartDenemesiTests : IDisposable
         new KartDenemesi(ortam.Hedef, ortam.Liste, ortam, ortam, ortam, sor, adimlar.Add, () => gecen, s => gecen += s)
             .Calistir(port, default);
 
-    private static bool Yanitlar(string port, string soru, string yanit, TimeSpan sinir) => true;
+    private static bool Yanitlar(string port, bool dtr, string soru, string yanit, TimeSpan sinir) => true;
 
-    private static bool Sorulmamali(string port, string soru, string yanit, TimeSpan sinir) =>
+    private static bool Sorulmamali(string port, bool dtr, string soru, string yanit, TimeSpan sinir) =>
         throw new Xunit.Sdk.XunitException("Karta soru sorulmamalıydı.");
 
     [Theory]
@@ -41,15 +41,17 @@ public sealed class KartDenemesiTests : IDisposable
         Directory.CreateDirectory(dizin);
         File.WriteAllText(eskiz, "eski");
         ortam.Komutta = _ => Assert.Equal(KartDenemesi.Kod, File.ReadAllText(eskiz));
-        (string Port, string Soru, string Yanit) sorulan = default;
+        (string Port, bool Dtr, string Soru, string Yanit) sorulan = default;
 
-        var sonuc = Calistir((port, soru, yanit, _) => { sorulan = (port, soru, yanit); return true; });
+        var sonuc = Calistir((port, dtr, soru, yanit, _) => { sorulan = (port, dtr, soru, yanit); return true; });
 
         Assert.Contains("Kart çalışıyor", sonuc);
         Assert.Equal(new[] { $"compile -b {fqbn} \"{dizin}\"", $"upload -b {fqbn} -p COM4 \"{dizin}\"" },
             ortam.Komutlar.Select(k => k.Arguman.Split(".yaml\" ").Last()));
         Assert.All(ortam.Komutlar, k => Assert.True(k.KullaniciOturumu));
         Assert.Equal("COM4", sorulan.Port);
+        // ESP32'de DTR çipi yükleme kipine alabilir.
+        Assert.Equal(fqbn == "arduino:avr:uno", sorulan.Dtr);
         Assert.Equal("KartOnar " + sorulan.Soru, sorulan.Yanit);
         Assert.Empty(Directory.GetFiles(ortam.Hedef.Arduino15, "*", SearchOption.AllDirectories));
         Assert.Contains((dizin, ortam.Hedef.Sid), ortam.HazirlananDizinler);
@@ -110,7 +112,7 @@ public sealed class KartDenemesiTests : IDisposable
     {
         ortam.Aygitlar = [Bagli("COM4", Kart1Av2)];
         var sorulan = new List<string>();
-        var sonuc = Calistir((port, _, _, _) =>
+        var sonuc = Calistir((port, _, _, _, _) =>
         {
             sorulan.Add(port);
             if (port == "COM7") return true;
@@ -122,10 +124,47 @@ public sealed class KartDenemesiTests : IDisposable
     }
 
     [Fact]
+    public void OncedenTakiliEsKartaSorulmazVeIlkPortaDonulur()
+    {
+        ortam.Aygitlar = [Bagli("COM4", Cp210x), Bagli("COM5", Cp210x)];
+        var sorulan = new List<string>();
+        Calistir((port, _, _, _, _) =>
+        {
+            sorulan.Add(port);
+            if (sorulan.Count == 1) ortam.Aygitlar = [Bagli("COM5", Cp210x)];
+            else if (sorulan.Count == 2) ortam.Aygitlar = [Bagli("COM5", Cp210x), Bagli("COM6", Cp210x)];
+            else if (sorulan.Count == 3) ortam.Aygitlar = [Bagli("COM4", Cp210x), Bagli("COM6", Cp210x)];
+            else return true;
+            throw new IOException("port yok");
+        }, "COM4");
+        Assert.Equal(new[] { "COM4", "COM4", "COM6", "COM4" }, sorulan);
+    }
+
+    [Fact]
+    public void DenemeKlasorundeBaskaDosyaVarsaDurur()
+    {
+        ortam.Aygitlar = [Bagli("COM4", Uno)];
+        var dizin = Path.Combine(ortam.Hedef.Arduino15, KartDenemesi.Ad);
+        Directory.CreateDirectory(dizin);
+        File.WriteAllText(Path.Combine(dizin, "ek.cpp"), "");
+        Assert.Contains("ek.cpp", Assert.Throws<InvalidOperationException>(() => Calistir(Sorulmamali)).Message);
+        Assert.Empty(ortam.Komutlar);
+        Assert.True(File.Exists(Path.Combine(dizin, "ek.cpp")));
+    }
+
+    [Fact]
+    public void AyniKimligiTasiyanButunKartlarYazilir()
+    {
+        ortam.Aygitlar = [Bagli("COM4", Esp32S3)];
+        Calistir(Yanitlar);
+        Assert.Contains(adimlar, a => a.Contains("Deneyap Kart 1A v2") && a.Contains("Diğer ESP32 kartları"));
+    }
+
+    [Fact]
     public void YanitGelmezseSureDoluncaBasarisizOlur()
     {
         ortam.Aygitlar = [Bagli("COM4", Uno)];
-        var hata = Assert.Throws<InvalidOperationException>(() => Calistir((_, _, _, sinir) => { gecen += sinir; return false; }));
+        var hata = Assert.Throws<InvalidOperationException>(() => Calistir((_, _, _, _, sinir) => { gecen += sinir; return false; }));
         Assert.Contains("yanıt gelmedi", hata.Message);
         Assert.Equal(KartDenemesi.YanitSiniri, gecen);
     }

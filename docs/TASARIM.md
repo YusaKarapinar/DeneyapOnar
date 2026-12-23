@@ -102,8 +102,10 @@ Karar tarihi 2026-12-20’dir (issue #37). Ad kullanım izni olmadığından uyg
 
 - `--kart-dene` deneme kodunu derler, yükler ve seri porttan rastgele bir değer sorar. Kart aynı değeri geri yollarsa çalışıyor sayılır.
 - Kod hiçbir pini kullanmaz. Deneyap Kart ve 1A aynı USB kimliğini taşır ama LED pinleri farklıdır; yanlış pini sürmek karta bağlı parçayı çalıştırabilir.
-- Aynı kimlikli kartlarda manifestteki ilk kartın `fqbn` değeri kullanılır. İkisi de aynı çipi taşır. USB kimliği başka bir ESP32’ye aitse esptool çip uyuşmadığı için yüklemeyi reddeder.
+- Aynı kimlikli kartlarda manifestteki ilk kartın `fqbn` değeri kullanılır. İkisi de aynı çipi taşır. Yükleyici yalnız farklı çipi reddeder: aynı USB kimliğini ve çipi taşıyan başka bir ESP32 kartının kodu da silinir. Bu yüzden kimliğe uyan bütün kart adları yazdırılır.
 - Deneme kodu `Arduino15\KartOnar-Deneme` klasörüne yazılır, sonunda silinir. Boş klasör kalır, çünkü sabit yol sonraki derlemeyi kısaltır. `Documents\Arduino` klasörüne yazılmaz.
+- ESP32 kartlarda DTR ve RTS kapalı tutulur, çünkü bu hatlar çipi yükleme kipine alabilir.
+- Yüklemeden sonra kart başka port adıyla dönebilir. Yalnız yüklemeden önce olmayan port izlenir.
 - Port başka bir programda açıksa deneme başlamaz, program kapatılmaz.
 
 ### 5.2 Veri güvenliği

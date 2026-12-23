@@ -30,8 +30,9 @@ void loop() {
 }
 ";
 
-        /// <summary>Porta soru satırını yineleyerek yazar. Yanıt süre dolmadan gelirse true, port açılamazsa IOException verir.</summary>
-        internal delegate bool SeriSoru(string port, string soru, string yanit, TimeSpan sinir);
+        /// <summary>Porta soru satırını yineleyerek yazar. Yanıt süre dolmadan gelirse true, port açılamazsa IOException verir.
+        /// dtr, veriyi ancak DTR hattı açıkken gönderen kartlar içindir.</summary>
+        internal delegate bool SeriSoru(string port, bool dtr, string soru, string yanit, TimeSpan sinir);
 
         internal static readonly TimeSpan YanitSiniri = TimeSpan.FromSeconds(20);
         private static readonly TimeSpan TurSiniri = TimeSpan.FromSeconds(5);
@@ -92,12 +93,13 @@ void loop() {
             var paket = manifest.Bul(kart.Paket);
             if (!sistem.PaketSurumleri(paket).Any())
                 throw new InvalidOperationException(paket.id + " kurulu değil. Önce onu onarın.");
-            var adlar = string.Join(" / ", manifest.Eslesmeler(port.Kimlik).Where(k => k.fqbn != null).Select(k => k.name));
+            var adlar = string.Join(" / ", manifest.Eslesmeler(port.Kimlik).Select(k => k.name));
             adim(port.Ad + " • " + adlar);
+            var onceki = Baglilar().Select(p => p.Ad).ToArray();
             Yukle(kart, port.Ad, iptal);
 
             adim("Kartın yanıtı bekleniyor");
-            var yanitlayan = YanitBekle(kart, port.Ad, iptal);
+            var yanitlayan = YanitBekle(kart, port.Ad, onceki, iptal);
             if (yanitlayan == null)
                 throw new InvalidOperationException("Kod yüklendi ancak karttan yanıt gelmedi. USB kablosunu çıkarıp takın ve yeniden deneyin.");
             return "Kart çalışıyor. Kod derlendi, yüklendi ve " + yanitlayan + " portundan yanıt geldi.";
@@ -111,6 +113,11 @@ void loop() {
             var dizin = Path.Combine(profil.Arduino15, Ad);
             arduino.Dizin(profil.Arduino15);
             arduino.Dizin(dizin);
+            // Klasördeki başka dosyalar da derlenir ve deneme kodunu değiştirebilir.
+            var yabanci = Directory.EnumerateFileSystemEntries(dizin).Select(Path.GetFileName)
+                .FirstOrDefault(ad => !string.Equals(ad, Ad + ".ino", StringComparison.OrdinalIgnoreCase));
+            if (yabanci != null)
+                throw new InvalidOperationException("Deneme klasöründe beklenmeyen öğe var: " + Path.Combine(dizin, yabanci));
             var eskiz = Yollar.Yazilabilir(profil, Path.Combine(dizin, Ad + ".ino"));
             var yaml = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, Guid.NewGuid().ToString("N") + ".yaml"));
             void Cli(string ad, string hata, string arg, int dakika)
@@ -140,30 +147,43 @@ void loop() {
             }
             finally
             {
-                HedefKilidi.DosyaSil(yaml);
-                HedefKilidi.DosyaSil(eskiz);
+                Temizle(yaml);
+                Temizle(eskiz);
             }
         }
 
+        /// <summary>Silinemeyen geçici dosya denemenin sonucunu değiştirmez, yalnız yazılır.</summary>
+        private void Temizle(string dosya)
+        {
+            try { HedefKilidi.DosyaSil(dosya); }
+            catch (Exception hata) { adim(Path.GetFileName(dosya) + " silinemedi: " + hata.Message); }
+        }
+
         /// <summary>Yanıt veren portu, yanıt yoksa null döndürür.</summary>
-        private string YanitBekle(Kart kart, string port, CancellationToken iptal)
+        private string YanitBekle(Kart kart, string ilk, string[] onceki, CancellationToken iptal)
         {
             // Rastgele sayı, eski bir yanıtın veya açılış çıktısının başarı sayılmasını önler.
             var soru = Guid.NewGuid().ToString("N").Substring(0, 8);
             var bas = gecen();
+            // Uno'nun USB çipi DTR açık olmadan karttan geleni iletmeyebilir.
+            var dtr = kart.Paket == "arduino:avr";
+            var port = ilk;
             while (true)
             {
                 iptal.ThrowIfCancellationRequested();
                 try
                 {
-                    if (sor(port, soru, "KartOnar " + soru, TurSiniri)) return port;
+                    if (sor(port, dtr, soru, "KartOnar " + soru, TurSiniri)) return port;
                 }
                 // Kart yeniden başlarken port kısa süre kaybolur.
                 catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException) { bekle(TimeSpan.FromSeconds(1)); }
                 if (gecen() - bas >= YanitSiniri) return null;
-                // USB'si çipin içinde olan kart, yeni kodla başka bir port adı alabilir. Birden çok aday varsa tahmin edilmez.
+                // USB'si çipin içinde olan kart, yeni kodla başka bir port adı alabilir. Yüklemeden önce takılı olan
+                // başka kart izlenmez: üzerinde önceki denemenin kodu varsa o da doğru yanıtı verir.
                 var adaylar = Baglilar().Where(p => KartBul(p).fqbn == kart.fqbn).Select(p => p.Ad).ToArray();
-                if (!adaylar.Contains(port) && adaylar.Length == 1) port = adaylar[0];
+                var yeni = adaylar.Except(onceki).ToArray();
+                if (adaylar.Contains(ilk)) port = ilk;
+                else if (yeni.Length == 1) port = yeni[0];
             }
         }
 
