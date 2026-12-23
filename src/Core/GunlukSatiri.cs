@@ -58,6 +58,9 @@ namespace KartOnar
         public const string DestekKapatildi = "Uzak destek kapatıldı";
         public static string DestekBasladi(bool ac) => ac ? DestekAciliyor : DestekKapatiliyor;
         public static string DestekBitti(bool ac) => (ac ? DestekAcildi : DestekKapatildi) + ".";
+        public const string DestekBasarisiz = "Uzak destek işlemi başarısız.";
+        public const string TunelDeneniyor = "Tünel yeniden deneniyor…";
+        public const string TunelDenendi = "Tünel denemesi tamamlandı.";
         public static string DestekHatasi(string ad, long ms, string hata) => $"{ad} başarısız • {ms} ms • {hata}";
         public static string KapatmaHatasi(string hata) => "Acil kapatma başarısız: " + hata;
         public const string TunelSureleriBasi = "Tunel sureleri: ";

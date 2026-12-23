@@ -236,20 +236,6 @@ namespace KartOnar
 
         public DestekDurumu DurumOku() => DestekDurumu.Olustur(ortam.DurumOku());
 
-        public int KomutCalistir(string hedef, string protokol)
-        {
-            if (hedef == "ac") Ac(protokol);
-            if (hedef == "kapat")
-            {
-                log("Uyarı: SSH kapatılıyor. Mevcut SSH bağlantınız kesilecek.");
-                Kapat();
-            }
-            var durum = DurumOku();
-            var simdi = saat().LocalDateTime;
-            log(durum.Metin(simdi));
-            return durum.CikisKodu(hedef, YenidenBaslat, simdi);
-        }
-
         private void Adim(string ad, Action yap)
         {
             var sureOlcer = Stopwatch.StartNew();

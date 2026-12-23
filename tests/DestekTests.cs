@@ -209,7 +209,7 @@ public class DestekTests
         ortam.TunelHatasi = hata;
         ortam.Protokol = null;
         using var oturum = new UzakDestekOturumu(_ => ortam, _ => { },
-            Array.Empty<TcpConnectionInformation>, null, null, null);
+            Array.Empty<TcpConnectionInformation>, null, null, null, akis: Akis(ortam));
         oturum.TuneliYenidenDene();
         Assert.Equal("auto", ortam.Protokol);
         Assert.Equal(sira, ortam.Sira);
@@ -320,9 +320,10 @@ public class DestekTests
         // Yalnız onay sırasında okunan değer kullanılır.
         ortam.Bilesen = "ikinci kez sorulmamalı";
         ortam.HizmetKodu = hizmetKodu;
-        if (acilir) oturum.Degistir(true, null, sorgu);
+        var akis = Akis(ortam, log);
+        if (acilir) akis.Yurut(DestekIslemi.Ac, bilesen: sorgu);
         else Assert.Contains(UzakDestek.BekleyenKurulum,
-            Assert.Throws<InvalidOperationException>(() => oturum.Degistir(true, null, sorgu)).Message);
+            Assert.Throws<InvalidOperationException>(() => akis.Yurut(DestekIslemi.Ac, bilesen: sorgu)).Message);
         Assert.Contains("OpenSSH.Server • " + durum, log);
         Assert.Equal(acilir, ortam.Sira.Contains("engel"));
     }
@@ -493,7 +494,7 @@ public class DestekTests
             Assert.True(oturum.Durum.Acik);
             Assert.Equal(((string)null, "", false, true), oturum.Gorunum(bitis, false));
 
-            oturum.Degistir(false);
+            Akis(kapali).Yurut(DestekIslemi.Kapat);
             await oturum.Yenile(bitis).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(oturum.Durum.Acik);
             Assert.False(eski.IsCompleted);
@@ -602,7 +603,7 @@ public class DestekTests
             Assert.Equal("Eğitmen ayrıldı", log[^1]);
             baglantilar.Add(new Baglanti());
             for (int i = 0; i < 3; i++) await oturum.Yokla(simdi, false);
-            oturum.Degistir(false);
+            Akis(ortam).Yurut(DestekIslemi.Kapat);
             Assert.Contains("kapat", ortam.Sira);
             ortam.Anlik.HizmetAcik = false;
             await oturum.Yenile(simdi);
@@ -618,6 +619,12 @@ public class DestekTests
         }
     }
 
+    private static DestekAkisi Akis(SahteSsh ortam, List<string> log = null)
+    {
+        Action<string> yaz = log == null ? _ => { } : log.Add;
+        return new DestekAkisi(_ => ortam, yaz, yaz, null, () => { });
+    }
+
     [Fact]
     public void DurumKomutuAyniAndaMetniVeCikisKodunuBelirler()
     {
@@ -626,9 +633,9 @@ public class DestekTests
         var simdi = DateTimeOffset.Now;
         ortam.Anlik.HizmetAcik = true;
         ortam.Anlik.Bitis = simdi.LocalDateTime;
-        var destek = new UzakDestek(ortam, log.Add, () => simdi);
-        Assert.Equal(1, destek.KomutCalistir("durum", null));
-        Assert.Equal(destek.DurumOku().Metin(simdi.LocalDateTime), Assert.Single(log));
+        var akis = Akis(ortam, log);
+        Assert.Equal(1, Konsol.DestekCalistir(Secenekler.Oku(["--uzak-destek", "durum"]), akis, _ => { }, log.Add));
+        Assert.Equal(akis.DurumOku().Metin(simdi.LocalDateTime), Assert.Single(log));
     }
 
     [Fact]
@@ -644,7 +651,7 @@ public class DestekTests
         Assert.NotNull(oturum.Durum);
         Assert.Empty(log);
 
-        oturum.Degistir(false);
+        new DestekAkisi(yaz => new SahteSsh { AdaptorGunlugu = yaz }, log.Add, log.Add, null, null).Yurut(DestekIslemi.Kapat);
         Assert.Contains("Kapatma betiği çalıştı.", log);
         Assert.Equal(GunlukSatiri.DestekBitti(false), log[^1]);
     }
