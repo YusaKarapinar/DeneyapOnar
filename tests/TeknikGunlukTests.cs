@@ -80,4 +80,24 @@ public class TeknikGunlukTests
         Assert.Equal("İNDİRME", adimlar[0].Detaylar[0].EtiketMetni);
         Assert.Equal(3, adimlar.Count(a => a.Detaylar.Any(d => d.Etiket == GunlukEtiketi.Destek)));
     }
+
+    [Fact]
+    public void YeniKayittaYalnizDegisenAdimlarYenilenir()
+    {
+        const string bas = "2026-12-22T16:26:00 Arduino IDE | Tamam | 2.3.4 kurulu\n2026-12-22T16:29:27 pnputil /enum-drivers";
+        const string ciktili = bas + "\nSürücü listesi";
+        const string bitmis = ciktili + "\n2026-12-22T16:29:28 pnputil.exe • çıkış 0 • 900 ms";
+        const string sonraki = bitmis + "\n2026-12-22T16:29:30 Uzak destek açılıyor…";
+        int Ayni(string eski, string yeni) =>
+            TeknikGunluk.AyniAdimSayisi(TeknikGunluk.Ayristir(eski), TeknikGunluk.Ayristir(yeni));
+
+        Assert.Equal(0, Ayni("", bas));
+        Assert.Equal(2, Ayni(bas, bas));
+        // Süren komutun adımı büyür; önceki adım yerinde kalır.
+        Assert.Equal(1, Ayni(bas, ciktili));
+        Assert.Equal(1, Ayni(ciktili, bitmis));
+        Assert.Equal(2, Ayni(bitmis, sonraki));
+        // Yeni oturumun günlüğü eskisinin adımlarını devralmaz.
+        Assert.Equal(0, Ayni(sonraki, "2026-12-22T17:00:00 pnputil /enum-drivers"));
+    }
 }

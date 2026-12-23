@@ -64,6 +64,7 @@ namespace KartOnar
         private Font monoFont;
         private Font etiketFont;
         private int sonTeknikUzunluk = -1;
+        private IReadOnlyList<TeknikAdim> gosterilenAdimlar = Array.Empty<TeknikAdim>();
         private string seciliGecmisHam;
         private bool gecmisTeknikModu;
         private Control gunlukEylemler;
@@ -191,6 +192,7 @@ namespace KartOnar
         {
             acikAdimlar.Clear();
             sonTeknikUzunluk = -1;
+            gosterilenAdimlar = Array.Empty<TeknikAdim>();
             KontrolleriTemizle(teknikListe);
         }
 
@@ -225,7 +227,11 @@ namespace KartOnar
             if (!zorla && ham.Length == sonTeknikUzunluk) return;
             sonTeknikUzunluk = ham.Length;
             var adimlar = TeknikGunluk.Ayristir(ham);
-            TeknikAdimlariDoldur(teknikKapsayici, teknikListe, adimlar, acikAdimlar);
+            // Değişmeyen kartlar yerinde kalır; açık kartlar ve kaydırma konumu korunur.
+            int korunan = TeknikGunluk.AyniAdimSayisi(gosterilenAdimlar, adimlar);
+            if (korunan > 0 && korunan == adimlar.Count) return;
+            TeknikAdimlariDoldur(teknikKapsayici, teknikListe, adimlar, acikAdimlar, korunan);
+            gosterilenAdimlar = adimlar;
         }
 
         private async Task GecmisiYukle()
@@ -343,12 +349,12 @@ namespace KartOnar
         }
 
         private void TeknikAdimlariDoldur(Panel kapsayici, FlowLayoutPanel hedef,
-            IReadOnlyList<TeknikAdim> adimlar, Dictionary<string, bool> acikDurum)
+            IReadOnlyList<TeknikAdim> adimlar, Dictionary<string, bool> acikDurum, int korunan = 0)
         {
             hedef.SuspendLayout();
             try
             {
-                KontrolleriTemizle(hedef);
+                KontrolleriTemizle(hedef, korunan);
                 if (adimlar.Count == 0)
                 {
                     var bos = Etiket("Henüz teknik kayıt yok.");
@@ -356,14 +362,13 @@ namespace KartOnar
                     hedef.Controls.Add(bos);
                     return;
                 }
-                foreach (var adim in adimlar)
-                    hedef.Controls.Add(TeknikAdimKartiOlustur(adim, acikDurum));
-                GenislikUygula(kapsayici, hedef);
+                for (int i = korunan; i < adimlar.Count; i++)
+                    hedef.Controls.Add(TeknikAdimKartiOlustur(adimlar[i], acikDurum, kapsayici));
             }
             finally { hedef.ResumeLayout(true); }
         }
 
-        private Control TeknikAdimKartiOlustur(TeknikAdim adim, Dictionary<string, bool> acikDurum)
+        private Control TeknikAdimKartiOlustur(TeknikAdim adim, Dictionary<string, bool> acikDurum, Panel kapsayici)
         {
             bool acik = acikDurum.TryGetValue(adim.Kimlik, out var kayitli) ? kayitli : adim.VarsayilanAcik;
 
@@ -418,6 +423,33 @@ namespace KartOnar
             baslikSatiri.Controls.Add(ad, 2, 0);
             baslikSatiri.Controls.Add(sure, 3, 0);
 
+            // Ayrıntı ilk açılışta kurulur; kapalı kartların denetimleri pencereyi bekletmesin.
+            TableLayoutPanel detay = null;
+            void DetayiKur()
+            {
+                detay = TeknikAdimDetayiOlustur(adim);
+                kart.Controls.Add(detay);
+                KartGenisligiUygula(kart, KartGenisligi(kapsayici));
+            }
+
+            void AcKapa(object s, EventArgs e)
+            {
+                if (detay == null) DetayiKur();
+                else detay.Visible = !detay.Visible;
+                ok.Text = detay.Visible ? "▾" : "▸";
+                acikDurum[adim.Kimlik] = detay.Visible;
+            }
+            baslikSatiri.Click += AcKapa;
+            foreach (Control c in new Control[] { ok, simge, ad, sure }) c.Click += AcKapa;
+
+            kart.Controls.Add(baslikSatiri);
+            if (acik) DetayiKur();
+            else KartGenisligiUygula(kart, KartGenisligi(kapsayici));
+            return kart;
+        }
+
+        private TableLayoutPanel TeknikAdimDetayiOlustur(TeknikAdim adim)
+        {
             var detay = new TableLayoutPanel
             {
                 AutoSize = true,
@@ -425,8 +457,7 @@ namespace KartOnar
                 ColumnCount = 2,
                 Padding = new Padding(24, 6, 8, 8),
                 Margin = new Padding(0),
-                BackColor = DetayZemin,
-                Visible = acik
+                BackColor = DetayZemin
             };
             detay.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             detay.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -485,19 +516,7 @@ namespace KartOnar
                 detay.Controls.Add(hamKutu, 0, sira);
                 detay.SetColumnSpan(hamKutu, 2);
             }
-
-            void AcKapa(object s, EventArgs e)
-            {
-                detay.Visible = !detay.Visible;
-                ok.Text = detay.Visible ? "▾" : "▸";
-                acikDurum[adim.Kimlik] = detay.Visible;
-            }
-            baslikSatiri.Click += AcKapa;
-            foreach (Control c in new Control[] { ok, simge, ad, sure }) c.Click += AcKapa;
-
-            kart.Controls.Add(baslikSatiri);
-            kart.Controls.Add(detay);
-            return kart;
+            return detay;
         }
 
         private Label DurumSimgesi(AdimDurumu durum)
@@ -528,32 +547,51 @@ namespace KartOnar
             }
         }
 
+        private static int KartGenisligi(Panel kapsayici) =>
+            Math.Max(120, kapsayici.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 2);
+
+        // Yerleşim bütün genişlikler verildikten sonra bir kez hesaplanır.
+        private static void KartGenisligiUygula(FlowLayoutPanel kart, int genislik)
+        {
+            kart.SuspendLayout();
+            try
+            {
+                kart.Width = genislik;
+                foreach (Control alt in kart.Controls)
+                {
+                    alt.SuspendLayout();
+                    try
+                    {
+                        alt.Width = genislik;
+                        if (!(alt is TableLayoutPanel t)) continue;
+                        foreach (Control hucre in t.Controls)
+                        {
+                            if (hucre is TextBox) hucre.Width = Math.Max(80, genislik - 36);
+                            else if (hucre is Label l && t.GetColumn(l) >= 1)
+                                l.MaximumSize = new Size(Math.Max(80, genislik - 96), 0);
+                        }
+                    }
+                    finally { alt.ResumeLayout(true); }
+                }
+            }
+            finally { kart.ResumeLayout(true); }
+        }
+
         private static void GenislikUygula(Panel kapsayici, FlowLayoutPanel listePaneli)
         {
-            int genislik = Math.Max(120, kapsayici.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 2);
+            int genislik = KartGenisligi(kapsayici);
             listePaneli.SuspendLayout();
             try
             {
                 foreach (Control c in listePaneli.Controls)
                 {
-                    c.Width = genislik;
                     if (c is FlowLayoutPanel kart)
                     {
-                        foreach (Control alt in kart.Controls)
-                        {
-                            alt.Width = genislik;
-                            if (alt is TableLayoutPanel t)
-                            {
-                                foreach (Control hucre in t.Controls)
-                                {
-                                    if (hucre is TextBox) hucre.Width = Math.Max(80, genislik - 36);
-                                    else if (hucre is Label l && t.GetColumn(l) >= 1)
-                                        l.MaximumSize = new Size(Math.Max(80, genislik - 96), 0);
-                                }
-                            }
-                        }
+                        KartGenisligiUygula(kart, genislik);
+                        continue;
                     }
-                    else if (c is TableLayoutPanel satir)
+                    c.Width = genislik;
+                    if (c is TableLayoutPanel satir)
                     {
                         foreach (Control hucre in satir.Controls)
                             if (hucre is FlowLayoutPanel orta)
@@ -565,14 +603,19 @@ namespace KartOnar
             finally { listePaneli.ResumeLayout(true); }
         }
 
-        private static void KontrolleriTemizle(Control kapsayici)
+        private static void KontrolleriTemizle(Control kapsayici, int korunan = 0)
         {
-            while (kapsayici.Controls.Count > 0)
+            kapsayici.SuspendLayout();
+            try
             {
-                var c = kapsayici.Controls[0];
-                kapsayici.Controls.RemoveAt(0);
-                c.Dispose();
+                for (int i = kapsayici.Controls.Count - 1; i >= korunan; i--)
+                {
+                    var c = kapsayici.Controls[i];
+                    kapsayici.Controls.RemoveAt(i);
+                    c.Dispose();
+                }
             }
+            finally { kapsayici.ResumeLayout(true); }
         }
 
         private void OzetiKutuyaYaz(RichTextBox kutu, string metin)
