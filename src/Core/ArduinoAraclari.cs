@@ -71,10 +71,19 @@ namespace KartOnar
         /// </summary>
         internal void GeciciDizin(string yol)
         {
-            Yollar.Yazilabilir(profil, yol);
-            using (new HedefKilidi(yol))
-                Directory.CreateDirectory(yol);
+            AltDizin(yol);
             ortam.OgrenciYazmaIzniDogrula(yol, profil.Sid);
+        }
+
+        /// <summary>Arduino15 altındaki dizini eksik üst dizinleriyle açar. İzinler devralınır.</summary>
+        internal void AltDizin(string yol)
+        {
+            Yollar.Yazilabilir(profil, yol);
+            if (Directory.Exists(yol)) return;
+            var ust = Path.GetDirectoryName(yol);
+            AltDizin(ust);
+            using (HedefKilidi.Sabitle(ust))
+                Directory.CreateDirectory(yol);
         }
 
         internal void Dizin(string yol)

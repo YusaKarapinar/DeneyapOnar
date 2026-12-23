@@ -24,6 +24,8 @@ Bir teknoloji atölyesinin robotik kodlama modülünde 42 adet Windows 11 bilgis
 - Deneyap Kart 1A v2
 - Arduino Uno (orijinal ve CH340'lı klon)
 
+Deneyap Kart G atölyede kullanılmaz. Yalnız ona gereken derleyici ile hata ayıklama araçları (gdb, OpenOCD) kurulmaz, liste `manifest.json` içindeki `atlananAraclar` alanındadır. Böylece kart paketinin indirmesi 1,56 GB yerine 0,71 GB olur. arduino-cli dizini bulunan aracı kurulu saydığı için onarım bu araçlara boş dizin açar. Kart G gerekirse araç adları listeden çıkarılır, boş dizinler silinir ve kart paketi yeniden onarılır.
+
 Her kartın hangi USB-seri çipini kullandığı uygulamada birincil kaynaktan doğrulanır ve `manifest.json` içine yazılır.
 
 ### 2.3 Kapsam dışı

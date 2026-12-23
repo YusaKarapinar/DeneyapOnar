@@ -186,14 +186,32 @@ public class KutuphaneTests
         ortam.Motor().KutuphaneleriOnar(default, _ => { });
 
         Assert.Equal(new[] { "install --no-overwrite \"A\"", "install --no-overwrite \"C\"" },
-            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()).Skip(2));
+            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()).TakeLast(2));
         Assert.Empty(Directory.GetDirectories(ortam.Hedef.Arduino15, "kartonar-*"));
     }
 
+    [Fact]
+    public void YeniInenKatalogBozuksaBirKezDahaIndirilir()
+    {
+        using var ortam = new OnarimOrtami { KutuphaneJson = Json };
+        ortam.Liste.kutuphaneler = ["C"];
+        Directory.CreateDirectory(ortam.Hedef.Arduino15);
+        var tam = Path.Combine(ortam.Hedef.Arduino15, "library_index.json");
+        File.WriteAllText(tam, "{");
+        ortam.Komutta = k => { if (k.Arguman.EndsWith("update-index")) File.WriteAllText(tam, Katalog); };
+
+        ortam.Motor().KutuphaneleriOnar(default, _ => { });
+
+        Assert.Equal(new[] { "list --json", "update-index", "install --no-overwrite \"C\"" },
+            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
+        Assert.Contains("kartonar-", ortam.Komutlar.Last().Arguman);
+    }
+
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void KucukKataloglaTekKomuttaKurarVeDiziniSiler(int kurulumKodu)
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    public void KucukKataloglaTekKomuttaKurarVeDiziniSiler(int kurulumKodu, bool taze)
     {
         using var ortam = new OnarimOrtami { KutuphaneJson = Json };
         ortam.Liste.kutuphaneler = ["A", "Deneyap Servo", "C"];
@@ -201,7 +219,11 @@ public class KutuphaneTests
         var tam = Path.Combine(ortam.Hedef.Arduino15, "library_index.json");
         File.WriteAllText(tam, Katalog);
         // Yarıda kesilen onarımdan kalan dizin.
-        Directory.CreateDirectory(Path.Combine(ortam.Hedef.Arduino15, "kartonar-eski", "packages"));
+        var eski = Path.Combine(ortam.Hedef.Arduino15, "kartonar-eski");
+        Directory.CreateDirectory(Path.Combine(eski, "packages"));
+        Directory.SetLastWriteTimeUtc(eski, DateTime.UtcNow.AddHours(-2));
+        var suren = Directory.CreateDirectory(Path.Combine(ortam.Hedef.Arduino15, "kartonar-suren")).FullName;
+        if (!taze) File.SetLastWriteTimeUtc(tam, DateTime.UtcNow.AddHours(-2));
         ortam.Komutta = k =>
         {
             if (!k.Arguman.Contains(" install ")) return;
@@ -223,9 +245,9 @@ public class KutuphaneTests
         var hata = Record.Exception(() => ortam.Motor().KutuphaneleriOnar(default, _ => { }));
 
         Assert.Equal(kurulumKodu != 0, hata != null);
-        Assert.Equal(new[] { "list --json", "update-index", "install --no-overwrite \"A\" \"C\"" },
-            ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
-        Assert.Empty(Directory.GetDirectories(ortam.Hedef.Arduino15, "kartonar-*"));
+        Assert.Equal(new[] { "list --json", "update-index", "install --no-overwrite \"A\" \"C\"" }
+            .Where(k => !taze || k != "update-index"), ortam.Komutlar.Select(k => k.Arguman.Split(" lib ").Last()));
+        Assert.Equal(new[] { suren }, Directory.GetDirectories(ortam.Hedef.Arduino15, "kartonar-*"));
         Assert.Equal(Katalog, File.ReadAllText(tam));
     }
 }

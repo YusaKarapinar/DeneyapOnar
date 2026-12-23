@@ -189,6 +189,16 @@ class PayloadTests(unittest.TestCase):
         self.assertIn("builtin:serial-discovery pini", cikti)
         self.assertFalse((self.cikti / "KartOnar-Tam.zip").exists())
 
+    def test_atlanan_arac_plana_girmez(self):
+        dizin = {"packages": [{"name": "kart", "platforms": [{
+            "architecture": "esp", "version": "1", "toolsDependencies": [
+                {"packager": "kart", "name": "gcc", "version": "9"}, {"packager": "kart", "name": "gdb", "version": "1"}]}],
+            "tools": [{"name": "gcc", "version": "9", "systems": [
+                {"host": "x86_64-mingw32", "url": "https://ornek.test/gcc.zip", "archiveFileName": "gcc.zip",
+                 "checksum": "SHA-256:" + "0" * 64}]}]}]}
+        manifest = {"packages": [{"id": "kart:esp", "version": "1", "index": "x", "atlananAraclar": ["gdb"]}]}
+        self.assertEqual(["kart:gcc@9"], [g.kimlik for g in ph.platform_plani(manifest, [dizin])])
+
     def test_surum_sirasi_ve_host(self):
         surumler = ["1.4.3", "1.10.0", "5.8-arduino11", "5.8-arduino12", "5.8", "0.12.0-esp32-20260424"]
         self.assertEqual(sorted(surumler, key=ph.surum_anahtari),

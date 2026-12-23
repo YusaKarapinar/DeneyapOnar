@@ -217,7 +217,7 @@ Uygulama açılış, tarama ve uzak destek sürelerini günlüğe kendisi yazar.
 
 ## Sınıfta ortak indirme
 
-**Sınıfta ortak indirme** için eğitmen Linux veya Windows’ta depo kökünden `python scripts/dagit.py` çalıştırır (Python 3). Güvenlik duvarında yalnız sınıf ağı için gelen UDP ve TCP 42842 trafiğine izin verin. “Dağıtım hazır” yazınca öğrenci aşağıdaki komutu aynen kullanır. Sunucu önce OpenSSH MSI ve cloudflared’i, ardından küçükten büyüğe manifestteki paketleri ve kart araçlarını indirir. Toplam yaklaşık 1,9 GB’tır. Her dosya SHA256 ile doğrulanır ve hazır olunca sunulur. “Bitti” yazısını beklemeden kullanılabilir, ancak hazır olmayan dosyayı öğrenci bilgisayarı internetten indirir. Bu nedenle sunucuyu dersten önce çalıştırıp “Bitti” yazısını beklemek en çok kazancı sağlar. Ctrl+C ile kapatın.
+**Sınıfta ortak indirme** için eğitmen Linux veya Windows’ta depo kökünden `python scripts/dagit.py` çalıştırır (Python 3). Güvenlik duvarında yalnız sınıf ağı için gelen UDP ve TCP 42842 trafiğine izin verin. “Dağıtım hazır” yazınca öğrenci aşağıdaki komutu aynen kullanır. Sunucu önce OpenSSH MSI ve cloudflared’i, ardından küçükten büyüğe manifestteki paketleri ve kart araçlarını indirir. Toplam yaklaşık 1,1 GB’tır. Her dosya SHA256 ile doğrulanır ve hazır olunca sunulur. “Bitti” yazısını beklemeden kullanılabilir, ancak hazır olmayan dosyayı öğrenci bilgisayarı internetten indirir. Bu nedenle sunucuyu dersten önce çalıştırıp “Bitti” yazısını beklemek en çok kazancı sağlar. Ctrl+C ile kapatın.
 
 Dosyalar açılışta yazılan önbellek klasöründe kalır (`DENEYAP_ONBELLEK` veya kullanıcı önbelleği altındaki `dagit`). Yeniden başlatmada yalnız eksik veya bozuk olanlar indirilir. Ağ hatası dakikada bir yeniden denenir. Kaynağı SHA256 ile uyuşmayan dosya sunulmaz.
 
@@ -234,7 +234,7 @@ python3 scripts/payload-hazirla.py             # dist/KartOnar-Tam.zip
 python3 -m unittest discover -s scripts         # ağsız betik testleri
 ~~~
 
-Doğrulanmış dosyalar dist/payload altında kalır. İkinci çalıştırma bunları yeniden indirmez. OpenSSH MSI derleme için hazırlanmışsa yerel kopya kullanılır. Araçlar yaklaşık 1.5 GiB, zip yaklaşık 1.8 GiB tutar. Zip Zip64 ile yazılır.
+Doğrulanmış dosyalar dist/payload altında kalır. İkinci çalıştırma bunları yeniden indirmez. OpenSSH MSI derleme için hazırlanmışsa yerel kopya kullanılır. Araçlar yaklaşık 0,7 GiB, zip yaklaşık 1 GiB tutar. Zip Zip64 ile yazılır.
 
 Büyük zip birincil olarak yerelde, flaş bellek için hazırlanır. GitHub Release varlık sınırı 2 GiB’dır. Betik 1.95 GiB üstündeki zip’i yine üretir ve uyarır.
 

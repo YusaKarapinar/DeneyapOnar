@@ -25,12 +25,13 @@ namespace KartOnar
         }
 
         // Boş bir bilgisayardaki tam onarımın günlüğünden, 2026-12-23. Paket sürümü değişince yaklaşık kalır.
+        // deneyap:esp32 kurulumu, atlanan araçlar çıkınca kalan boyutla orantılanmıştır.
         private static readonly Dictionary<string, AdimYuku> yukler = new Dictionary<string, AdimYuku>
         {
             ["CP210x"] = new AdimYuku(0, 1),
             ["CH340"] = new AdimYuku(0, 1),
             ["arduino-ide"] = new AdimYuku(169000000, 30),
-            ["deneyap:esp32"] = new AdimYuku(1590000000, 229, kartPaketi: true),
+            ["deneyap:esp32"] = new AdimYuku(706000000, 105, kartPaketi: true),
             ["arduino:avr"] = new AdimYuku(64000000, 35, kartPaketi: true),
             ["kutuphaneler"] = new AdimYuku(0, 16)
         };

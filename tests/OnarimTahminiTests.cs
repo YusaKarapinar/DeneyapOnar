@@ -31,25 +31,25 @@ public class OnarimTahminiTests
         Assert.Equal("Kalan süre hesaplanıyor…", tahmin.Metin(simdi));
         Basla("deneyap:esp32");
         simdi = simdi.AddSeconds(25); // İndirme yok; yalnız kurulum kaldı.
-        Assert.Equal("Tümünün bitmesine yaklaşık 4 dk", tahmin.Metin(simdi));
+        Assert.Equal("Tümünün bitmesine yaklaşık 2 dk", tahmin.Metin(simdi));
     }
 
     [Fact]
     public void OlculenOnarimdaTahminGercegeYakindir()
     {
-        // Gerçek onarım: IDE 57 sn, esp32 760 sn, avr 41 sn, kütüphaneler 16 sn.
+        // Gerçek onarımın süreleri. esp32, atlanan araçlar çıkınca kalan boyutla orantılanmıştır.
         Basla("arduino-ide", "deneyap:esp32", "arduino:avr", "kutuphaneler");
         Indir(169000000, 27);
         simdi = simdi.AddSeconds(30);
         Basla("deneyap:esp32", "arduino:avr", "kutuphaneler");
         Indir(88000000, 22);
         simdi = simdi.AddSeconds(12);
-        Indir(1501000000, 509);
+        Indir(618000000, 209);
         Assert.Equal("", tahmin.AsamaEki(simdi));
-        Assert.InRange(Kalan(), 4, 6); // gerçekte 4,6 dk
-        simdi = simdi.AddSeconds(100);
+        Assert.InRange(Kalan(), 2.2, 3); // 98 + 41 + 16 sn = 2,6 dk
+        simdi = simdi.AddSeconds(50);
         Assert.Equal(" · dosyalar açılıyor", tahmin.AsamaEki(simdi));
-        Assert.InRange(Kalan(), 2.5, 4); // gerçekte 2,9 dk
+        Assert.InRange(Kalan(), 1.4, 2.1); // 1,75 dk
         Basla("kutuphaneler");
         simdi = simdi.AddSeconds(10);
         Assert.Equal("Tümünün bitmesine 1 dakikadan az", tahmin.Metin(simdi));
@@ -72,9 +72,9 @@ public class OnarimTahminiTests
         Indir(169000000, 60);
         simdi = simdi.AddSeconds(30);
         Basla("deneyap:esp32");
-        Assert.True(Kalan() > 10);
+        Assert.InRange(Kalan(), 5.5, 6.5);
         simdi = simdi.AddSeconds(25);
-        Assert.InRange(Kalan(), 3, 4);
+        Assert.InRange(Kalan(), 1.2, 1.5);
         Assert.Equal("", tahmin.AsamaEki(simdi));
     }
 
@@ -82,11 +82,11 @@ public class OnarimTahminiTests
     public void DuranVeBastanBaslayanIndirmeBitmisSayilmaz()
     {
         Basla("deneyap:esp32");
-        tahmin.Indirme(new IndirmeDurumu(100000000, 1590000000, TimeSpan.FromSeconds(30), false), simdi.AddSeconds(30));
+        tahmin.Indirme(new IndirmeDurumu(100000000, 706000000, TimeSpan.FromSeconds(30), false), simdi.AddSeconds(30));
         simdi = simdi.AddSeconds(90);
         double durunca = Kalan();
-        Assert.True(durunca > 7);
-        tahmin.Indirme(new IndirmeDurumu(1000000, 1590000000, TimeSpan.FromSeconds(1), false), simdi);
+        Assert.True(durunca > 3.5);
+        tahmin.Indirme(new IndirmeDurumu(1000000, 706000000, TimeSpan.FromSeconds(1), false), simdi);
         Assert.True(Kalan() > durunca);
     }
 }
