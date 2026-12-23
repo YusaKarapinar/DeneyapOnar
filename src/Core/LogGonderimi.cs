@@ -21,6 +21,8 @@ namespace KartOnar
         /// <summary>Onay penceresi olmadan, adları gizlenerek gönderilen kayıt. Kutu bunlara daha düşük kota uygular.</summary>
         public bool? otomatik;
         public sealed class Satir { public string ad, durum, mesaj; }
+
+        internal LogPaketi Kopyala() => (LogPaketi)MemberwiseClone();
     }
 
     public sealed class LogSonucu
@@ -55,7 +57,7 @@ namespace KartOnar
         {
             var json = Yaz(p);
             if (json.Length <= Sinir) return json;
-            var kopya = new LogPaketi { bilgisayar = p.bilgisayar, surum = p.surum, commit = p.commit, windows = p.windows, teshis = p.teshis, numara = p.numara, kimlik = p.kimlik, bitis = p.bitis, otomatik = p.otomatik };
+            var kopya = p.Kopyala();
             int alt = Math.Max(0, p.log.Length - Sinir), ust = p.log.Length;
             byte[] uygun = null;
             while (alt <= ust)

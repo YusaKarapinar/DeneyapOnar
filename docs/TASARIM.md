@@ -113,6 +113,7 @@ Karar tarihi 2026-12-20’dir (issue #37). Ad kullanım izni olmadığından uyg
 - Onarım hatası `Onarım hatası • ` ön ekiyle yazılır. Ön eki olmayan eski satırlar için tahmin yürütülmez.
 - Ekranda "Logu kopyala" butonu vardır.
 - SSH ile bağlanan eğitmen ilk olarak bu loga bakar.
+- Log kutusu paketinin, destek kodunun ve tünel adresinin ortak örnekleri `tests/Sozlesme/log-paketi.json` dosyasındadır. C#, PowerShell, JavaScript ve Python testleri aynı dosyayı okur. Her dil kendi doğrulayıcısını taşır. Pakete alan eklenince önce bu dosya değişir.
 
 Otomatik gönderim (issue #95) aşağıdaki kurallara uyar.
 
