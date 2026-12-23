@@ -43,8 +43,8 @@ KIMLIK = r"[0-9a-f]{32}"
 AD = r"\w[\w.-]{0,62}"
 HESAP = r"[\w][\w. -]*"
 TUNEL = r"(?!api\.)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com"
-# Biçim src/Core/AtolyeKimligi.cs içindeki AtolyeDuyurusu ile ortaktır.
-DUYURU = re.compile(rf"SSH-2\.0-\S+ KartOnar/1 (-|[1-9][0-9]{{0,2}}) ({KIMLIK}) ([0-9]{{1,12}})"
+# Biçim src/Core/AtolyeKimligi.cs içindeki AtolyeDuyurusu ile ortaktır. MSI ile kurulan sshd araya kendi adını yazar.
+DUYURU = re.compile(rf"SSH-2\.0-\S+(?: Win32-OpenSSH-GitHub)? KartOnar/1 (-|[1-9][0-9]{{0,2}}) ({KIMLIK}) ([0-9]{{1,12}})"
                     r" ([A-Za-z0-9_-]+) ([A-Za-z0-9_-]+)")
 
 

@@ -17,7 +17,8 @@ KIMLIK = "0123456789abcdef0123456789abcdef"
 BITIS = 1798000000
 # tests/AtolyeKimligiTests.cs aynı duyuruyu üretir; biçim değişirse iki taraf birlikte güncellenir.
 DUYURU = f"KartOnar/1 12 {KIMLIK} {BITIS} UEMtMDc w5bEn3JlbmNp"
-SATIR = "SSH-2.0-OpenSSH_for_Windows_10.4 " + DUYURU
+# Gömülü MSI'ın gerçek bilgisayarda okunan sürüm satırı.
+SATIR = "SSH-2.0-OpenSSH_for_Windows_10.4 Win32-OpenSSH-GitHub " + DUYURU
 
 
 def pc(numara=12, ad="PC-07", hesap="ali", kimlik=KIMLIK, bitis=BITIS, ip="192.168.1.7", tunel=None):
@@ -97,6 +98,11 @@ class YerelTest(unittest.TestCase):
         self.assertEqual(baglan.duyuru_coz(SATIR, "10.0.0.5"),
                          pc(hesap="Öğrenci", ip="10.0.0.5"))
         self.assertIsNone(baglan.duyuru_coz(SATIR.replace(" 12 ", " - "), "10.0.0.5").numara)
+
+    def test_yazilim_adi_olmayan_satir(self):
+        satir = SATIR.replace(" Win32-OpenSSH-GitHub", "")
+        self.assertEqual(baglan.duyuru_coz(satir, "10.0.0.5"), baglan.duyuru_coz(SATIR, "10.0.0.5"))
+        self.assertIsNone(baglan.duyuru_coz(SATIR.replace("Win32-OpenSSH-GitHub", "x y"), "10.0.0.5"))
 
     def test_guvenilmez_duyuru_reddedilir(self):
         on = f"SSH-2.0-OpenSSH_for_Windows_10.4 KartOnar/1 12 {KIMLIK} {BITIS} "
