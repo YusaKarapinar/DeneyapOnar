@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace KartOnar
 {
@@ -15,16 +16,20 @@ namespace KartOnar
     {
         // Kök nesne, "libraries" dizisi, kütüphane kaydı.
         private const int KayitDerinligi = 3;
+        // 2026-12'de dosya 62 MB, en uzun kayıt yaklaşık 4 bin karakter.
+        private const long EnBuyukDosya = 256L << 20;
+        private const int EnUzunKayit = 1 << 20;
 
-        internal static string Daralt(Stream katalog, IEnumerable<string> adlar)
+        internal static string Daralt(Stream katalog, IEnumerable<string> adlar, CancellationToken iptal = default)
         {
+            if (katalog.Length > EnBuyukDosya) throw new InvalidDataException("Kütüphane kataloğu çok büyük.");
             var bagimliliklar = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             Tara(katalog, (ad, gerekenler, metin) =>
             {
                 if (!bagimliliklar.TryGetValue(ad, out var kume))
                     bagimliliklar[ad] = kume = new HashSet<string>(StringComparer.Ordinal);
                 kume.UnionWith(gerekenler);
-            });
+            }, iptal);
 
             var secilen = new HashSet<string>(StringComparer.Ordinal);
             var kuyruk = new Queue<string>(adlar);
@@ -42,12 +47,13 @@ namespace KartOnar
             Tara(katalog, (ad, gerekenler, metin) =>
             {
                 if (secilen.Contains(ad)) kayitlar.Add(metin.ToString());
-            });
+            }, iptal);
             return "{\"libraries\":[" + string.Join(",", kayitlar) + "]}";
         }
 
         /// <summary>Her kaydın adını, içindeki bağımlılık adlarını ve ham metnini verir. Belleğe tek kayıt alır.</summary>
-        private static void Tara(Stream katalog, Action<string, List<string>, StringBuilder> kayit)
+        private static void Tara(Stream katalog, Action<string, List<string>, StringBuilder> kayit,
+            CancellationToken iptal)
         {
             katalog.Position = 0;
             var oku = new StreamReader(katalog, Encoding.UTF8);
@@ -58,6 +64,9 @@ namespace KartOnar
             int derinlik = 0, dizge = 0, n;
             bool dizgede = false, kacis = false, adAnahtari = false, degerBekleniyor = false;
             while ((n = oku.Read(tampon, 0, tampon.Length)) > 0)
+            {
+                iptal.ThrowIfCancellationRequested();
+                if (metin.Length > EnUzunKayit) throw new InvalidDataException("Kütüphane kaydı çok uzun.");
                 for (int i = 0; i < n; i++)
                 {
                     char c = tampon[i];
@@ -114,6 +123,7 @@ namespace KartOnar
                             break;
                     }
                 }
+            }
             if (derinlik != 0 || dizgede) throw new InvalidDataException("Kütüphane kataloğu yarım.");
         }
     }

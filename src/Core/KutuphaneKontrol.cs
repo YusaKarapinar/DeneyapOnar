@@ -13,6 +13,7 @@ namespace KartOnar
 {
     internal sealed class AtolyeKutuphaneleri
     {
+        private const string GeciciOnEk = "kartonar-";
         private readonly Profil profil;
         private readonly Manifest manifest;
         private readonly IKomut komut;
@@ -20,6 +21,7 @@ namespace KartOnar
         private readonly PaketDeposu depo;
         private readonly Action<TimeSpan> kalpAtisi;
         private readonly Action<string> log;
+        private readonly CancellationToken iptal;
         private long? hazirlikMs;
         private long komutMs;
         private string not;
@@ -32,6 +34,7 @@ namespace KartOnar
             this.manifest = manifest;
             this.komut = komut;
             this.arduino = arduino;
+            this.iptal = iptal;
             depo = arduino.Depo(iptal);
             this.kalpAtisi = kalpAtisi;
         }
@@ -108,53 +111,64 @@ namespace KartOnar
                 var eksik = EksikleriBul(calistir);
                 if (eksik.Length == 0) return eksik;
                 yap("Kütüphane dizini güncelleniyor", () => calistir("update-index"));
-                string katalog = null;
-                yap("Kütüphane kataloğu hazırlanıyor", () => katalog = KucukKatalog(eksik));
-                if (katalog != null) KucukKatalogdanKur(cli, katalog, eksik, yap);
-                else
-                    foreach (var ad in eksik)
-                        yap(ad + " kuruluyor", () => calistir("install --no-overwrite \"" + ad + "\""));
+                var veri = Yollar.Yazilabilir(profil,
+                    Path.Combine(profil.Arduino15, GeciciOnEk + Guid.NewGuid().ToString("N")));
+                try
+                {
+                    string yaml = null;
+                    yap("Kütüphane kataloğu hazırlanıyor", () =>
+                    {
+                        foreach (var kalan in Directory.GetDirectories(profil.Arduino15, GeciciOnEk + "*")) GeciciyiSil(kalan);
+                        yaml = KucukKatalogHazirla(veri, eksik);
+                    });
+                    if (yaml != null)
+                        yap(eksik.Length + " kütüphane kuruluyor", () => LibCalistir(cli, yaml,
+                            "install --no-overwrite " + string.Join(" ", eksik.Select(ad => "\"" + ad + "\""))));
+                    else
+                        foreach (var ad in eksik)
+                            yap(ad + " kuruluyor", () => calistir("install --no-overwrite \"" + ad + "\""));
+                }
+                finally { GeciciyiSil(veri); }
                 return eksik;
             });
         }
 
-        // Katalog beklenen biçimde değilse null döner; kütüphaneler tam katalogla tek tek kurulur.
-        private string KucukKatalog(string[] adlar)
+        /// <summary>
+        /// Küçük kataloğu ve ayar dosyasını geçici dizine yazar, ayar dosyasının yolunu verir. Katalog beklenen
+        /// biçimde değilse veya dizin hazırlanamazsa null döner; kütüphaneler tam katalogla tek tek kurulur.
+        /// </summary>
+        private string KucukKatalogHazirla(string veri, string[] adlar)
         {
-            var dosya = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "library_index.json"));
-            try { return HedefKilidi.Oku(dosya, akim => KutuphaneKatalogu.Daralt(akim, adlar)); }
-            catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
-                hata is InvalidDataException || hata is Win32Exception)
-            {
-                log(GunlukSatiri.Bilgi("Kütüphaneler tek tek kurulacak. " + hata.Message));
-                return null;
-            }
-        }
-
-        // arduino-cli kataloğu data dizininden okur. Öğrencinin kataloğu değişmesin diye ayrı bir dizin kullanılır.
-        private void KucukKatalogdanKur(string cli, string katalog, string[] adlar, Action<string, Action> yap)
-        {
-            var veri = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "kartonar-" + Guid.NewGuid().ToString("N")));
-            arduino.Dizin(veri);
             try
             {
+                var tam = Yollar.Yazilabilir(profil, Path.Combine(profil.Arduino15, "library_index.json"));
+                var katalog = HedefKilidi.Oku(tam, akim => KutuphaneKatalogu.Daralt(akim, adlar, iptal));
+                // arduino-cli kataloğu data dizininden okur. Öğrencinin kataloğu değişmesin diye ayrı dizin kullanılır.
+                arduino.GeciciDizin(veri);
                 HedefKilidi.MetinYaz(Path.Combine(veri, "library_index.json"), katalog);
                 // Boş kart dizini, kütüphane için gereksiz kart araçlarının inmesini önler. arduino-cli bulamadığı
                 // discovery araçları için uyarı yazar ve kurulumu sürdürür.
                 HedefKilidi.MetinYaz(Path.Combine(veri, "package_index.json"), "{\"packages\":[]}");
                 var yaml = Path.Combine(veri, "arduino-cli.yaml");
                 HedefKilidi.MetinYaz(yaml, Yollar.Yaml(profil, null, false, veri));
-                yap(adlar.Length + " kütüphane kuruluyor", () => LibCalistir(cli, yaml,
-                    "install --no-overwrite " + string.Join(" ", adlar.Select(ad => "\"" + ad + "\""))));
+                return yaml;
             }
-            finally
+            catch (Exception hata) when (DosyaHatasi(hata))
             {
-                try { HedefKilidi.DizinSil(Yollar.Yazilabilir(profil, veri)); }
-                catch (Exception hata) when (hata is IOException || hata is UnauthorizedAccessException ||
-                    hata is InvalidDataException || hata is Win32Exception)
-                { log("Dizin temizlenemedi " + veri + " • " + hata.Message); }
+                log(GunlukSatiri.Bilgi("Kütüphaneler tek tek kurulacak. " + hata.Message));
+                return null;
             }
         }
+
+        private void GeciciyiSil(string dizin)
+        {
+            try { HedefKilidi.DizinSil(Yollar.Yazilabilir(profil, dizin)); }
+            catch (Exception hata) when (DosyaHatasi(hata))
+            { log("Dizin temizlenemedi " + dizin + " • " + hata.Message); }
+        }
+
+        private static bool DosyaHatasi(Exception hata) => hata is IOException ||
+            hata is UnauthorizedAccessException || hata is InvalidDataException || hata is Win32Exception;
 
         private KomutSonucu LibCalistir(string cli, string yaml, string arg) =>
             komut.Calistir(new KomutIstegi(KomutAraci.ArduinoCli, cli, "--config-file \"" + yaml + "\" lib " + arg)

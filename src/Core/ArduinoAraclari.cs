@@ -65,6 +65,18 @@ namespace KartOnar
             return hedef;
         }
 
+        /// <summary>
+        /// Arduino15 altında yeni dizin açar. İzni üst dizinden devralınır ve yalnız denetlenir; öğrencinin
+        /// yazabildiği yerde yoldan izin yazılmaz.
+        /// </summary>
+        internal void GeciciDizin(string yol)
+        {
+            Yollar.Yazilabilir(profil, yol);
+            using (new HedefKilidi(yol))
+                Directory.CreateDirectory(yol);
+            ortam.OgrenciYazmaIzniDogrula(yol, profil.Sid);
+        }
+
         internal void Dizin(string yol)
         {
             Yollar.Yazilabilir(profil, yol);
